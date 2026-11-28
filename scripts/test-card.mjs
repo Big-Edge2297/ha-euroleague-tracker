@@ -1,4 +1,4 @@
-// Runs the card tests: bundles each test/*.test.ts with esbuild, then runs them
+// Runs the card tests: bundles each tests/card/*.test.ts with esbuild, then runs them
 // with Node's built-in test runner. jsdom provides the browser DOM.
 import { build } from "esbuild";
 import { readdirSync, rmSync } from "node:fs";
@@ -6,9 +6,9 @@ import { spawnSync } from "node:child_process";
 
 const OUT = ".test-build";
 rmSync(OUT, { recursive: true, force: true });
-const entries = readdirSync("test")
+const entries = readdirSync("tests/card")
   .filter((f) => f.endsWith(".test.ts"))
-  .map((f) => `test/${f}`);
+  .map((f) => `tests/card/${f}`);
 
 await build({
   entryPoints: entries,

@@ -1,5 +1,28 @@
 # Changelog
 
+## v0.5.0 (2026-11-28)
+
+### Live game
+- **Timeouts and fouls**: the card shows each team's timeouts left (2 in the first half, 3 in the second, 1 per overtime) and team fouls this quarter, with a BONUS tag on the side that shoots free throws from the 5th foul.
+- **Scoring runs**: "OLY on a 9-0 run" next to the play-by-play heading, from a 5-0 run.
+- **Basket pulse and win confetti**: the card glows and the score pops with a "+2" or "+3" tag when your team scores, and confetti falls when they win. Turn them off with the new `animations: false` option; they are always off if your device asks for reduced motion.
+- **Coaches and referees** under the final result.
+
+### Events and automations
+- New game events: `scoring_run` (8, 10, 12, 15 and 20 unanswered points), `close_game` (within 5 in the last two minutes), `overtime` and `milestone` (20 or 30 points, double- and triple-doubles for your players). They are also sent on the event bus.
+- `game_final` now comes after the last baskets, runs and milestones of the game.
+- Every event has `team_name` and `opponent_name`.
+- New blueprint: **announce the game on a speaker**, with text-to-speech for runs, close games, overtime, milestones and the final score.
+
+### Game sensor
+- New attributes: `timeouts_left`, `quarter_fouls`, `bonus`, `run`, `coaches` and `referees`. `team_fouls` and `opponent_fouls` stay the game totals.
+
+### Fixed
+- The next game's date was in small capitals since v0.4.2.
+
+### Development
+- The card tests moved from `test/` to `tests/card/`, next to the integration tests.
+
 ## v0.4.2 (2026-11-28)
 
 ### Card

@@ -22,8 +22,8 @@ Follow your **EuroLeague** or **EuroCup** basketball team in Home Assistant: liv
 ## Features
 
 - **Game sensor**, compatible with [ha-teamtracker](https://github.com/vasqued2/ha-teamtracker): state `PRE`, `IN`, `POST` or `NOT_FOUND`, plus the attributes teamtracker uses. [ha-teamtracker-card](https://github.com/vasqued2/ha-teamtracker-card) works with it unchanged.
-- **Live games**: score, quarter and clock, quarter-by-quarter scores, a score-flow chart, play-by-play, team fouls, top players by PIR.
-- **Final result**: score flow with the biggest leads, top performers, a team comparison and the game's shot chart.
+- **Live games**: score, quarter and clock, quarter-by-quarter scores, a score-flow chart, play-by-play with the current scoring run, timeouts left, team fouls this quarter and who is in the bonus, top players by PIR. The card pulses when your team scores and throws confetti when they win.
+- **Final result**: score flow with the biggest leads, top performers, a team comparison, the game's shot chart, the coaches and the referees.
 - **Next game**: tip-off in your time zone, countdown, both teams' league position, last 5, home/away record, last 10, point difference and the last meetings between the two teams.
 - **Standings**: the full table, with your team's position as the sensor state, playoff/play-in zones and the playoff race: how many games clear of (or behind) the playoff and play-in lines, and when a place is clinched or out of reach.
 - **Play-in, playoffs and Final Four**: proper round names ("Playoffs · Game 3"), the best-of-five series score, seeds, and the Final Four's neutral venue. Once the regular season ends, the Standings view becomes a bracket.
@@ -31,10 +31,10 @@ Follow your **EuroLeague** or **EuroCup** basketball team in Home Assistant: liv
 - **Round scoreboard**: every game of the round, with arrows to the rounds before and after.
 - **Season stats**: where your team ranks in the league for each stat, attack against defence, the season's form game by game, your players among the league leaders (with headshots), and the season's shooting by court zone.
 - **An event for every basket**: *Team scored* and *Opponent scored* fire once per free throw, two- or three-pointer, with the player and the score, ready to flash your lights. A delay option lines them up with a TV stream that runs behind.
-- **Game events** for tip-off, quarter ends, lead changes and the final buzzer.
+- **Game events** for tip-off, quarter ends, lead changes, scoring runs, close games, overtime, player milestones and the final buzzer.
 - **Entities for everything you'd automate on**: next game (a timestamp), game status, live on/off, both scores, the opponent, plus last result, record, streak, point difference and games behind the playoffs.
 - **Bundled cards**: the full card with four themes (follow Home Assistant, dark, light, team colours) and a visual editor, and a compact one-line card for sections dashboards.
-- **Blueprints** you can import in one click: flash the lights when your team scores, a final-score notification and a tip-off reminder.
+- **Blueprints** you can import in one click: flash the lights when your team scores, a final-score notification, a tip-off reminder and spoken announcements on a speaker.
 - **Adaptive polling**: every 15 minutes between games, every minute before tip-off, every 15 seconds during a game (adjustable).
 - Follow several teams, in EuroLeague and EuroCup, by adding the integration once per team.
 
@@ -88,7 +88,7 @@ Each team adds a device. For Olympiacos in the EuroLeague (entity ids start with
 |---|---|---|
 | `event.…_team_scored` | `three_pointer` | Fires once per basket: `free_throw`, `two_pointer` or `three_pointer`, with `player`, `points`, `team_score`, `opponent_score`, `quarter`, `clock` |
 | `event.…_opponent_scored` | `two_pointer` | The same for the other team |
-| `event.…_game_events` | `lead_change` | `game_started`, `quarter_end`, `lead_change`, `game_final` (with `won`) |
+| `event.…_game_events` | `lead_change` | `game_started`, `quarter_end`, `lead_change`, `scoring_run`, `close_game`, `overtime`, `milestone`, `game_final` (with `won`). See [Game events](#game-events) |
 | `sensor.…_game` | `PRE` / `IN` / `POST` / `NOT_FOUND` | teamtracker-compatible; every game detail as attributes |
 | `sensor.…_game_status` | Upcoming / Live / Final / No game | The same state, readable and translated |
 | `binary_sensor.…_live` | on | On while the game is being played |
@@ -112,6 +112,8 @@ Each team adds a device. For Olympiacos in the EuroLeague (entity ids start with
 **teamtracker-compatible:** `sport`, `league`, `event_name`, `date`, `kickoff_in`, `venue`, `location`, `team_abbr`, `team_id`, `team_name`, `team_record`, `team_homeaway`, `team_logo`, `team_colors`, `team_score`, `team_winner`, `team_timeouts`, the same `opponent_*` set, `quarter`, `clock`, `last_play`, `last_update`, `api_message`.
 
 **EuroLeague extras:** `competition`, `season`, `round`, `round_name`, `phase`, `game_code`, `team_position`, `opponent_position`, `team_form`, `opponent_form` (last 5, oldest first), `team_fouls`, `opponent_fouls`, `attendance`, `capacity`, `quarter_scores`, `top_players`, `game_stats`, `play_by_play`, `shots`, `score_flow` (the score after every minute, with the biggest leads), `head_to_head` (the last five meetings with this opponent, from this season and the two before), `phase_code` (`RS`, `PI`, `PO` or `FF`), `series` (the best-of-five score, game number and every game of the series), `team_seed`, `opponent_seed`, `neutral_site`, `coach`, `previous_game`, `next_game`, `team_color`.
+
+**Live details (v0.5.0):** `timeouts_left` and `quarter_fouls` (each `{team, opponent}`; fouls count for the current quarter, and overtime carries on from the 4th), `bonus` (`team`, `opponent`, `both` or empty: the side that shoots free throws from the opponent's 5th foul), `run` (`{side, points}` from 5-0), `coaches` (`{team, opponent}`) and `referees`. Timeouts, fouls, bonus and run are only filled in during a game; `team_fouls` and `opponent_fouls` stay the game totals.
 
 **Season stats sensor:** `per_game`, `league_ranks` (value, rank, league worst, best and average for points, rebounds, assists, steals, turnovers, blocks, PIR, 2P%, 3P% and FT%), `attack_defence` (points scored and allowed per game, with ranks and the league average), `form` (every game's margin), `shot_zones` (made and attempted at the rim, in the paint, mid-range, corner threes and above-the-break threes), `team_leader_ranks`, `league_leaders`.
 
@@ -150,6 +152,7 @@ entity: sensor.olympiacos_piraeus_euroleague_game
 | `standings_rows` | all | Show fewer rows, centred on your team. |
 | `show_shot_chart` | `true` | The game's shot chart under the final result. |
 | `show_round_tab` | `true` | The Round tab with the round's scoreboard. |
+| `animations` | `true` | The pulse when your team scores and the confetti when they win. They are always off if your device asks for reduced motion. |
 | `standings_entity`, `stats_entity` | found automatically | Only needed if you renamed the sensors. |
 
 ### Compact card
@@ -193,6 +196,7 @@ Import one, pick your entities and you're done:
 | Flash the lights when your team scores | Flashes lights in a colour you pick, on threes only or any basket | [![Import blueprint](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FBig-Edge2297%2Fha-euroleague-tracker%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Feuroleague_tracker%2Fscore_lights.yaml) |
 | Final score notification | Sends the result to your phone at the final buzzer | [![Import blueprint](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FBig-Edge2297%2Fha-euroleague-tracker%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Feuroleague_tracker%2Ffinal_score.yaml) |
 | Tip-off reminder | A notification a set time before the next game | [![Import blueprint](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FBig-Edge2297%2Fha-euroleague-tracker%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Feuroleague_tracker%2Ftipoff_reminder.yaml) |
+| Announce the game on a speaker | Says scoring runs, close games, overtime, milestones and the final score out loud, through any text-to-speech | [![Import blueprint](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FBig-Edge2297%2Fha-euroleague-tracker%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Feuroleague_tracker%2Fannounce.yaml) |
 
 ### By hand
 
@@ -266,7 +270,22 @@ actions:
 
 </details>
 
-Every moment is also sent as an `euroleague_tracker_event` on the event bus, with a `type` of `game_started`, `quarter_end`, `team_scored`, `opponent_scored`, `lead_change` or `game_final`, and the same data as the entities (`points`, `shot` and `player` on baskets).
+### Game events
+
+| Event type | When | Extra data |
+|---|---|---|
+| `game_started` | Tip-off | |
+| `quarter_end` | End of each quarter | `quarter` |
+| `lead_change` | The lead changes hands | |
+| `scoring_run` | A run reaches 8, 10, 12, 15 or 20 unanswered points | `side` (`team` or `opponent`), `points`, `started_at` |
+| `close_game` | Within 5 points in the last two minutes of the 4th quarter or overtime (once per period) | `margin` |
+| `overtime` | Each overtime starts | `overtime` (1, 2, …) |
+| `milestone` | One of your players reaches 20 or 30 points, a double-double or a triple-double | `player`, `kind` (`20_points`, `30_points`, `double_double`, `triple_double`), `points`, `rebounds`, `assists`, `steals`, `blocks` |
+| `game_final` | The final buzzer, after the last baskets, runs and milestones | `won` |
+
+Every event also has `team`, `opponent`, `team_name`, `opponent_name`, `team_score`, `opponent_score`, `quarter`, `clock` and `game_code`.
+
+Every moment is also sent as an `euroleague_tracker_event` on the event bus, with a `type` of any of the above, `team_scored` or `opponent_scored`, and the same data as the entities (`points`, `shot` and `player` on baskets).
 
 ## FAQ
 
@@ -293,7 +312,7 @@ Yes. Point the teamtracker card at the game sensor.
 ```bash
 npm ci
 npm run build        # build the card into custom_components/…/frontend/
-npm test             # card tests (Node's test runner + jsdom)
+npm test             # card tests in tests/card (Node's test runner + jsdom)
 pip install -r requirements_test.txt
 pip install "$(python scripts/frontend_requirement.py)"
 pytest               # integration tests, against real recorded API data

@@ -25,6 +25,11 @@ INPUTS = {
         "game_events": "event.olympiacos_piraeus_euroleague_game_events",
         "phone": "abc123",
     },
+    "announce.yaml": {
+        "game_events": "event.olympiacos_piraeus_euroleague_game_events",
+        "tts": "tts.piper",
+        "speaker": "media_player.kitchen",
+    },
     "tipoff_reminder.yaml": {
         "next_game": "sensor.olympiacos_piraeus_euroleague_next_game",
         "phone": "abc123",
@@ -86,3 +91,42 @@ async def test_score_lights_flashes_on_threes_only(hass: HomeAssistant):
     await hass.async_block_till_done()
     assert len(calls) == 1
     assert calls[0].data == {"entity_id": ["light.living_room"], "rgb_color": [198, 40, 40], "flash": "short"}
+
+
+async def test_announce_speaks_runs_and_milestones(hass: HomeAssistant):
+    from pytest_homeassistant_custom_component.common import async_mock_service
+
+    blueprint = models.Blueprint(
+        load_yaml(FOLDER / "announce.yaml"), expected_domain="automation", schema=AUTOMATION_BLUEPRINT_SCHEMA
+    )
+    inputs = {**INPUTS["announce.yaml"], "announce": ["scoring_run", "milestone", "game_final"]}
+    config = models.BlueprintInputs(
+        blueprint, {"use_blueprint": {"path": "x", "input": inputs}}
+    ).async_substitute()
+    config.pop("use_blueprint", None)
+    spoken = async_mock_service(hass, "tts", "speak")
+    entity = INPUTS["announce.yaml"]["game_events"]
+    hass.states.async_set(entity, "unknown", {"event_type": None})
+    assert await async_setup_component(hass, "automation", {"automation": [config]})
+    await hass.async_block_till_done()
+
+    base = {"team_name": "Olympiacos", "opponent_name": "ASVEL", "team_score": 63, "opponent_score": 58}
+    hass.states.async_set(entity, "t1", {**base, "event_type": "scoring_run", "side": "team", "points": 10})
+    await hass.async_block_till_done()
+    hass.states.async_set(entity, "t2", {**base, "event_type": "close_game", "margin": 5})  # not picked
+    await hass.async_block_till_done()
+    hass.states.async_set(
+        entity,
+        "t3",
+        {**base, "event_type": "milestone", "player": "Sasha Vezenkov", "kind": "20_points", "points": 21},
+    )
+    await hass.async_block_till_done()
+    hass.states.async_set(entity, "t4", {**base, "event_type": "game_final", "won": True})
+    await hass.async_block_till_done()
+    assert [c.data["message"] for c in spoken] == [
+        "Olympiacos on a 10-0 run. Olympiacos 63, ASVEL 58.",
+        "Sasha Vezenkov has 21 points.",
+        "Win! Olympiacos 63, ASVEL 58.",
+    ]
+    assert spoken[0].data["media_player_entity_id"] == "media_player.kitchen"
+    assert spoken[0].data["entity_id"] == ["tts.piper"]

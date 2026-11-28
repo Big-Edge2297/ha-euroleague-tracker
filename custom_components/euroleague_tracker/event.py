@@ -23,7 +23,16 @@ except ImportError:  # 2025.1
     )
 
 SHOT_TYPES = ["free_throw", "two_pointer", "three_pointer"]
-GAME_EVENT_TYPES = ["game_started", "quarter_end", "lead_change", "game_final"]
+GAME_EVENT_TYPES = [
+    "game_started",
+    "quarter_end",
+    "lead_change",
+    "scoring_run",
+    "close_game",
+    "overtime",
+    "milestone",
+    "game_final",
+]
 
 
 async def async_setup_entry(

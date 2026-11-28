@@ -111,6 +111,9 @@ class EuroLeagueCoordinator(DataUpdateCoordinator[TrackerData]):
         # Basket tracking: the game being followed and the last play number seen.
         self._scoring_game: int | None = None
         self._last_seq: int = 0
+        # Per game: milestones and close-game/overtime periods already announced.
+        self._milestones_seen: dict[int, set[tuple[str, str]]] = {}
+        self._periods_seen: dict[int, set[str]] = {}
         self._pending: list[CALLBACK_TYPE] = []
         # Season shot zones per finished game, and our games from past seasons.
         self._zones: dict[tuple[str, int], dict[str, list[int]]] = {}
@@ -175,6 +178,8 @@ class EuroLeagueCoordinator(DataUpdateCoordinator[TrackerData]):
 
         header = box = pbp = shots = evo = None
         baskets: list[dict[str, Any]] = []
+        runs: list[dict[str, Any]] = []
+        milestones: list[dict[str, Any]] = []
         state = STATE_NOT_FOUND
         if game is not None:
             code = game["gameCode"]
@@ -192,7 +197,15 @@ class EuroLeagueCoordinator(DataUpdateCoordinator[TrackerData]):
                 if state == STATE_POST and header is None:
                     header = await self._safe(api.header(season_code, code)) or {}
 
+            following = self._following(code, state)
             baskets = self._new_baskets(code, state, pbp)
+            new_seqs = {b["seq"] for b in baskets}
+            runs = [
+                r
+                for r in parser.scoring_runs(parser.scoring_plays(pbp or {}, self.team_code))
+                if r["seq"] in new_seqs
+            ]
+            milestones = self._new_milestones(code, state, box, following)
 
             # The game we followed live just ended: drop cached schedule,
             # standings and season stats so they reflect the result.
@@ -237,6 +250,11 @@ class EuroLeagueCoordinator(DataUpdateCoordinator[TrackerData]):
 
         if game is not None:
             game_attrs.update(parser.postseason_attributes(game, mine, self.team_code, by_code))
+            situation = parser.game_situation(header, pbp, self.team_code)
+            if state != STATE_IN:
+                # Timeouts, fouls and runs only mean something while the game is on.
+                situation.update(timeouts_left=None, quarter_fouls=None, bonus=None, run=None)
+            game_attrs.update(situation)
             home = game_attrs.get("team_homeaway") == "home"
             game_attrs["score_flow"] = parser.parse_evolution(evo, home) if evo else None
             past = await self._past_meetings(season)
@@ -301,6 +319,19 @@ class EuroLeagueCoordinator(DataUpdateCoordinator[TrackerData]):
         self._fire_events(self.data, data)
         for basket in baskets:
             self._schedule(self._send_basket, basket, data.game)
+        for run in runs:
+            extra = {
+                k: run[k]
+                for k in ("side", "points", "started_at", "quarter", "clock", "team_score", "opponent_score")
+            }
+            self._schedule(self._send_event, "scoring_run", data.game, extra)
+        for m in milestones:
+            self._schedule(self._send_event, "milestone", data.game, m)
+        # The final buzzer comes after the last baskets, runs and milestones.
+        if self.data is not None and self.data.state == STATE_IN and data.state == STATE_POST:
+            self._schedule(
+                self._send_event, "game_final", data.game, {"won": bool(data.game.get("team_winner"))}
+            )
         remember_crests(self.hass, crests_from(data))
         self.update_interval = self._next_interval(state, game, now)
         if self._zones_pending:
@@ -454,6 +485,37 @@ class EuroLeagueCoordinator(DataUpdateCoordinator[TrackerData]):
         self._scoring_game = code if state == STATE_IN else None
         return new
 
+    def _following(self, code: int, state: str) -> bool:
+        """Whether this game's live events are news (not a first look mid-game)."""
+        if state not in (STATE_IN, STATE_POST):
+            return False
+        if self._scoring_game == code:
+            return True
+        return (
+            state == STATE_IN
+            and self.data is not None
+            and self.data.state == STATE_PRE
+            and self.data.game.get("game_code") == code
+        )
+
+    def _new_milestones(
+        self, code: int, state: str, box: dict | None, following: bool
+    ) -> list[dict[str, Any]]:
+        """Player milestones reached since the last update (20 or 30 points, double-doubles…).
+
+        On a first look at a game already under way they are only recorded.
+        """
+        if state not in (STATE_IN, STATE_POST) or not box:
+            return []
+        seen = self._milestones_seen.setdefault(code, set())
+        reached = parser.player_milestones(box, self.team_code)
+        new = [m for m in reached if (m["player"], m["kind"]) not in seen]
+        seen.update((m["player"], m["kind"]) for m in reached)
+        # Only the latest games are worth remembering.
+        for old in list(self._milestones_seen)[:-3]:
+            self._milestones_seen.pop(old, None)
+        return new if following else []
+
     # -------------------------------------------------------------- events
 
     def _schedule(self, func, *args: Any) -> None:
@@ -491,13 +553,22 @@ class EuroLeagueCoordinator(DataUpdateCoordinator[TrackerData]):
 
         if old.state == STATE_PRE and new.state == STATE_IN:
             self._schedule(self._send_event, "game_started", n, {})
-        if old.state == STATE_IN and new.state == STATE_POST:
-            self._schedule(self._send_event, "game_final", n, {"won": bool(n.get("team_winner"))})
         if new.state != STATE_IN or old.state != STATE_IN:
             return
 
         if (o.get("quarter") or 0) < (n.get("quarter") or 0):
             self._schedule(self._send_event, "quarter_end", n, {"quarter": o.get("quarter")})
+            if (n.get("quarter") or 0) >= 5:
+                self._schedule(self._send_event, "overtime", n, {"overtime": n["quarter"] - 4})
+        code = n.get("game_code")
+        periods = self._periods_seen.setdefault(code, set())
+        period = str(n.get("quarter"))
+        if period not in periods and parser.is_close(
+            n.get("quarter"), n.get("clock"), n.get("team_score"), n.get("opponent_score")
+        ):
+            periods.add(period)
+            margin = (n.get("team_score") or 0) - (n.get("opponent_score") or 0)
+            self._schedule(self._send_event, "close_game", n, {"margin": margin})
         ts_o, ts_n = o.get("team_score") or 0, n.get("team_score") or 0
         os_o, os_n = o.get("opponent_score") or 0, n.get("opponent_score") or 0
         lead_o = (ts_o > os_o) - (ts_o < os_o)
@@ -512,6 +583,8 @@ class EuroLeagueCoordinator(DataUpdateCoordinator[TrackerData]):
             "entry_id": self.config_entry.entry_id,
             "team": self.team_code,
             "opponent": game.get("opponent_abbr"),
+            "team_name": game.get("team_name"),
+            "opponent_name": game.get("opponent_name"),
             "team_score": game.get("team_score"),
             "opponent_score": game.get("opponent_score"),
             "quarter": game.get("quarter"),

@@ -940,7 +940,7 @@ export const styles = css`
     font-size: 12px;
     color: var(--elt-fg2);
   }
-  .day {
+  .round-day {
     font-size: 12px;
     color: var(--elt-fg2);
     text-transform: uppercase;
@@ -1163,6 +1163,168 @@ export const styles = css`
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
+  }
+  .situation {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    gap: 8px 12px;
+    align-items: center;
+    font-size: 14px;
+  }
+  .tdots {
+    display: inline-flex;
+    gap: 4px;
+  }
+  .tdots.end {
+    justify-content: flex-end;
+  }
+  .tdot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    box-sizing: border-box;
+    border: 1.5px solid var(--elt-muted);
+  }
+  .tdot.on {
+    background: var(--elt-fg);
+    border-color: var(--elt-fg);
+  }
+  .situation .fl {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-variant-numeric: tabular-nums;
+  }
+  .situation .fl.end {
+    justify-content: flex-end;
+  }
+  .bonus {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    padding: 2px 6px;
+    border-radius: 4px;
+    background: var(--elt-accent);
+    color: var(--elt-accent-fg);
+  }
+  .run {
+    font-size: 12px;
+    font-weight: 700;
+  }
+  .officials {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 6px 14px;
+    font-size: 13px;
+    border-top: 1px solid var(--elt-divider);
+    padding-top: 12px;
+  }
+  .officials .k {
+    color: var(--elt-fg2);
+  }
+  .score {
+    position: relative;
+  }
+  .score .pop {
+    display: inline-block;
+    color: var(--elt-accent);
+    animation: elt-pop 1.1s ease-out;
+  }
+  .score .plus {
+    position: absolute;
+    top: -6px;
+    font-size: 12px;
+    font-weight: 700;
+    padding: 2px 6px;
+    border-radius: 6px;
+    background: var(--elt-accent);
+    color: var(--elt-accent-fg);
+    animation: elt-rise 1.1s ease-out forwards;
+  }
+  .score .plus.left {
+    left: -4px;
+  }
+  .score .plus.right {
+    right: -4px;
+  }
+  ha-card.pulse {
+    animation: elt-glow 1.1s ease-out;
+  }
+  .confetti {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    pointer-events: none;
+    z-index: 2;
+  }
+  .confetti i {
+    position: absolute;
+    top: -12px;
+    border-radius: 2px;
+    background: var(--elt-accent);
+    animation: elt-fall 2.2s ease-in forwards;
+  }
+  .confetti i.alt {
+    border-radius: 50%;
+    background: var(--elt-fg);
+  }
+  @keyframes elt-pop {
+    0% {
+      transform: scale(1);
+    }
+    25% {
+      transform: scale(1.14);
+    }
+    100% {
+      transform: scale(1);
+    }
+  }
+  @keyframes elt-rise {
+    0% {
+      opacity: 0;
+      transform: translateY(6px);
+    }
+    20% {
+      opacity: 1;
+    }
+    100% {
+      opacity: 0;
+      transform: translateY(-14px);
+    }
+  }
+  @keyframes elt-glow {
+    0% {
+      box-shadow: 0 0 0 0 transparent;
+    }
+    25% {
+      box-shadow:
+        0 0 0 2px var(--elt-accent),
+        0 0 24px 4px color-mix(in srgb, var(--elt-accent) 55%, transparent);
+    }
+    100% {
+      box-shadow: 0 0 0 0 transparent;
+    }
+  }
+  @keyframes elt-fall {
+    0% {
+      opacity: 1;
+      transform: translateY(0) rotate(0deg);
+    }
+    100% {
+      opacity: 0;
+      transform: translateY(420px) rotate(320deg);
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    ha-card.pulse,
+    .score .pop,
+    .score .plus,
+    .confetti i {
+      animation: none !important;
+    }
+    .confetti {
+      display: none;
+    }
   }
   .empty-state {
     font-size: 14px;

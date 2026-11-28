@@ -112,6 +112,10 @@ def test_final_game_attributes():
     assert attrs["quarter_scores"] == {"team": [32, 17, 23, 32], "opponent": [29, 15, 22, 13]}
     assert attrs["attendance"] == 6337
     assert attrs["team_fouls"] == 18 and attrs["opponent_timeouts"] == 5
+    # The live details are added on top; none of them may replace a game attribute
+    # (team_fouls stays the game total, the per-quarter count is quarter_fouls).
+    situation = parser.game_situation(load("header_140_final.json"), load("pbp_140_final.json"), "OLY")
+    assert not set(situation) & set(attrs)
     top = attrs["top_players"]["team"][0]
     assert (top["name"], top["points"], top["pir"]) == ("Cory Joseph", 27, 31)
     assert attrs["game_stats"]["team"]["fg3"] == "12/30"

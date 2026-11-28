@@ -15,6 +15,7 @@ API quirks handled here (all observed on the live API, Nov 2026):
 from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
+import re
 from typing import Any
 
 from .const import (
@@ -1481,3 +1482,197 @@ def titlecase_venue(venue: str | None) -> str | None:
     if venue != venue.upper():
         return venue
     return " ".join(w.capitalize() for w in venue.split())
+
+
+# ------------------------------------------------- v0.5.0 live game details
+
+# Fouls that count towards the team-foul penalty (FIBA): personal, offensive,
+# unsportsmanlike, disqualifying and players' technical fouls. Coach and bench
+# fouls ("C", "B") don't count.
+TEAM_FOUL_TYPES = frozenset({"CM", "OF", "CMU", "CMD", "CMT", "CMT1", "CMT2", "CMTI"})
+TEAM_FOUL_LIMIT = 4  # from the 5th team foul in a quarter, every foul gives free throws
+RUN_THRESHOLDS = (8, 10, 12, 15, 20)
+RUN_SHOWN_FROM = 5  # the card mentions a run from 5-0
+CLOSE_MARGIN = 5
+CLOSE_CLOCK = 120  # seconds left in the 4th quarter or overtime
+
+
+def _clock_seconds(clock: str | None) -> int | None:
+    # "04:21", or the game sensor's "Q4 04:21" / "OT1 01:30".
+    m = re.search(r"(\d{1,2}):(\d{2})\s*$", clock or "")
+    return int(m.group(1)) * 60 + int(m.group(2)) if m else None
+
+
+def _timeout_allowance(quarter: int) -> tuple[int, tuple[int, ...]]:
+    """(timeouts allowed, the periods they count over) at this point of the game."""
+    if quarter <= 2:
+        return 2, (1, 2)
+    if quarter <= 4:
+        return 3, (3, 4)
+    return 1, (quarter,)
+
+
+def game_situation(
+    header: dict[str, Any] | None, pbp: dict[str, Any] | None, team_code: str
+) -> dict[str, Any]:
+    """Timeouts left, team fouls this quarter, who is in the bonus, coaches and referees.
+
+    The header counts timeouts *used* over the whole game, so timeouts left are
+    worked out from the play-by-play, per half (2 in the first, 3 in the
+    second, 1 per overtime). Fouls in overtime carry on from the 4th quarter.
+    """
+    header = header or {}
+    out: dict[str, Any] = {
+        "referees": [
+            pretty_name(header.get(f"Referee{i}"))
+            for i in (1, 2, 3)
+            if (header.get(f"Referee{i}") or "").strip()
+        ],
+        "coaches": None,
+        "timeouts_left": None,
+        "quarter_fouls": None,
+        "bonus": None,
+        "run": None,
+    }
+    team_code = clean_code(team_code)
+    team_is_a = clean_code(header.get("CodeTeamA") or (pbp or {}).get("CodeTeamA")) == team_code
+    a, b = ("team", "opponent") if team_is_a else ("opponent", "team")
+    if (header.get("CoachA") or "").strip() or (header.get("CoachB") or "").strip():
+        out["coaches"] = {a: pretty_name(header.get("CoachA")), b: pretty_name(header.get("CoachB"))}
+    if not pbp:
+        return out
+    rows = list(_pbp_rows(pbp))
+    if not rows:
+        return out
+    codes = {
+        "A": clean_code(pbp.get("CodeTeamA") or header.get("CodeTeamA")),
+        "B": clean_code(pbp.get("CodeTeamB") or header.get("CodeTeamB")),
+    }
+    side_of = {codes["A"]: a, codes["B"]: b}
+
+    # Overtimes share one list ("ExtraTime"); number them 5, 6… by their "Begin Period" rows.
+    period_rows: list[tuple[int, dict[str, Any]]] = []
+    ot = 4
+    for q, r in rows:
+        if q == 5:
+            if (r.get("PLAYTYPE") or "").strip() == "BP" or ot == 4:
+                ot += 1
+            period_rows.append((ot, r))
+        else:
+            period_rows.append((q, r))
+    current = period_rows[-1][0]
+    allowed, periods = _timeout_allowance(current)
+    used = {"team": 0, "opponent": 0}
+    fouls = {"team": 0, "opponent": 0}
+    foul_periods = (4, *range(5, current + 1)) if current >= 4 else (current,)
+    for q, r in period_rows:
+        side = side_of.get(clean_code(r.get("CODETEAM")))
+        if not side:
+            continue
+        ptype = (r.get("PLAYTYPE") or "").strip()
+        if ptype == "TOUT" and q in periods:
+            used[side] += 1
+        if ptype in TEAM_FOUL_TYPES and q in foul_periods:
+            fouls[side] += 1
+    out["timeouts_left"] = {s: max(0, allowed - used[s]) for s in used}
+    out["quarter_fouls"] = fouls
+    # A team "in the bonus" shoots free throws because the other side reached the limit.
+    if fouls["opponent"] >= TEAM_FOUL_LIMIT and fouls["team"] >= TEAM_FOUL_LIMIT:
+        out["bonus"] = "both"
+    elif fouls["opponent"] >= TEAM_FOUL_LIMIT:
+        out["bonus"] = "team"
+    elif fouls["team"] >= TEAM_FOUL_LIMIT:
+        out["bonus"] = "opponent"
+    out["run"] = current_run(scoring_plays(pbp, team_code))
+    return out
+
+
+def current_run(plays: list[dict[str, Any]]) -> dict[str, Any] | None:
+    """The unanswered run going on right now ("OLY on a 5-0 run"), from 5 points."""
+    if not plays:
+        return None
+    side = plays[-1]["side"]
+    points = 0
+    for p in reversed(plays):
+        if p["side"] != side:
+            break
+        points += p["points"]
+    return {"side": side, "points": points} if points >= RUN_SHOWN_FROM else None
+
+
+def scoring_runs(plays: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Every time an unanswered run reaches 8, 10, 12, 15 or 20 points.
+
+    Each entry carries the `seq` of the basket that took the run there, so the
+    coordinator fires it once, at the same moment as that basket.
+    """
+    out: list[dict[str, Any]] = []
+    side = None
+    points = 0
+    start: dict[str, Any] | None = None
+    for p in plays:
+        if p["side"] != side:
+            side, points, start = p["side"], 0, p
+        before = points
+        points += p["points"]
+        for threshold in RUN_THRESHOLDS:
+            if before < threshold <= points:
+                out.append(
+                    {
+                        "seq": p["seq"],
+                        "side": side,
+                        "points": points,
+                        "threshold": threshold,
+                        "quarter": p["quarter"],
+                        "clock": p["clock"],
+                        "started_at": start["clock"] if start else None,
+                        "team_score": p["team_score"],
+                        "opponent_score": p["opponent_score"],
+                    }
+                )
+    return out
+
+
+def is_close(
+    quarter: int | None, clock: str | None, team_score: int | None, opponent_score: int | None
+) -> bool:
+    """Within 5 points with 2 minutes or less left in the 4th quarter or overtime."""
+    left = _clock_seconds(clock)
+    if quarter is None or quarter < 4 or left is None or team_score is None or opponent_score is None:
+        return False
+    return left <= CLOSE_CLOCK and abs(team_score - opponent_score) <= CLOSE_MARGIN
+
+
+MILESTONES = (("30_points", 30), ("20_points", 20))
+
+
+def player_milestones(box: dict[str, Any] | None, team_code: str) -> list[dict[str, Any]]:
+    """Milestones your players have reached in this game: 20 and 30 points, double- and triple-doubles."""
+    if not box:
+        return []
+    team_code = clean_code(team_code)
+    out: list[dict[str, Any]] = []
+    for block in box.get("Stats") or []:
+        players = block.get("PlayersStats") or []
+        if not players or clean_code(players[0].get("Team")) != team_code:
+            continue
+        for p in players:
+            if p.get("Minutes") in (None, "DNP"):
+                continue
+            name = pretty_name(p.get("Player"))
+            stats = {
+                "points": to_int(p.get("Points")) or 0,
+                "rebounds": to_int(p.get("TotalRebounds")) or 0,
+                "assists": to_int(p.get("Assistances")) or 0,
+                "steals": to_int(p.get("Steals")) or 0,
+                "blocks": to_int(p.get("BlocksFavour")) or 0,
+            }
+            for kind, need in MILESTONES:
+                if stats["points"] >= need:
+                    out.append({"player": name, "kind": kind, **stats})
+            tens = sum(1 for v in stats.values() if v >= 10)
+            if tens >= 3:
+                out.append({"player": name, "kind": "triple_double", **stats})
+            elif tens >= 2:
+                out.append({"player": name, "kind": "double_double", **stats})
+    return out

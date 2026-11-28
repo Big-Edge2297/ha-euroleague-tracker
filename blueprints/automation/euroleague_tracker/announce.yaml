@@ -1,0 +1,98 @@
+blueprint:
+  name: EuroLeague Tracker – announce the game on a speaker
+  description: >-
+    Your speaker says what's happening: scoring runs ("Olympiacos on a 10-0
+    run"), close games in the last two minutes, overtime, player milestones
+    and the final score. Pick which ones. Set **Delay live events by** in the
+    integration's options to line the announcements up with your TV.
+  domain: automation
+  author: Big-Edge2297
+  homeassistant:
+    min_version: "2025.1.0"
+  source_url: https://github.com/Big-Edge2297/ha-euroleague-tracker/blob/main/blueprints/automation/euroleague_tracker/announce.yaml
+  input:
+    game_events:
+      name: Game events
+      description: The *Game events* event entity of the team you follow.
+      selector:
+        entity:
+          filter:
+            - integration: euroleague_tracker
+              domain: event
+    tts:
+      name: Text-to-speech
+      description: The text-to-speech service to speak with (for example Google Translate or Piper).
+      selector:
+        entity:
+          filter:
+            - domain: tts
+    speaker:
+      name: Speaker
+      selector:
+        entity:
+          filter:
+            - domain: media_player
+    announce:
+      name: What to announce
+      default: [scoring_run, close_game, overtime, game_final]
+      selector:
+        select:
+          multiple: true
+          options:
+            - label: Scoring runs (8-0 and more)
+              value: scoring_run
+            - label: Close game (within 5 points, last 2 minutes)
+              value: close_game
+            - label: Overtime
+              value: overtime
+            - label: Player milestones (20 or 30 points, double-doubles)
+              value: milestone
+            - label: Tip-off
+              value: game_started
+            - label: Final score
+              value: game_final
+
+mode: queued
+max: 5
+
+variables:
+  announce: !input announce
+
+triggers:
+  - trigger: state
+    entity_id: !input game_events
+    not_from: unavailable
+
+conditions:
+  - condition: template
+    value_template: "{{ trigger.to_state.attributes.event_type in announce }}"
+
+actions:
+  - variables:
+      a: "{{ trigger.to_state.attributes }}"
+      kind: "{{ a.event_type }}"
+      us: "{{ a.team_name or a.team }}"
+      them: "{{ a.opponent_name or a.opponent }}"
+      score: "{{ us }} {{ a.team_score }}, {{ them }} {{ a.opponent_score }}"
+      message: >-
+        {% if kind == 'scoring_run' %}
+          {{ us if a.side == 'team' else them }} on a {{ a.points }}-0 run. {{ score }}.
+        {% elif kind == 'close_game' %}
+          Close game with under two minutes left. {{ score }}.
+        {% elif kind == 'overtime' %}
+          {{ 'Overtime' if a.overtime == 1 else 'Overtime number ' ~ a.overtime }}! {{ score }}.
+        {% elif kind == 'milestone' %}
+          {% set what = {'20_points': a.points ~ ' points', '30_points': a.points ~ ' points',
+                         'double_double': 'a double-double', 'triple_double': 'a triple-double'} %}
+          {{ a.player }} has {{ what.get(a.kind, a.kind) }}.
+        {% elif kind == 'game_started' %}
+          Tip-off: {{ us }} against {{ them }}.
+        {% elif kind == 'game_final' %}
+          {{ 'Win! ' if a.won else 'Final score. ' }}{{ score }}.
+        {% endif %}
+  - action: tts.speak
+    target:
+      entity_id: !input tts
+    data:
+      media_player_entity_id: !input speaker
+      message: "{{ message | trim }}"

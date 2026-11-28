@@ -31,6 +31,7 @@ interface CardConfig {
   standings_rows?: number;
   show_shot_chart?: boolean;
   show_round_tab?: boolean;
+  animations?: boolean;
 }
 
 type Attrs = Record<string, any>;
@@ -46,6 +47,7 @@ const LABELS: Record<string, string> = {
   stats_entity: "Stats sensor (optional, found automatically)",
   show_shot_chart: "Show the shot chart after a game",
   show_round_tab: "Show the Round tab",
+  animations: "Animate baskets and wins",
 };
 
 const STAT_LABELS: Record<string, string> = {
@@ -89,6 +91,8 @@ export class EuroLeagueTrackerCard extends LitElement {
     _standingsTab: { state: true },
     _round: { state: true },
     _broken: { state: true },
+    _pulse: { state: true },
+    _confetti: { state: true },
   };
 
   hass: any;
@@ -96,6 +100,11 @@ export class EuroLeagueTrackerCard extends LitElement {
   private _tab: Tab = "game";
   private _statsTab: StatsTab = "team";
   private _standingsTab: "bracket" | "table" = "bracket";
+  /** A basket by your team just now: how many points, for the "+3" tag. */
+  private _pulse: number | null = null;
+  private _confetti = false;
+  private _pulseTimer?: ReturnType<typeof setTimeout>;
+  private _confettiTimer?: ReturnType<typeof setTimeout>;
   private _round: number | null = null;
   private _broken: Set<string> = new Set();
 
@@ -171,6 +180,7 @@ export class EuroLeagueTrackerCard extends LitElement {
           schema: [
             { name: "show_shot_chart", selector: { boolean: {} } },
             { name: "show_round_tab", selector: { boolean: {} } },
+            { name: "animations", selector: { boolean: {} } },
           ],
         },
         { name: "standings_entity", selector: { entity: { domain: "sensor", integration: "euroleague_tracker" } } },
@@ -186,6 +196,40 @@ export class EuroLeagueTrackerCard extends LitElement {
       return id.startsWith("sensor.") && String(a.attribution ?? "").startsWith(ATTRIBUTION_PREFIX) && "game_code" in a;
     });
     return { entity: entity ?? "", view: "tabs", theme: "auto" };
+  }
+
+  protected willUpdate(changed: PropertyValues): void {
+    const old = changed.get("hass") as any;
+    if (!old || !this.hass || !this._config) return;
+    const before = old.states?.[this._config.entity];
+    const now = this.hass.states[this._config.entity];
+    if (!before || !now || before === now || !this._animate()) return;
+    const b = before.attributes ?? {};
+    const n = now.attributes ?? {};
+    if (b.game_code !== n.game_code) return;
+    const gained = (n.team_score ?? 0) - (b.team_score ?? 0);
+    if (now.state === "IN" && gained > 0 && gained <= 3) {
+      this._pulse = gained;
+      clearTimeout(this._pulseTimer);
+      this._pulseTimer = setTimeout(() => (this._pulse = null), 1200);
+    }
+    if (before.state === "IN" && now.state === "POST" && n.team_winner === true) {
+      this._confetti = true;
+      clearTimeout(this._confettiTimer);
+      this._confettiTimer = setTimeout(() => (this._confetti = false), 2400);
+    }
+  }
+
+  /** Animations are on unless the card turns them off or the system asks for reduced motion. */
+  private _animate(): boolean {
+    if (this._config.animations === false) return false;
+    return !(typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+  }
+
+  disconnectedCallback(): void {
+    super.disconnectedCallback();
+    clearTimeout(this._pulseTimer);
+    clearTimeout(this._confettiTimer);
   }
 
   protected shouldUpdate(changed: PropertyValues): boolean {
@@ -295,7 +339,8 @@ export class EuroLeagueTrackerCard extends LitElement {
       >`;
     }
 
-    return html`<ha-card style=${style}>
+    return html`<ha-card style=${style} class=${this._pulse ? "pulse" : ""}>
+      ${this._confetti ? this._renderConfetti() : nothing}
       ${theme === "team" && a.team_logo && !this._broken.has(a.team_logo)
         ? html`<img
             class="watermark"
@@ -367,10 +412,12 @@ export class EuroLeagueTrackerCard extends LitElement {
           : this._renderPreCompare(a)
         : this._renderQuarters(state, a)}
       ${state === "PRE" ? this._renderH2H(a) : this._renderFlow(state, a)}
+      ${state === "IN" ? this._renderSituation(a) : nothing}
       ${state === "IN" ? this._renderPlays(a) : nothing}
       ${state !== "PRE" ? this._renderPlayers(state, a) : nothing}
       ${state === "POST" ? this._renderBars(a) : nothing}
       ${state === "POST" && this._config.show_shot_chart !== false ? this._renderShots(a) : nothing}
+      ${state === "POST" ? this._renderOfficials(a) : nothing}
       ${this._renderFoot(state, a)}
     `;
   }
@@ -420,10 +467,14 @@ export class EuroLeagueTrackerCard extends LitElement {
     } else {
       const l = left.score ?? 0;
       const r = right.score ?? 0;
+      const ours = left === us ? "left" : "right";
+      const pop = (side: string) => (this._pulse && side === ours ? "pop" : "");
       middle = html`<div class="score" aria-label=${`${left.name} ${l}, ${right.name} ${r}`}>
-        <span class=${l < r ? "trailing" : ""}>${l}</span><span class="sep">–</span><span class=${r < l ? "trailing" : ""}
+        <span class="${l < r ? "trailing" : ""} ${pop("left")}">${l}</span><span class="sep">–</span><span
+          class="${r < l ? "trailing" : ""} ${pop("right")}"
           >${r}</span
         >
+        ${this._pulse ? html`<span class="plus ${ours}" aria-hidden="true">+${this._pulse}</span>` : nothing}
       </div>`;
     }
     return html`<div class="matchup">${teamBlock(left)}${middle}${teamBlock(right)}</div>`;
@@ -496,8 +547,15 @@ export class EuroLeagueTrackerCard extends LitElement {
     const rows = this._config.play_by_play_rows ?? 4;
     const plays: Attrs[] = (a.play_by_play ?? []).slice(0, rows);
     if (!rows || !plays.length) return nothing;
+    const run = a.run;
+    const runText = run?.points
+      ? `${run.side === "team" ? a.team_abbr : a.opponent_abbr} on a ${run.points}-0 run`
+      : "";
     return html`<div>
-      <div class="section-title">Play-by-play</div>
+      <div class="head" style="margin-bottom:6px">
+        <span class="section-title" style="margin:0">Play-by-play</span>
+        ${runText ? html`<span class="run">${runText}</span>` : nothing}
+      </div>
       <div class="plays">
         ${plays.map(
           (p) => html`<div class="play ${p.scoring ? "scoring" : ""}">
@@ -629,6 +687,67 @@ export class EuroLeagueTrackerCard extends LitElement {
       <div class="crests">${crest(left)}${crest(right)}</div>
       <div class="cm">${main}<span class="cs">${sub}</span></div>
       ${pill}
+    </div>`;
+  }
+
+  // ------------------------------------------------------ live situation
+
+  /** Timeouts left and team fouls this quarter, with BONUS on the side that shoots free throws. */
+  private _renderSituation(a: Attrs) {
+    const left: Attrs | null = a.timeouts_left ?? null;
+    const fouls: Attrs | null = a.quarter_fouls ?? null;
+    if (!left && !fouls) return nothing;
+    const us = this._side(a, "team");
+    const [l, r] = us.homeaway === "away" ? (["opponent", "team"] as const) : (["team", "opponent"] as const);
+    const q = Number(a.quarter) || 0;
+    const allowed = q >= 5 ? 1 : q >= 3 ? 3 : 2;
+    const dots = (side: "team" | "opponent", align: string) => {
+      const n = left?.[side] ?? 0;
+      return html`<span class="tdots ${align}" role="img" aria-label=${`${n} of ${allowed} timeouts left`}
+        >${Array.from({ length: allowed }, (_, i) => html`<span class="tdot ${i < n ? "on" : ""}"></span>`)}</span
+      >`;
+    };
+    const bonus = (side: "team" | "opponent") =>
+      a.bonus === side || a.bonus === "both" ? html`<span class="bonus">BONUS</span>` : nothing;
+    const period = q >= 5 ? "OT" : q ? `Q${q}` : "";
+    return html`<div class="panel situation">
+      ${left
+        ? html`${dots(l, "start")}<span class="mid">Timeouts left</span>${dots(r, "end")}`
+        : nothing}
+      ${fouls
+        ? html`<span class="fl"><b>${fouls[l] ?? 0}</b>${bonus(l)}</span
+            ><span class="mid">Team fouls${period ? ` · ${period}` : ""}</span
+            ><span class="fl end">${bonus(r)}<b>${fouls[r] ?? 0}</b></span>`
+        : nothing}
+    </div>`;
+  }
+
+  private _renderOfficials(a: Attrs) {
+    const coaches = a.coaches;
+    const refs: string[] = a.referees ?? [];
+    if (!coaches && !refs.length) return nothing;
+    const us = this._side(a, "team");
+    const order = us.homeaway === "away" ? ["opponent", "team"] : ["team", "opponent"];
+    const names = coaches ? order.map((k) => coaches[k]).filter(Boolean) : [];
+    return html`<div class="officials">
+      ${names.length ? html`<span class="k">Coaches</span><span>${names.join(" · ")}</span>` : nothing}
+      ${refs.length ? html`<span class="k">Referees</span><span>${refs.join(", ")}</span>` : nothing}
+    </div>`;
+  }
+
+  /** A short burst of confetti in the team colour when your team wins. */
+  private _renderConfetti() {
+    // Fixed positions and delays, so it looks the same every time.
+    const bits = [
+      [6, 0.0, 7, 0], [14, 0.15, 5, 1], [23, 0.05, 8, 0], [31, 0.3, 6, 1], [40, 0.1, 7, 0],
+      [48, 0.25, 5, 1], [57, 0.0, 8, 0], [65, 0.2, 6, 1], [73, 0.35, 7, 0], [81, 0.1, 5, 1],
+      [89, 0.28, 8, 0], [95, 0.05, 6, 1], [10, 0.45, 6, 0], [36, 0.5, 5, 1], [61, 0.42, 7, 0], [86, 0.55, 6, 1],
+    ];
+    return html`<div class="confetti" aria-hidden="true">
+      ${bits.map(
+        ([x, d, size, alt]) =>
+          html`<i class=${alt ? "alt" : ""} style=${`left:${x}%;animation-delay:${d}s;width:${size}px;height:${size * (alt ? 1 : 1.6)}px`}></i>`,
+      )}
     </div>`;
   }
 
@@ -1357,7 +1476,7 @@ export class EuroLeagueTrackerCard extends LitElement {
         <span class="pill">${this._fmtRange(current.games.map((g: Attrs) => g.date).filter(Boolean))}</span>
       </div>
       ${this._roundDays(current.games).map(
-        ([day, games]) => html`${day ? html`<div class="day">${day}</div>` : nothing}
+        ([day, games]) => html`${day ? html`<div class="round-day">${day}</div>` : nothing}
           <div class="board">
             ${games.map((g: Attrs) => {
               const mine = g.home === me || g.away === me;

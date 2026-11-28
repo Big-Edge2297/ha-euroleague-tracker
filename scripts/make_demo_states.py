@@ -90,6 +90,9 @@ live["attributes"]["score_flow"] = parser.parse_evolution(
     {"PointsList": [side[:26] for side in evolution["PointsList"]]}, True
 )
 live["attributes"]["head_to_head"] = None
+live["attributes"].update(
+    parser.game_situation(load("header_140_live.json"), load("pbp_140_live.json"), TEAM)
+)
 final = game_state(
     "POST",
     140,
@@ -102,6 +105,10 @@ final = game_state(
 
 final["attributes"]["score_flow"] = parser.parse_evolution(evolution, True)
 final["attributes"]["head_to_head"] = None
+final["attributes"].update(
+    parser.game_situation(load("header_140_final.json"), load("pbp_140_final.json"), TEAM)
+    | {"timeouts_left": None, "quarter_fouls": None, "bonus": None, "run": None}
+)
 
 me = by_code[TEAM]
 standings = {

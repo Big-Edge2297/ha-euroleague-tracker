@@ -10,7 +10,7 @@ Thanks for helping! Bug reports, feature ideas and pull requests are all welcome
 | `custom_components/euroleague_tracker/parser.py` | Pure functions turning API responses into sensor data. No Home Assistant imports, easy to test. |
 | `custom_components/euroleague_tracker/coordinator.py` | What to fetch and how often; fires `euroleague_tracker_event`. |
 | `src/` | The card (TypeScript + Lit). `npm run build` writes it to `custom_components/euroleague_tracker/frontend/`. |
-| `test/` | Card tests (`npm test`): Node's test runner with jsdom, bundled by esbuild. |
+| `tests/card/` | Card tests (`npm test`): Node's test runner with jsdom, bundled by esbuild. |
 | `tests/` | Integration tests (`pytest`), run against the oldest supported Home Assistant and the newest. |
 | `tests/fixtures/` | Trimmed real API responses (same field names and formats). |
 | `scripts/harness/demo-states.json` | Sensor states the parser makes from the fixtures. The card tests and the screenshots use it; `tests/test_demo_states.py` keeps it in step with the parser. |

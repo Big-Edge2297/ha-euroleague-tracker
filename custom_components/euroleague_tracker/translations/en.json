@@ -131,6 +131,10 @@
               "game_started": "Game started",
               "quarter_end": "Quarter ended",
               "lead_change": "Lead change",
+              "scoring_run": "Scoring run",
+              "close_game": "Close game",
+              "overtime": "Overtime",
+              "milestone": "Player milestone",
               "game_final": "Final"
             }
           }

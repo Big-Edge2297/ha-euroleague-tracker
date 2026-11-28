@@ -400,7 +400,22 @@
     "largest_deficit": 6,
     "largest_deficit_minute": 12
    },
-   "head_to_head": null
+   "head_to_head": null,
+   "referees": [],
+   "coaches": {
+    "team": "Georgios Bartzokas",
+    "opponent": "Dimitris Itoudis"
+   },
+   "timeouts_left": {
+    "team": 3,
+    "opponent": 3
+   },
+   "quarter_fouls": {
+    "team": 1,
+    "opponent": 0
+   },
+   "bonus": null,
+   "run": null
   }
  },
  "final": {
@@ -1245,7 +1260,20 @@
     "largest_deficit": 6,
     "largest_deficit_minute": 12
    },
-   "head_to_head": null
+   "head_to_head": null,
+   "referees": [
+    "Juan Carlos Garcia",
+    "Alberto Baena",
+    "Maxime Boubert"
+   ],
+   "coaches": {
+    "team": "Georgios Bartzokas",
+    "opponent": "Dimitris Itoudis"
+   },
+   "timeouts_left": null,
+   "quarter_fouls": null,
+   "bonus": null,
+   "run": null
   }
  },
  "standings": {
