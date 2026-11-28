@@ -224,6 +224,8 @@ def test_pre_game_attributes():
 def test_team_stats_and_leaders():
     stats = parser.parse_team_stats(load("team_stats_oly.json")[0])
     assert stats["points"] == 90.4
+    assert (stats["fouls"], stats["fouls_drawn"]) == (18.4, 20.5)
+    assert (stats["ftm"], stats["fta"]) == (15.0, 19.6)
     assert (stats["fg2_pct"], stats["fg3_pct"], stats["ft_pct"]) == (60.2, 34.0, 76.6)
     leaders = parser.parse_leaders(load("leaders.json"), "OLY")
     ranks = {(r["category"], r["name"]): r["rank"] for r in leaders["team"]}
@@ -323,6 +325,19 @@ def test_league_ranks_read_percent_strings_and_flip_turnovers():
     assert ranks["fg3_pct"]["rank"] == 16 and ranks["fg3_pct"]["value"] == 34.0
     to = ranks["turnovers"]
     assert to["lower_is_better"] is True and to["best"] < to["worst"] and to["rank"] == 9
+    # Fouls committed: fewer is better (Olympiacos commit the fewest); fouls drawn: more is better.
+    assert ranks["fouls"] == {
+        "value": 18.4,
+        "rank": 1,
+        "teams": 20,
+        "worst": 25.2,
+        "best": 18.4,
+        "average": 21.4,
+        "lower_is_better": True,
+    }
+    assert ranks["fouls_drawn"]["rank"] == 13 and ranks["fouls_drawn"]["best"] == 23.0
+    # Free throws attempted: more is better (getting to the line).
+    assert ranks["fta"]["value"] == 19.6 and ranks["fta"]["rank"] == 11 and ranks["fta"]["best"] == 22.7
     assert parser.parse_league_ranks({}, "OLY") == {}
     # Other response shapes the endpoint has used.
     rows = load("team_traditional.json")["teams"]

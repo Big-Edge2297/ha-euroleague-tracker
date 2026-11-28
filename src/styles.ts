@@ -614,6 +614,15 @@ export const styles = css`
   .chart .loss {
     fill: var(--elt-other);
   }
+  .chart .away {
+    fill-opacity: 0.45;
+  }
+  .legend i.home-key {
+    background: var(--elt-fg2);
+  }
+  .legend i.away-key {
+    background: color-mix(in srgb, var(--elt-fg2) 45%, transparent);
+  }
   .chart .avg {
     stroke: var(--elt-muted);
     stroke-width: 2;
@@ -665,7 +674,7 @@ export const styles = css`
   }
   .rankbars {
     display: grid;
-    grid-template-columns: 74px 42px minmax(0, 1fr) 36px;
+    grid-template-columns: 88px 42px minmax(0, 1fr) 36px;
     gap: 8px 10px;
     align-items: center;
     font-size: 14px;

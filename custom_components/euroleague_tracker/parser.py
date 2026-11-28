@@ -584,6 +584,9 @@ def parse_team_stats(payload: dict[str, Any]) -> dict[str, Any]:
         "turnovers": r(avg.get("turnovers")),
         "blocks": r(avg.get("blocksFavour")),
         "fouls": r(avg.get("foulsCommited")),
+        "fouls_drawn": r(avg.get("foulsReceived")),
+        "ftm": r(avg.get("freeThrowsMade")),
+        "fta": r(avg.get("freeThrowsAttempted")),
         "pir": r(avg.get("valuation")),
         "fg2_pct": _pct(acc.get("fieldGoalsMade2"), acc.get("fieldGoalsAttempted2")),
         "fg3_pct": _pct(acc.get("fieldGoalsMade3"), acc.get("fieldGoalsAttempted3")),
@@ -878,6 +881,9 @@ RANK_STATS: dict[str, tuple[str, bool]] = {
     "fg2_pct": ("twoPointersPercentage", False),
     "fg3_pct": ("threePointersPercentage", False),
     "ft_pct": ("freeThrowsPercentage", False),
+    "fta": ("freeThrowsAttempted", False),
+    "fouls": ("foulsCommited", True),
+    "fouls_drawn": ("foulsDrawn", False),
 }
 
 

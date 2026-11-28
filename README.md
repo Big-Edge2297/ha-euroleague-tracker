@@ -29,7 +29,7 @@ Follow your **EuroLeague** or **EuroCup** basketball team in Home Assistant: liv
 - **Play-in, playoffs and Final Four**: proper round names ("Playoffs · Game 3"), the best-of-five series score, seeds, and the Final Four's neutral venue. Once the regular season ends, the Standings view becomes a bracket.
 - **Calendar**: every game of the season in Home Assistant's calendar, with the results added as they come in.
 - **Round scoreboard**: every game of the round, with arrows to the rounds before and after.
-- **Season stats**: where your team ranks in the league for each stat, attack against defence, the season's form game by game, your players among the league leaders (with headshots), and the season's shooting by court zone.
+- **Season stats**: where your team ranks in the league for each stat, points scored and allowed per game, a Form tab (streak, last 5 and 10, home and away records, every game's margin), your players among the league leaders (with headshots), and the season's shooting by court zone.
 - **An event for every basket**: *Team scored* and *Opponent scored* fire once per free throw, two- or three-pointer, with the player and the score, ready to flash your lights. A delay option lines them up with a TV stream that runs behind.
 - **Game events** for tip-off, quarter ends, lead changes, scoring runs, close games, overtime, player milestones and the final buzzer.
 - **Entities for everything you'd automate on**: next game (a timestamp), game status, live on/off, both scores, the opponent, plus last result, record, streak, point difference and games behind the playoffs.
@@ -115,7 +115,7 @@ Each team adds a device. For Olympiacos in the EuroLeague (entity ids start with
 
 **Live details (v0.5.0):** `timeouts_left` and `quarter_fouls` (each `{team, opponent}`; fouls count for the current quarter, and overtime carries on from the 4th), `bonus` (`team`, `opponent`, `both` or empty: the side that shoots free throws from the opponent's 5th foul), `run` (`{side, points}` from 5-0), `coaches` (`{team, opponent}`) and `referees`. Timeouts, fouls, bonus and run are only filled in during a game; `team_fouls` and `opponent_fouls` stay the game totals.
 
-**Season stats sensor:** `per_game`, `league_ranks` (value, rank, league worst, best and average for points, rebounds, assists, steals, turnovers, blocks, PIR, 2P%, 3P% and FT%), `attack_defence` (points scored and allowed per game, with ranks and the league average), `form` (every game's margin), `shot_zones` (made and attempted at the rim, in the paint, mid-range, corner threes and above-the-break threes), `team_leader_ranks`, `league_leaders`.
+**Season stats sensor:** `per_game`, `league_ranks` (value, rank, league worst, best and average for points, rebounds, assists, steals, turnovers, blocks, PIR, 2P%, 3P%, FT%, free throws attempted, fouls committed and fouls drawn), `attack_defence` (points scored and allowed per game, with ranks and the league average), `form` (every game's margin), `shot_zones` (made and attempted at the rim, in the paint, mid-range, corner threes and above-the-break threes), `team_leader_ranks`, `league_leaders`.
 
 **Standings sensor:** `table`; `scoreboard`: every game of the current round and the rounds either side, with the clubs' crests; `playoff_race`: for the playoff (6th) and play-in (10th) lines, whether the team is inside, how many games clear or behind, the rival on the other side of the line and `clinched` / `eliminated` once it is certain; `bracket`: the play-in, the four playoff series and the Final Four, from the moment they are on the schedule.
 
@@ -126,8 +126,8 @@ The bulky attributes (`play_by_play`, `top_players`, `game_stats`, `quarter_scor
 <details>
 <summary>How the season stats are worked out</summary>
 
-- **League ranks** come from EuroLeague's per-game averages for every club. Rank 1 is the best; for turnovers that means the fewest.
-- **Attack and defence** are worked out from every game played this season, so overtime counts (the standings leave it out).
+- **League ranks** come from EuroLeague's per-game averages for every club. Rank 1 is the best; for turnovers and fouls committed that means the fewest.
+- **Points per game** (scored and allowed, with their ranks) are worked out from every game played this season, so overtime counts (the standings leave it out).
 - **Clinched and eliminated** are worked out from wins alone, counting every tie against your team, so they never appear too early.
 - **Shot zones** add up the shot locations from each of your team's finished games. Each game is read once, ten at a time a minute apart, and saved, so after the first start the zones are complete within a few minutes and a restart doesn't read them again. While they fill in, the card says how many games are in so far ("10 of 14 games"). They are not read during a live game.
 
@@ -175,6 +175,7 @@ It takes `entity`, `theme` and `team_color`.
 | Final | ![](docs/images/final-dark.png) | ![](docs/images/final-light.png) | ![](docs/images/final-team.png) |
 | Standings | ![](docs/images/standings-dark.png) | ![](docs/images/standings-light.png) | ![](docs/images/standings-team.png) |
 | Stats · Team | ![](docs/images/stats-dark.png) | ![](docs/images/stats-light.png) | ![](docs/images/stats-team.png) |
+| Stats · Form | ![](docs/images/stats-form-dark.png) | ![](docs/images/stats-form-light.png) | ![](docs/images/stats-form-team.png) |
 | Stats · Players | ![](docs/images/stats-players-dark.png) | ![](docs/images/stats-players-light.png) | ![](docs/images/stats-players-team.png) |
 | Stats · Shots | ![](docs/images/stats-shots-dark.png) | ![](docs/images/stats-shots-light.png) | ![](docs/images/stats-shots-team.png) |
 | Round | ![](docs/images/round-dark.png) | ![](docs/images/round-light.png) | ![](docs/images/round-team.png) |

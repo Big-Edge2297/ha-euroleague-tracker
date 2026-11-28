@@ -1,5 +1,13 @@
 # Changelog
 
+## v0.5.1 (2026-11-28)
+
+### Stats
+- **Fouls committed, fouls drawn and free throws attempted** per game in the Stats tab's league ranks, ranked against every club. Fewer fouls committed ranks higher, like turnovers; more free throws attempted ranks higher.
+- **Points per game** replaces the Attack and Defence boxes: the bar shows points scored and allowed with their league ranks in the labels ("90.4 scored · 4th"), and the labels never overlap.
+- **A Form tab** between Team and Players: streak, last 5, last 10, the home and away records, and the season's point margin game by game, with away games drawn lighter. The record and table position moved to its corner; the Players tab now shows just the league leaders, with the games played in the corner.
+- The season stats sensor has `fouls_drawn`, `ftm` and `fta` in `per_game`, next to `fouls`.
+
 ## v0.5.0 (2026-11-28)
 
 ### Live game

@@ -2076,6 +2076,9 @@
     "turnovers": 12.9,
     "blocks": 2.4,
     "fouls": 18.4,
+    "fouls_drawn": 20.5,
+    "ftm": 15.0,
+    "fta": 19.6,
     "pir": 107.0,
     "fg2_pct": 60.2,
     "fg3_pct": 34.0,
@@ -2372,6 +2375,33 @@
      "worst": 70.8,
      "best": 84.0,
      "average": 77.0,
+     "lower_is_better": false
+    },
+    "fta": {
+     "value": 19.6,
+     "rank": 11,
+     "teams": 20,
+     "worst": 16.2,
+     "best": 22.7,
+     "average": 19.6,
+     "lower_is_better": false
+    },
+    "fouls": {
+     "value": 18.4,
+     "rank": 1,
+     "teams": 20,
+     "worst": 25.2,
+     "best": 18.4,
+     "average": 21.4,
+     "lower_is_better": true
+    },
+    "fouls_drawn": {
+     "value": 20.5,
+     "rank": 13,
+     "teams": 20,
+     "worst": 19.5,
+     "best": 23.0,
+     "average": 21.0,
      "lower_is_better": false
     }
    },

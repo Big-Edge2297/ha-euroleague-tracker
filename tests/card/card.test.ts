@@ -257,14 +257,19 @@ test("stats · team: attack, defence and league average", async () => {
   const el = await mount({ view: "stats" });
   assert.deepEqual(
     $$(el, ".subtabs button").map(text),
-    ["Team", "Players", "Shots"],
+    ["Team", "Form", "Players", "Shots"],
   );
-  assert.deepEqual($$(el, ".facts.two .tile").map(text), [
-    "Attack 90.4 scored 4th · +3.3 vs avg",
-    "Defence 81.3 allowed 4th · −5.8 vs avg",
-  ]);
-  assert.match(cardText(el), /Attack vs defence Net \+9\.1/);
-  assert.match($$(el, "svg.chart")[0].getAttribute("aria-label")!, /90\.4 scored, 81\.3 allowed, league average 87\.1/);
+  // No boxes: the ranks are in the bar's labels.
+  assert.equal($(el, ".facts.two"), null);
+  assert.match(cardText(el), /Points per game Net \+9\.1/);
+  const chart = $$(el, "svg.chart")[0];
+  assert.match(chart.getAttribute("aria-label")!, /90\.4 scored · 4th, 81\.3 allowed · 4th, league average 87\.1/);
+  const [allowed, scored] = [...chart.querySelectorAll("text.label")];
+  assert.equal(text(allowed), "81.3 allowed · 4th");
+  assert.equal(text(scored), "90.4 scored · 4th");
+  // Scored is higher, so it sits on the right and its label grows to the right.
+  assert.equal(allowed.getAttribute("text-anchor"), "end");
+  assert.equal(scored.getAttribute("text-anchor"), "start");
   assert.match(text($(el, ".head")), /Olympiacos · 2026-27 Per game · 14 GP/);
 });
 
@@ -282,6 +287,9 @@ test("stats · team: every stat's league rank on a worst-to-best bar", async () 
     "2P% 60.2, 1st of 20",
     "3P% 34, 16th of 20",
     "FT% 76.6, 10th of 20",
+    "FT attempted 19.6, 11th of 20",
+    "Fouls 18.4, 1st of 20",
+    "Fouls drawn 20.5, 13th of 20",
   ]);
   // 2P% is the league's best: the dot sits at the right end.
   const dot = (i: number) => ($$(el, ".rankbars .rb .p")[i] as HTMLElement).style.left;
@@ -290,9 +298,26 @@ test("stats · team: every stat's league rank on a worst-to-best bar", async () 
   assert.equal(dot(4), `${(((12.9 - 14.4) / (10.5 - 14.4)) * 100).toFixed(1)}%`);
   assert.deepEqual(
     $$(el, ".rankbars .r.top").map(text),
-    ["3rd", "2nd", "1st"],
+    ["3rd", "2nd", "1st", "1st"],
   );
   assert.equal(text($$(el, ".rankbars .v")[6]), "107");
+  // Fouls are flipped like turnovers: the fewest in the league sits at the right end.
+  assert.equal(dot(11), "100%");
+});
+
+test("stats · team: a team that allows more than it scores has the labels the other way round", async () => {
+  const hass = makeHass();
+  hass.states[IDS.stats].attributes.attack_defence = {
+    ...hass.states[IDS.stats].attributes.attack_defence,
+    scored: 80.2,
+    allowed: 86.9,
+    net: -6.7,
+  };
+  const el = await mount({ view: "stats" }, hass);
+  const [allowed, scored] = [...$$(el, "svg.chart")[0].querySelectorAll("text.label")];
+  assert.equal(allowed.getAttribute("text-anchor"), "start");
+  assert.equal(scored.getAttribute("text-anchor"), "end");
+  assert.match(cardText(el), /Net −6\.7/);
 });
 
 test("stats · team: without league ranks it falls back to the season averages", async () => {
@@ -318,8 +343,8 @@ async function statsTab(name: string, hass = makeHass()) {
   return el;
 }
 
-test("stats · players: season form, one bar per game", async () => {
-  const el = await statsTab("Players");
+test("stats · form: season form, one bar per game", async () => {
+  const el = await statsTab("Form");
   assert.equal($$(el, ".subtabs button")[1].getAttribute("aria-selected"), "true");
   assert.equal($$(el, "svg.chart rect.win").length, 11);
   assert.equal($$(el, "svg.chart rect.loss").length, 3);
@@ -329,6 +354,40 @@ test("stats · players: season form, one bar per game", async () => {
   );
   assert.match(cardText(el), /Season form · point margin Avg \+9\.1/);
   assert.match(text($(el, ".head")), /11-3 · 1st/);
+});
+
+test("stats · form: streak, last 5, last 10, home and away", async () => {
+  const el = await statsTab("Form");
+  const tiles = $$(el, ".tile").map(text);
+  const form = makeHass().states[IDS.stats].attributes.form as { margin: number; homeaway: string }[];
+  const rec = (g: typeof form) => `${g.filter((x) => x.margin > 0).length}-${g.filter((x) => x.margin < 0).length}`;
+  assert.deepEqual(tiles, [
+    "Streak W4",
+    `Last 5 ${rec(form.slice(-5))}`,
+    `Last 10 ${rec(form.slice(-10))}`,
+    `Home ${rec(form.filter((g) => g.homeaway === "home"))}`,
+    `Away ${rec(form.filter((g) => g.homeaway !== "home"))}`,
+  ]);
+  // Away games are drawn lighter, with a key under the chart.
+  assert.equal($$(el, "svg.chart rect.away").length, form.filter((g) => g.homeaway !== "home").length);
+  assert.match(text($(el, ".legend")), /Home\s*Away/);
+});
+
+test("stats · form: a losing streak and an empty season", async () => {
+  const hass = makeHass();
+  const form = hass.states[IDS.stats].attributes.form as { margin: number }[];
+  form.push({ ...form.at(-1)!, margin: -4 }, { ...form.at(-1)!, margin: -1 });
+  const el = await statsTab("Form", hass);
+  assert.equal(text($$(el, ".tile")[0]), "Streak L2");
+  const empty = makeHass();
+  empty.states[IDS.stats].attributes.form = [];
+  assert.match(cardText(await statsTab("Form", empty)), /No games played yet/);
+});
+
+test("stats · players: the league leaders only, with the games played in the corner", async () => {
+  const el = await statsTab("Players");
+  assert.equal($(el, "svg.chart"), null);
+  assert.match(text($(el, ".head")), /Per game · 14 GP/);
 });
 
 test("stats · players: your players among the league leaders, with headshots", async () => {
@@ -453,7 +512,7 @@ test("stats and standings find their sensors even when renamed", async () => {
     delete hass.states[from];
   }
   assert.equal($$(await mount({ view: "standings" }, hass), ".srow:not(.header)").length, 20);
-  assert.equal($$(await mount({ view: "stats" }, hass), ".rankbars .rb").length, 10);
+  assert.equal($$(await mount({ view: "stats" }, hass), ".rankbars .rb").length, 13);
   assert.equal($$(await mount({ view: "round" }, hass), ".bgame").length, 10);
 });
 
@@ -473,7 +532,7 @@ test("tabs switch between game, standings, stats and round", async () => {
 
   ($$(el, ".tabs button")[2] as HTMLElement).click();
   await el.updateComplete;
-  assert.equal($$(el, ".rankbars .rb").length, 10);
+  assert.equal($$(el, ".rankbars .rb").length, 13);
 
   ($$(el, ".tabs button")[3] as HTMLElement).click();
   await el.updateComplete;

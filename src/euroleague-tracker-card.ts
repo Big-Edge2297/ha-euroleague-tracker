@@ -1,4 +1,11 @@
-import { LitElement, html, nothing, svg, type PropertyValues, type TemplateResult } from "lit";
+import {
+  LitElement,
+  html,
+  nothing,
+  svg,
+  type PropertyValues,
+  type TemplateResult,
+} from "lit";
 
 import { ordinalSuffix, seasonLabel, signed, titleCase } from "./format";
 import { styles } from "./styles";
@@ -16,7 +23,7 @@ const ATTRIBUTION_PREFIX = "Data provided by the EuroLeague API";
 
 type View = "tabs" | "game" | "standings" | "stats" | "round" | "compact";
 type Tab = "game" | "standings" | "stats" | "round";
-type StatsTab = "team" | "players" | "shots";
+type StatsTab = "team" | "form" | "players" | "shots";
 const POSTSEASON = ["PI", "PO", "FF"];
 
 interface CardConfig {
@@ -61,6 +68,9 @@ const STAT_LABELS: Record<string, string> = {
   fg2_pct: "2P%",
   fg3_pct: "3P%",
   ft_pct: "FT%",
+  fta: "FT attempted",
+  fouls: "Fouls",
+  fouls_drawn: "Fouls drawn",
 };
 
 const ZONES: [string, string][] = [
@@ -112,7 +122,9 @@ export class EuroLeagueTrackerCard extends LitElement {
 
   setConfig(config: CardConfig): void {
     if (!config || !config.entity) {
-      throw new Error("Choose the game sensor created by EuroLeague Tracker (entity).");
+      throw new Error(
+        "Choose the game sensor created by EuroLeague Tracker (entity).",
+      );
     }
     this._config = {
       view: "tabs",
@@ -122,11 +134,16 @@ export class EuroLeagueTrackerCard extends LitElement {
       show_round_tab: true,
       ...config,
     };
-    if (this._config.view && this._config.view !== "tabs") this._tab = this._config.view as Tab;
+    if (this._config.view && this._config.view !== "tabs")
+      this._tab = this._config.view as Tab;
   }
 
   getCardSize(): number {
-    return this._tab === "standings" || this._tab === "stats" ? 12 : this._tab === "round" ? 9 : 8;
+    return this._tab === "standings" || this._tab === "stats"
+      ? 12
+      : this._tab === "round"
+        ? 9
+        : 8;
   }
 
   getGridOptions(): Record<string, number | string> {
@@ -135,11 +152,20 @@ export class EuroLeagueTrackerCard extends LitElement {
 
   static getConfigForm() {
     const select = (options: [string, string][]) => ({
-      select: { mode: "dropdown", options: options.map(([value, label]) => ({ value, label })) },
+      select: {
+        mode: "dropdown",
+        options: options.map(([value, label]) => ({ value, label })),
+      },
     });
     return {
       schema: [
-        { name: "entity", required: true, selector: { entity: { domain: "sensor", integration: "euroleague_tracker" } } },
+        {
+          name: "entity",
+          required: true,
+          selector: {
+            entity: { domain: "sensor", integration: "euroleague_tracker" },
+          },
+        },
         {
           type: "grid",
           name: "",
@@ -170,8 +196,14 @@ export class EuroLeagueTrackerCard extends LitElement {
           type: "grid",
           name: "",
           schema: [
-            { name: "play_by_play_rows", selector: { number: { min: 0, max: 10, mode: "box" } } },
-            { name: "standings_rows", selector: { number: { min: 4, max: 20, mode: "box" } } },
+            {
+              name: "play_by_play_rows",
+              selector: { number: { min: 0, max: 10, mode: "box" } },
+            },
+            {
+              name: "standings_rows",
+              selector: { number: { min: 4, max: 20, mode: "box" } },
+            },
           ],
         },
         {
@@ -183,8 +215,18 @@ export class EuroLeagueTrackerCard extends LitElement {
             { name: "animations", selector: { boolean: {} } },
           ],
         },
-        { name: "standings_entity", selector: { entity: { domain: "sensor", integration: "euroleague_tracker" } } },
-        { name: "stats_entity", selector: { entity: { domain: "sensor", integration: "euroleague_tracker" } } },
+        {
+          name: "standings_entity",
+          selector: {
+            entity: { domain: "sensor", integration: "euroleague_tracker" },
+          },
+        },
+        {
+          name: "stats_entity",
+          selector: {
+            entity: { domain: "sensor", integration: "euroleague_tracker" },
+          },
+        },
       ],
       computeLabel: (s: { name: string }) => LABELS[s.name] ?? s.name,
     };
@@ -193,7 +235,11 @@ export class EuroLeagueTrackerCard extends LitElement {
   static getStubConfig(hass: any): Partial<CardConfig> {
     const entity = Object.keys(hass?.states ?? {}).find((id) => {
       const a = hass.states[id].attributes ?? {};
-      return id.startsWith("sensor.") && String(a.attribution ?? "").startsWith(ATTRIBUTION_PREFIX) && "game_code" in a;
+      return (
+        id.startsWith("sensor.") &&
+        String(a.attribution ?? "").startsWith(ATTRIBUTION_PREFIX) &&
+        "game_code" in a
+      );
     });
     return { entity: entity ?? "", view: "tabs", theme: "auto" };
   }
@@ -213,7 +259,11 @@ export class EuroLeagueTrackerCard extends LitElement {
       clearTimeout(this._pulseTimer);
       this._pulseTimer = setTimeout(() => (this._pulse = null), 1200);
     }
-    if (before.state === "IN" && now.state === "POST" && n.team_winner === true) {
+    if (
+      before.state === "IN" &&
+      now.state === "POST" &&
+      n.team_winner === true
+    ) {
       this._confetti = true;
       clearTimeout(this._confettiTimer);
       this._confettiTimer = setTimeout(() => (this._confetti = false), 2400);
@@ -223,7 +273,10 @@ export class EuroLeagueTrackerCard extends LitElement {
   /** Animations are on unless the card turns them off or the system asks for reduced motion. */
   private _animate(): boolean {
     if (this._config.animations === false) return false;
-    return !(typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+    return !(
+      typeof window.matchMedia === "function" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    );
   }
 
   disconnectedCallback(): void {
@@ -254,16 +307,27 @@ export class EuroLeagueTrackerCard extends LitElement {
     const team = this._state(this._config.entity)?.attributes?.team_abbr;
     return Object.keys(this.hass?.states ?? {}).find((id) => {
       const a = this.hass.states[id].attributes ?? {};
-      return id.startsWith("sensor.") && marker in a && a.team_abbr === team && a.competition !== undefined;
+      return (
+        id.startsWith("sensor.") &&
+        marker in a &&
+        a.team_abbr === team &&
+        a.competition !== undefined
+      );
     });
   }
 
   private _standingsId() {
-    return this._config.standings_entity || this._findSibling("_standings_position", "table");
+    return (
+      this._config.standings_entity ||
+      this._findSibling("_standings_position", "table")
+    );
   }
 
   private _statsId() {
-    return this._config.stats_entity || this._findSibling("_season_stats", "per_game");
+    return (
+      this._config.stats_entity ||
+      this._findSibling("_season_stats", "per_game")
+    );
   }
 
   private _teamColor(a: Attrs): string {
@@ -273,28 +337,47 @@ export class EuroLeagueTrackerCard extends LitElement {
 
   private _locale() {
     const lang = this.hass?.locale?.language || this.hass?.language || "en";
-    const tz = this.hass?.locale?.time_zone === "local" ? undefined : this.hass?.config?.time_zone;
+    const tz =
+      this.hass?.locale?.time_zone === "local"
+        ? undefined
+        : this.hass?.config?.time_zone;
     const tf = this.hass?.locale?.time_format;
-    return { lang, tz, hour12: tf === "12" ? true : tf === "24" ? false : undefined };
+    return {
+      lang,
+      tz,
+      hour12: tf === "12" ? true : tf === "24" ? false : undefined,
+    };
   }
 
   private _fmtDay(iso: string): string {
     const { lang, tz } = this._locale();
-    return new Intl.DateTimeFormat(lang, { weekday: "short", day: "numeric", month: "short", timeZone: tz }).format(
-      new Date(iso),
-    );
+    return new Intl.DateTimeFormat(lang, {
+      weekday: "short",
+      day: "numeric",
+      month: "short",
+      timeZone: tz,
+    }).format(new Date(iso));
   }
 
   private _fmtTime(iso: string): string {
     const { lang, tz, hour12 } = this._locale();
-    return new Intl.DateTimeFormat(lang, { hour: "numeric", minute: "2-digit", timeZone: tz, hour12 }).format(
-      new Date(iso),
-    );
+    return new Intl.DateTimeFormat(lang, {
+      hour: "numeric",
+      minute: "2-digit",
+      timeZone: tz,
+      hour12,
+    }).format(new Date(iso));
   }
 
-  private _crest(url: string | null | undefined, code: string, cls = "crest"): TemplateResult {
+  private _crest(
+    url: string | null | undefined,
+    code: string,
+    cls = "crest",
+  ): TemplateResult {
     if (!url || this._broken.has(url)) {
-      return html`<div class="crest-fallback" role="img" aria-label=${code}>${code}</div>`;
+      return html`<div class="crest-fallback" role="img" aria-label=${code}>
+        ${code}
+      </div>`;
     }
     // A light disc behind the crest keeps dark crests (ASVEL, Partizan…) visible on dark backgrounds.
     return html`<span class="plate ${cls ? "" : "small"}"
@@ -312,7 +395,10 @@ export class EuroLeagueTrackerCard extends LitElement {
 
   private _form(form: string[] | undefined, small = false) {
     if (!form?.length) return nothing;
-    return html`<span class="form" aria-label=${`Last ${form.length}, oldest first: ${form.join(" ")}`}>
+    return html`<span
+      class="form"
+      aria-label=${`Last ${form.length}, oldest first: ${form.join(" ")}`}
+    >
       ${form.map((r) => html`<span class="chip ${r} ${small ? "small" : ""}">${r}</span>`)}
     </span>`;
   }
@@ -323,7 +409,11 @@ export class EuroLeagueTrackerCard extends LitElement {
     if (!this._config || !this.hass) return nothing;
     const game = this._state(this._config.entity);
     if (!game) {
-      return html`<ha-card><div class="warning">Entity not found: ${this._config.entity}</div></ha-card>`;
+      return html`<ha-card
+        ><div class="warning">
+          Entity not found: ${this._config.entity}
+        </div></ha-card
+      >`;
     }
     const a: Attrs = game.attributes ?? {};
     const theme = (this._config.theme ?? "auto") as ThemeName;
@@ -331,34 +421,47 @@ export class EuroLeagueTrackerCard extends LitElement {
     const style = Object.entries(vars)
       .map(([k, v]) => `${k}:${v}`)
       .join(";");
-    const tab: Tab = this._config.view === "tabs" ? this._tab : (this._config.view as Tab) ?? "game";
+    const tab: Tab =
+      this._config.view === "tabs"
+        ? this._tab
+        : ((this._config.view as Tab) ?? "game");
     if (this._config.view === "compact") {
-      return html`<ha-card style=${style} class="compact-card" @click=${this._moreInfo} tabindex="0" role="button"
-        aria-label=${`${a.team_name ?? "Game"}: more details`} @keydown=${(e: KeyboardEvent) => (e.key === "Enter" || e.key === " ") && this._moreInfo()}
+      return html`<ha-card
+        style=${style}
+        class="compact-card"
+        @click=${this._moreInfo}
+        tabindex="0"
+        role="button"
+        aria-label=${`${a.team_name ?? "Game"}: more details`}
+        @keydown=${(e: KeyboardEvent) => (e.key === "Enter" || e.key === " ") && this._moreInfo()}
         >${this._renderCompact(game.state, a)}</ha-card
       >`;
     }
 
     return html`<ha-card style=${style} class=${this._pulse ? "pulse" : ""}>
       ${this._confetti ? this._renderConfetti() : nothing}
-      ${theme === "team" && a.team_logo && !this._broken.has(a.team_logo)
-        ? html`<img
-            class="watermark"
-            src=${a.team_logo}
-            alt=""
-            referrerpolicy="no-referrer"
-            @error=${() => (this._broken = new Set([...this._broken, a.team_logo]))}
-          />`
-        : nothing}
+      ${
+        theme === "team" && a.team_logo && !this._broken.has(a.team_logo)
+          ? html`<img
+              class="watermark"
+              src=${a.team_logo}
+              alt=""
+              referrerpolicy="no-referrer"
+              @error=${() => (this._broken = new Set([...this._broken, a.team_logo]))}
+            />`
+          : nothing
+      }
       <div class="content">
         ${this._config.view === "tabs" ? this._renderTabs() : nothing}
-        ${tab === "standings"
-          ? this._renderStandings(a)
-          : tab === "stats"
-            ? this._renderStats(a)
-            : tab === "round"
-              ? this._renderRound(a)
-              : this._renderGame(game.state, a)}
+        ${
+          tab === "standings"
+            ? this._renderStandings(a)
+            : tab === "stats"
+              ? this._renderStats(a)
+              : tab === "round"
+                ? this._renderRound(a)
+                : this._renderGame(game.state, a)
+        }
       </div>
     </ha-card>`;
   }
@@ -373,7 +476,11 @@ export class EuroLeagueTrackerCard extends LitElement {
     return html`<div class="tabs" role="tablist">
       ${tabs.map(
         ([key, label]) =>
-          html`<button role="tab" aria-selected=${this._tab === key ? "true" : "false"} @click=${() => (this._tab = key)}>
+          html`<button
+            role="tab"
+            aria-selected=${this._tab === key ? "true" : "false"}
+            @click=${() => (this._tab = key)}
+          >
             ${label}
           </button>`,
       )}
@@ -384,16 +491,22 @@ export class EuroLeagueTrackerCard extends LitElement {
 
   private _renderGame(state: string, a: Attrs) {
     if (state === "NOT_FOUND" || !a.team_abbr) {
-      return html`<div class="empty-state">${a.api_message ?? "No game found for this team."}</div>`;
+      return html`<div class="empty-state">
+        ${a.api_message ?? "No game found for this team."}
+      </div>`;
     }
     const competition = a.competition ?? "EuroLeague";
     const round = a.round_name ?? (a.round ? `Round ${a.round}` : "");
     let pill: TemplateResult;
     if (state === "IN") {
-      pill = html`<span class="pill live"><span class="dot"></span>LIVE${a.clock ? ` · ${a.clock}` : ""}</span>`;
+      pill = html`<span class="pill live"
+        ><span class="dot"></span>LIVE${a.clock ? ` · ${a.clock}` : ""}</span
+      >`;
     } else if (state === "POST") {
       const won = a.team_winner === true;
-      pill = html`<span class="pill ${won ? "win" : "loss"}">${a.clock ?? "Final"} · ${won ? "W" : "L"}</span>`;
+      pill = html`<span class="pill ${won ? "win" : "loss"}"
+        >${a.clock ?? "Final"} · ${won ? "W" : "L"}</span
+      >`;
     } else {
       pill = html`<span class="pill countdown">${a.kickoff_in ?? ""}</span>`;
     }
@@ -406,11 +519,13 @@ export class EuroLeagueTrackerCard extends LitElement {
         ${pill}
       </div>
       ${this._renderMatchup(state, a)} ${this._renderSeries(state, a)}
-      ${state === "PRE"
-        ? a.phase_code === "FF"
-          ? this._renderRoad(a)
-          : this._renderPreCompare(a)
-        : this._renderQuarters(state, a)}
+      ${
+        state === "PRE"
+          ? a.phase_code === "FF"
+            ? this._renderRoad(a)
+            : this._renderPreCompare(a)
+          : this._renderQuarters(state, a)
+      }
       ${state === "PRE" ? this._renderH2H(a) : this._renderFlow(state, a)}
       ${state === "IN" ? this._renderSituation(a) : nothing}
       ${state === "IN" ? this._renderPlays(a) : nothing}
@@ -444,19 +559,26 @@ export class EuroLeagueTrackerCard extends LitElement {
       if (s.seed && POSTSEASON.includes(a.phase_code)) {
         // No home or away at the Final Four; seeds matter more than records.
         const seed = `${s.seed}${ordinalSuffix(s.seed)} seed`;
-        return a.neutral_site ? seed : [seed, s.homeaway === "home" ? "Home" : "Away"].join(" · ");
+        return a.neutral_site
+          ? seed
+          : [seed, s.homeaway === "home" ? "Home" : "Away"].join(" · ");
       }
       if (state === "PRE") {
-        const pos = s.position ? `${s.position}${ordinalSuffix(s.position)}` : null;
+        const pos = s.position
+          ? `${s.position}${ordinalSuffix(s.position)}`
+          : null;
         return [pos, s.record].filter(Boolean).join(" · ");
       }
-      return [s.record, s.homeaway === "home" ? "Home" : "Away"].filter(Boolean).join(" · ");
+      return [s.record, s.homeaway === "home" ? "Home" : "Away"]
+        .filter(Boolean)
+        .join(" · ");
     };
-    const teamBlock = (s: ReturnType<typeof this._side>) => html`<div class="team">
-      ${this._crest(s.logo, s.code)}
-      <div class="team-name" title=${s.name}>${s.name}</div>
-      <div class="team-sub">${sub(s)}</div>
-    </div>`;
+    const teamBlock = (s: ReturnType<typeof this._side>) =>
+      html`<div class="team">
+        ${this._crest(s.logo, s.code)}
+        <div class="team-name" title=${s.name}>${s.name}</div>
+        <div class="team-sub">${sub(s)}</div>
+      </div>`;
 
     let middle: TemplateResult;
     if (state === "PRE" && a.date) {
@@ -469,43 +591,61 @@ export class EuroLeagueTrackerCard extends LitElement {
       const r = right.score ?? 0;
       const ours = left === us ? "left" : "right";
       const pop = (side: string) => (this._pulse && side === ours ? "pop" : "");
-      middle = html`<div class="score" aria-label=${`${left.name} ${l}, ${right.name} ${r}`}>
-        <span class="${l < r ? "trailing" : ""} ${pop("left")}">${l}</span><span class="sep">–</span><span
-          class="${r < l ? "trailing" : ""} ${pop("right")}"
-          >${r}</span
-        >
+      middle = html`<div
+        class="score"
+        aria-label=${`${left.name} ${l}, ${right.name} ${r}`}
+      >
+        <span class="${l < r ? "trailing" : ""} ${pop("left")}">${l}</span
+        ><span class="sep">–</span
+        ><span class="${r < l ? "trailing" : ""} ${pop("right")}">${r}</span>
         ${this._pulse ? html`<span class="plus ${ours}" aria-hidden="true">+${this._pulse}</span>` : nothing}
       </div>`;
     }
-    return html`<div class="matchup">${teamBlock(left)}${middle}${teamBlock(right)}</div>`;
+    return html`<div class="matchup">
+      ${teamBlock(left)}${middle}${teamBlock(right)}
+    </div>`;
   }
 
   private _renderQuarters(state: string, a: Attrs) {
     const qs = a.quarter_scores;
     if (!qs?.team?.length && !qs?.opponent?.length) return nothing;
     const n = Math.max(4, qs.team?.length ?? 0, qs.opponent?.length ?? 0);
-    const labels = Array.from({ length: n }, (_, i) => (i < 4 ? `Q${i + 1}` : n > 5 ? `OT${i - 3}` : "OT"));
+    const labels = Array.from({ length: n }, (_, i) =>
+      i < 4 ? `Q${i + 1}` : n > 5 ? `OT${i - 3}` : "OT",
+    );
     const current = state === "IN" ? (a.quarter ?? 0) - 1 : -1;
     const us = this._side(a, "team");
     const them = this._side(a, "opponent");
-    const rows = us.homeaway === "away" ? [[them, qs.opponent], [us, qs.team]] : [[us, qs.team], [them, qs.opponent]];
+    const rows =
+      us.homeaway === "away"
+        ? [
+            [them, qs.opponent],
+            [us, qs.team],
+          ]
+        : [
+            [us, qs.team],
+            [them, qs.opponent],
+          ];
     const cols = `grid-template-columns: 1.3fr repeat(${n}, minmax(0, 1fr))`;
     return html`<div class="panel quarters" style=${cols}>
       <span></span>
       ${labels.map((l, i) => html`<span class="label ${i === current ? "current" : ""}">${l}</span>`)}
       ${rows.map(
-        ([side, vals]: any) => html`<span class="name">${side.code}</span>
-          ${labels.map((_, i) =>
-            vals?.[i] === undefined || vals?.[i] === null
-              ? html`<span class="empty">–</span>`
-              : html`<span class=${i === current ? "current" : ""}>${vals[i]}</span>`,
-          )}`,
+        ([side, vals]: any) =>
+          html`<span class="name">${side.code}</span> ${labels.map((_, i) =>
+              vals?.[i] === undefined || vals?.[i] === null
+                ? html`<span class="empty">–</span>`
+                : html`<span class=${i === current ? "current" : ""}
+                    >${vals[i]}</span
+                  >`,
+            )}`,
       )}
     </div>`;
   }
 
   private _renderPreCompare(a: Attrs) {
-    const table: Attrs[] = this._state(this._standingsId())?.attributes?.table ?? [];
+    const table: Attrs[] =
+      this._state(this._standingsId())?.attributes?.table ?? [];
     const row = (code: string) => table.find((r) => r.code === code) ?? {};
     const us = this._side(a, "team");
     const them = this._side(a, "opponent");
@@ -517,31 +657,47 @@ export class EuroLeagueTrackerCard extends LitElement {
     if (!leftForm && !table.length) return nothing;
     // The side that's ahead on each row is bold; a tie highlights neither.
     const cls = (l: number | null, r: number | null): [string, string] =>
-      l == null || r == null || l === r ? ["", ""] : l > r ? ["lead", "trail"] : ["trail", "lead"];
+      l == null || r == null || l === r
+        ? ["", ""]
+        : l > r
+          ? ["lead", "trail"]
+          : ["trail", "lead"];
     const pct = (rec?: string) => {
       const m = /^(\d+)-(\d+)$/.exec(rec ?? "");
       if (!m) return null;
       const games = Number(m[1]) + Number(m[2]);
       return games ? Number(m[1]) / games : null;
     };
-    const wins = (f: any) => (Array.isArray(f) ? f : String(f ?? "").split("")).filter((x: string) => x === "W").length;
-    const form = cls(leftForm ? wins(leftForm) : null, rightForm ? wins(rightForm) : null);
+    const wins = (f: any) =>
+      (Array.isArray(f) ? f : String(f ?? "").split("")).filter(
+        (x: string) => x === "W",
+      ).length;
+    const form = cls(
+      leftForm ? wins(leftForm) : null,
+      rightForm ? wins(rightForm) : null,
+    );
     const ha = cls(pct(L.home_record), pct(R.away_record));
     const ten = cls(pct(L.last10), pct(R.last10));
     const diff = cls(L.point_diff ?? null, R.point_diff ?? null);
     return html`<div class="panel compare">
-      <span class=${form[0]}>${this._form(leftForm)}</span><span class="mid">Last 5</span
+      <span class=${form[0]}>${this._form(leftForm)}</span
+      ><span class="mid">Last 5</span
       ><span class="r ${form[1]}">${this._form(rightForm)}</span>
-      ${table.length
-        ? html`<span class=${ha[0]}>${L.home_record ?? "–"}</span><span class="mid">Home / Away</span
-            ><span class="r ${ha[1]}">${R.away_record ?? "–"}</span> <span class=${ten[0]}>${L.last10 ?? "–"}</span
-            ><span class="mid">Last 10</span><span class="r ${ten[1]}">${R.last10 ?? "–"}</span>
-            <span class=${diff[0]}>${signed(L.point_diff)}</span><span class="mid">Point diff</span
-            ><span class="r ${diff[1]}">${signed(R.point_diff)}</span>`
-        : nothing}
+      ${
+        table.length
+          ? html`<span class=${ha[0]}>${L.home_record ?? "–"}</span
+              ><span class="mid">Home / Away</span
+              ><span class="r ${ha[1]}">${R.away_record ?? "–"}</span>
+              <span class=${ten[0]}>${L.last10 ?? "–"}</span
+              ><span class="mid">Last 10</span
+              ><span class="r ${ten[1]}">${R.last10 ?? "–"}</span>
+              <span class=${diff[0]}>${signed(L.point_diff)}</span
+              ><span class="mid">Point diff</span
+              ><span class="r ${diff[1]}">${signed(R.point_diff)}</span>`
+          : nothing
+      }
     </div>`;
   }
-
 
   private _renderPlays(a: Attrs) {
     const rows = this._config.play_by_play_rows ?? 4;
@@ -558,10 +714,12 @@ export class EuroLeagueTrackerCard extends LitElement {
       </div>
       <div class="plays">
         ${plays.map(
-          (p) => html`<div class="play ${p.scoring ? "scoring" : ""}">
-            <span class="t">${p.clock ?? ""}</span><span class="text">${p.text}</span
-            ><span class="sc">${p.scoring && p.score ? p.score : ""}</span>
-          </div>`,
+          (p) =>
+            html`<div class="play ${p.scoring ? "scoring" : ""}">
+              <span class="t">${p.clock ?? ""}</span
+              ><span class="text">${p.text}</span
+              ><span class="sc">${p.scoring && p.score ? p.score : ""}</span>
+            </div>`,
         )}
       </div>
     </div>`;
@@ -572,14 +730,22 @@ export class EuroLeagueTrackerCard extends LitElement {
     if (!players.length) return nothing;
     const list = players.slice(0, state === "IN" ? 3 : 4);
     return html`<div>
-      <div class="section-title">${state === "IN" ? "Leaders" : "Top performers"} (PIR)</div>
+      <div class="section-title">
+        ${state === "IN" ? "Leaders" : "Top performers"} (PIR)
+      </div>
       <div class="players">
-        <span class="h">Player</span><span class="h">PTS</span><span class="h">REB</span><span class="h">AST</span
+        <span class="h">Player</span><span class="h">PTS</span
+        ><span class="h">REB</span><span class="h">AST</span
         ><span class="h">PIR</span>
         ${list.map(
-          (p) => html`<span class="pname"><b>${p.name}</b> <span class="num">#${p.number}</span></span>
-            <span class="n">${p.points ?? "–"}</span><span class="n">${p.rebounds ?? "–"}</span
-            ><span class="n">${p.assists ?? "–"}</span><span class="n">${p.pir ?? "–"}</span>`,
+          (p) =>
+            html`<span class="pname"
+                ><b>${p.name}</b> <span class="num">#${p.number}</span></span
+              >
+              <span class="n">${p.points ?? "–"}</span
+              ><span class="n">${p.rebounds ?? "–"}</span
+              ><span class="n">${p.assists ?? "–"}</span
+              ><span class="n">${p.pir ?? "–"}</span>`,
         )}
       </div>
     </div>`;
@@ -598,7 +764,9 @@ export class EuroLeagueTrackerCard extends LitElement {
       ["Assists", t.assists, o.assists, "", 0],
       ["Turnovers", t.turnovers, o.turnovers, "", 0],
     ];
-    const valid = rows.filter(([, x, y]) => typeof x === "number" && typeof y === "number");
+    const valid = rows.filter(
+      ([, x, y]) => typeof x === "number" && typeof y === "number",
+    );
     if (!valid.length) return nothing;
     return html`<div>
       <div class="section-title">${a.team_abbr} vs ${a.opponent_abbr}</div>
@@ -608,7 +776,10 @@ export class EuroLeagueTrackerCard extends LitElement {
           return html`<span class="l">${x.toFixed(digits)}</span>
             <div title=${title}>
               <div class="bar-label">${label}</div>
-              <div class="bar"><span class="us" style=${`width:${share.toFixed(1)}%`}></span><span class="them"></span></div>
+              <div class="bar">
+                <span class="us" style=${`width:${share.toFixed(1)}%`}></span
+                ><span class="them"></span>
+              </div>
             </div>
             <span>${y.toFixed(digits)}</span>`;
         })}
@@ -620,27 +791,45 @@ export class EuroLeagueTrackerCard extends LitElement {
     const parts: string[] = [];
     if (a.neutral_site) parts.push("Neutral venue");
     if (a.venue) parts.push(titleCase(a.venue));
-    if (state !== "PRE" && a.attendance) parts.push(`${Number(a.attendance).toLocaleString(this._locale().lang)} fans`);
-    if (state === "PRE" && a.capacity) parts.push(`${Number(a.capacity).toLocaleString(this._locale().lang)} seats`);
-    if (state === "IN" && (a.team_fouls ?? null) !== null) parts.push(`Fouls ${a.team_fouls}–${a.opponent_fouls}`);
+    if (state !== "PRE" && a.attendance)
+      parts.push(
+        `${Number(a.attendance).toLocaleString(this._locale().lang)} fans`,
+      );
+    if (state === "PRE" && a.capacity)
+      parts.push(
+        `${Number(a.capacity).toLocaleString(this._locale().lang)} seats`,
+      );
+    if (state === "IN" && (a.team_fouls ?? null) !== null)
+      parts.push(`Fouls ${a.team_fouls}–${a.opponent_fouls}`);
     if (state === "POST" && a.next_game?.date) {
-      parts.push(`Next: ${a.next_game.homeaway === "home" ? "vs" : "@"} ${a.next_game.opponent_abbr}, ${this._fmtDay(a.next_game.date)}`);
+      parts.push(
+        `Next: ${a.next_game.homeaway === "home" ? "vs" : "@"} ${a.next_game.opponent_abbr}, ${this._fmtDay(a.next_game.date)}`,
+      );
     }
-    return parts.length ? html`<div class="foot">${parts.join(" · ")}</div>` : nothing;
+    return parts.length
+      ? html`<div class="foot">${parts.join(" · ")}</div>`
+      : nothing;
   }
-
 
   // --------------------------------------------------------------- compact
 
   private _moreInfo = () => {
     this.dispatchEvent(
-      new CustomEvent("hass-more-info", { detail: { entityId: this._config.entity }, bubbles: true, composed: true }),
+      new CustomEvent("hass-more-info", {
+        detail: { entityId: this._config.entity },
+        bubbles: true,
+        composed: true,
+      }),
     );
   };
 
   private _renderCompact(state: string, a: Attrs) {
     if (state === "NOT_FOUND" || !a.team_abbr) {
-      return html`<div class="compact"><div class="cm"><span class="cs">${a.api_message ?? "No game found."}</span></div></div>`;
+      return html`<div class="compact">
+        <div class="cm">
+          <span class="cs">${a.api_message ?? "No game found."}</span>
+        </div>
+      </div>`;
     }
     const us = this._side(a, "team");
     const them = this._side(a, "opponent");
@@ -661,17 +850,25 @@ export class EuroLeagueTrackerCard extends LitElement {
     const round = a.round_name ?? (a.round ? `Round ${a.round}` : "");
     if (state === "PRE") {
       main = html`<span class="cmain">${left.code} vs ${right.code}</span>`;
-      sub = [a.date ? `${this._fmtDay(a.date)} · ${this._fmtTime(a.date)}` : "", round].filter(Boolean).join(" · ");
+      sub = [
+        a.date ? `${this._fmtDay(a.date)} · ${this._fmtTime(a.date)}` : "",
+        round,
+      ]
+        .filter(Boolean)
+        .join(" · ");
       pill = html`<span class="pill countdown">${a.kickoff_in ?? ""}</span>`;
     } else {
       const l = left.score ?? 0;
       const r = right.score ?? 0;
       main = html`<span class="cmain score-line"
-        >${left.code} <b class=${l < r ? "trailing" : ""}>${l}</b> – <b class=${r < l ? "trailing" : ""}>${r}</b> ${right.code}</span
+        >${left.code} <b class=${l < r ? "trailing" : ""}>${l}</b> –
+        <b class=${r < l ? "trailing" : ""}>${r}</b> ${right.code}</span
       >`;
       if (state === "IN") {
         sub = a.last_play ?? round;
-        pill = html`<span class="pill live"><span class="dot"></span>${a.clock ?? "LIVE"}</span>`;
+        pill = html`<span class="pill live"
+          ><span class="dot"></span>${a.clock ?? "LIVE"}</span
+        >`;
       } else {
         const won = a.team_winner === true;
         sub =
@@ -680,7 +877,9 @@ export class EuroLeagueTrackerCard extends LitElement {
             ? `Next: ${a.next_game.homeaway === "home" ? "vs" : "@"} ${a.next_game.opponent_abbr}, ${this._fmtDay(a.next_game.date)}`
             : round);
         if (a.series?.status) sub = `${round} · ${sub}`;
-        pill = html`<span class="pill ${won ? "win" : "loss"}">Final · ${won ? "W" : "L"}</span>`;
+        pill = html`<span class="pill ${won ? "win" : "loss"}"
+          >Final · ${won ? "W" : "L"}</span
+        >`;
       }
     }
     return html`<div class="compact">
@@ -698,27 +897,40 @@ export class EuroLeagueTrackerCard extends LitElement {
     const fouls: Attrs | null = a.quarter_fouls ?? null;
     if (!left && !fouls) return nothing;
     const us = this._side(a, "team");
-    const [l, r] = us.homeaway === "away" ? (["opponent", "team"] as const) : (["team", "opponent"] as const);
+    const [l, r] =
+      us.homeaway === "away"
+        ? (["opponent", "team"] as const)
+        : (["team", "opponent"] as const);
     const q = Number(a.quarter) || 0;
     const allowed = q >= 5 ? 1 : q >= 3 ? 3 : 2;
     const dots = (side: "team" | "opponent", align: string) => {
       const n = left?.[side] ?? 0;
-      return html`<span class="tdots ${align}" role="img" aria-label=${`${n} of ${allowed} timeouts left`}
+      return html`<span
+        class="tdots ${align}"
+        role="img"
+        aria-label=${`${n} of ${allowed} timeouts left`}
         >${Array.from({ length: allowed }, (_, i) => html`<span class="tdot ${i < n ? "on" : ""}"></span>`)}</span
       >`;
     };
     const bonus = (side: "team" | "opponent") =>
-      a.bonus === side || a.bonus === "both" ? html`<span class="bonus">BONUS</span>` : nothing;
+      a.bonus === side || a.bonus === "both"
+        ? html`<span class="bonus">BONUS</span>`
+        : nothing;
     const period = q >= 5 ? "OT" : q ? `Q${q}` : "";
     return html`<div class="panel situation">
-      ${left
-        ? html`${dots(l, "start")}<span class="mid">Timeouts left</span>${dots(r, "end")}`
-        : nothing}
-      ${fouls
-        ? html`<span class="fl"><b>${fouls[l] ?? 0}</b>${bonus(l)}</span
-            ><span class="mid">Team fouls${period ? ` · ${period}` : ""}</span
-            ><span class="fl end">${bonus(r)}<b>${fouls[r] ?? 0}</b></span>`
-        : nothing}
+      ${
+        left
+          ? html`${dots(l, "start")}<span class="mid">Timeouts left</span
+              >${dots(r, "end")}`
+          : nothing
+      }
+      ${
+        fouls
+          ? html`<span class="fl"><b>${fouls[l] ?? 0}</b>${bonus(l)}</span
+              ><span class="mid">Team fouls${period ? ` · ${period}` : ""}</span
+              ><span class="fl end">${bonus(r)}<b>${fouls[r] ?? 0}</b></span>`
+          : nothing
+      }
     </div>`;
   }
 
@@ -727,7 +939,8 @@ export class EuroLeagueTrackerCard extends LitElement {
     const refs: string[] = a.referees ?? [];
     if (!coaches && !refs.length) return nothing;
     const us = this._side(a, "team");
-    const order = us.homeaway === "away" ? ["opponent", "team"] : ["team", "opponent"];
+    const order =
+      us.homeaway === "away" ? ["opponent", "team"] : ["team", "opponent"];
     const names = coaches ? order.map((k) => coaches[k]).filter(Boolean) : [];
     return html`<div class="officials">
       ${names.length ? html`<span class="k">Coaches</span><span>${names.join(" · ")}</span>` : nothing}
@@ -739,14 +952,30 @@ export class EuroLeagueTrackerCard extends LitElement {
   private _renderConfetti() {
     // Fixed positions and delays, so it looks the same every time.
     const bits = [
-      [6, 0.0, 7, 0], [14, 0.15, 5, 1], [23, 0.05, 8, 0], [31, 0.3, 6, 1], [40, 0.1, 7, 0],
-      [48, 0.25, 5, 1], [57, 0.0, 8, 0], [65, 0.2, 6, 1], [73, 0.35, 7, 0], [81, 0.1, 5, 1],
-      [89, 0.28, 8, 0], [95, 0.05, 6, 1], [10, 0.45, 6, 0], [36, 0.5, 5, 1], [61, 0.42, 7, 0], [86, 0.55, 6, 1],
+      [6, 0.0, 7, 0],
+      [14, 0.15, 5, 1],
+      [23, 0.05, 8, 0],
+      [31, 0.3, 6, 1],
+      [40, 0.1, 7, 0],
+      [48, 0.25, 5, 1],
+      [57, 0.0, 8, 0],
+      [65, 0.2, 6, 1],
+      [73, 0.35, 7, 0],
+      [81, 0.1, 5, 1],
+      [89, 0.28, 8, 0],
+      [95, 0.05, 6, 1],
+      [10, 0.45, 6, 0],
+      [36, 0.5, 5, 1],
+      [61, 0.42, 7, 0],
+      [86, 0.55, 6, 1],
     ];
     return html`<div class="confetti" aria-hidden="true">
       ${bits.map(
         ([x, d, size, alt]) =>
-          html`<i class=${alt ? "alt" : ""} style=${`left:${x}%;animation-delay:${d}s;width:${size}px;height:${size * (alt ? 1 : 1.6)}px`}></i>`,
+          html`<i
+            class=${alt ? "alt" : ""}
+            style=${`left:${x}%;animation-delay:${d}s;width:${size}px;height:${size * (alt ? 1 : 1.6)}px`}
+          ></i>`,
       )}
     </div>`;
   }
@@ -766,17 +995,28 @@ export class EuroLeagueTrackerCard extends LitElement {
       <div class="series-games">
         ${cells.map((g: Attrs | undefined, i) => {
           if (!g) {
-            return html`<div class="sg none"><span class="n">G${i + 1}</span><span class="r">${se.decided ? "not needed" : "if needed"}</span></div>`;
-          }
-          if (!g.played) {
-            const current = g.game_number === se.game_number && state !== "POST";
-            return html`<div class="sg ${current ? "current" : ""}">
-              <span class="n">G${i + 1}</span><span class="r">${g.date ? this._fmtDay(g.date) : ""}</span>
+            return html`<div class="sg none">
+              <span class="n">G${i + 1}</span
+              ><span class="r">${se.decided ? "not needed" : "if needed"}</span>
             </div>`;
           }
-          return html`<div class="sg ${g.game_number === se.game_number ? "current" : ""}">
+          if (!g.played) {
+            const current =
+              g.game_number === se.game_number && state !== "POST";
+            return html`<div class="sg ${current ? "current" : ""}">
+              <span class="n">G${i + 1}</span
+              ><span class="r">${g.date ? this._fmtDay(g.date) : ""}</span>
+            </div>`;
+          }
+          return html`<div
+            class="sg ${g.game_number === se.game_number ? "current" : ""}"
+          >
             <span class="n">G${i + 1}</span
-            ><span class="r"><span class="chip small ${g.won ? "W" : "L"}">${g.won ? "W" : "L"}</span>${g.team_score}-${g.opponent_score}</span>
+            ><span class="r"
+              ><span class="chip small ${g.won ? "W" : "L"}"
+                >${g.won ? "W" : "L"}</span
+              >${g.team_score}-${g.opponent_score}</span
+            >
           </div>`;
         })}
       </div>
@@ -796,14 +1036,22 @@ export class EuroLeagueTrackerCard extends LitElement {
       if (!g?.played) return "–";
       const mine = g.home === code;
       const other = mine ? g.away : g.home;
-      const [x, y] = mine ? [g.home_score, g.away_score] : [g.away_score, g.home_score];
+      const [x, y] = mine
+        ? [g.home_score, g.away_score]
+        : [g.away_score, g.home_score];
       return `${x > y ? "W" : "L"} ${x}-${y} ${other}`;
     };
-    const semi = (code: string) => b.final_four?.semifinals?.find((g: Attrs) => g.home === code || g.away === code);
+    const semi = (code: string) =>
+      b.final_four?.semifinals?.find(
+        (g: Attrs) => g.home === code || g.away === code,
+      );
     const series = (code: string) => {
-      const s = (b.playoffs ?? []).find((p: Attrs) => p.top?.code === code || p.bottom?.code === code);
+      const s = (b.playoffs ?? []).find(
+        (p: Attrs) => p.top?.code === code || p.bottom?.code === code,
+      );
       if (!s) return "–";
-      const [me, other] = s.top.code === code ? [s.top, s.bottom] : [s.bottom, s.top];
+      const [me, other] =
+        s.top.code === code ? [s.top, s.bottom] : [s.bottom, s.top];
       return `${me.wins}-${other?.wins ?? 0} ${other?.code ?? ""}`;
     };
     const rec = (code: string) => {
@@ -812,7 +1060,15 @@ export class EuroLeagueTrackerCard extends LitElement {
     };
     const isFinal = /Championship/.test(a.round_name ?? "");
     const rows: [string, string, string][] = [
-      ...(isFinal ? ([["Semifinal", result(left.code, semi(left.code)), result(right.code, semi(right.code))]] as [string, string, string][]) : []),
+      ...(isFinal
+        ? ([
+            [
+              "Semifinal",
+              result(left.code, semi(left.code)),
+              result(right.code, semi(right.code)),
+            ],
+          ] as [string, string, string][])
+        : []),
       ["Playoffs", series(left.code), series(right.code)],
       ["Regular season", rec(left.code), rec(right.code)],
     ];
@@ -827,7 +1083,8 @@ export class EuroLeagueTrackerCard extends LitElement {
     const seeds: Attrs = b.seeds ?? {};
     const side = (code: string, score: any, win: boolean, seed?: number) =>
       html`<div class="bside ${win ? "w" : "dim"}">
-        <span class="seed">${seed ?? seeds[code] ?? ""}</span>${this._mini(code, st)}<span class="c">${code}</span
+        <span class="seed">${seed ?? seeds[code] ?? ""}</span
+        >${this._mini(code, st)}<span class="c">${code}</span
         ><span class="s">${score ?? ""}</span>
       </div>`;
     const game = (g: Attrs, label: string) =>
@@ -838,50 +1095,67 @@ export class EuroLeagueTrackerCard extends LitElement {
       </div>`;
     const ff = b.final_four ?? {};
     return html`
-      ${b.play_in?.length
-        ? html`<div>
-            <div class="section-title">Play-in</div>
-            <div class="bgrid three">${b.play_in.map((g: Attrs) => game(g, g.label ?? "Play-in"))}</div>
-          </div>`
-        : nothing}
-      ${b.playoffs?.length
-        ? html`<div>
-            <div class="section-title">Playoffs · best of ${b.playoffs[0].best_of ?? 5}</div>
-            <div class="bgrid">
-              ${b.playoffs.map((s: Attrs) => {
-                const mine = s.top?.code === me || s.bottom?.code === me;
-                const label = s.winner
-                  ? `${s.winner} win ${Math.max(s.top.wins, s.bottom?.wins ?? 0)}-${Math.min(s.top.wins, s.bottom?.wins ?? 0)}`
-                  : s.top.wins === (s.bottom?.wins ?? 0)
-                    ? `Tied ${s.top.wins}-${s.top.wins}`
-                    : `${s.top.wins > (s.bottom?.wins ?? 0) ? s.top.code : s.bottom.code} lead ${Math.max(s.top.wins, s.bottom?.wins ?? 0)}-${Math.min(s.top.wins, s.bottom?.wins ?? 0)}`;
-                return html`<div class="bbox ${mine ? "me" : ""}">
-                  <div class="bl">Playoff ${s.group} · ${label}</div>
-                  ${side(s.top.code, s.top.wins, s.winner === s.top.code, s.top.seed)}
-                  ${s.bottom ? side(s.bottom.code, s.bottom.wins, s.winner === s.bottom.code, s.bottom.seed) : nothing}
-                </div>`;
-              })}
-            </div>
-          </div>`
-        : nothing}
-      ${ff.semifinals?.length || ff.final
-        ? html`<div>
-            <div class="head" style="margin-bottom:6px">
-              <span class="section-title" style="margin:0">Final Four</span>
-              <span class="foot">${ff.venue ? titleCase(ff.venue) : ""}</span>
-            </div>
-            <div class="bgrid">${(ff.semifinals ?? []).map((g: Attrs) => game(g, `Semifinal${g.date ? ` · ${this._fmtShort(g.date)}` : ""}`))}</div>
-            ${ff.final ? html`<div style="margin-top:6px">${game(ff.final, `Championship game${ff.final.date ? ` · ${this._fmtShort(ff.final.date)}` : ""}`)}</div>` : nothing}
-            ${ff.third_place ? html`<div style="margin-top:6px">${game(ff.third_place, "Third place")}</div>` : nothing}
-          </div>`
-        : nothing}
+      ${
+        b.play_in?.length
+          ? html`<div>
+              <div class="section-title">Play-in</div>
+              <div class="bgrid three">
+                ${b.play_in.map((g: Attrs) => game(g, g.label ?? "Play-in"))}
+              </div>
+            </div>`
+          : nothing
+      }
+      ${
+        b.playoffs?.length
+          ? html`<div>
+              <div class="section-title">
+                Playoffs · best of ${b.playoffs[0].best_of ?? 5}
+              </div>
+              <div class="bgrid">
+                ${b.playoffs.map((s: Attrs) => {
+                  const mine = s.top?.code === me || s.bottom?.code === me;
+                  const label = s.winner
+                    ? `${s.winner} win ${Math.max(s.top.wins, s.bottom?.wins ?? 0)}-${Math.min(s.top.wins, s.bottom?.wins ?? 0)}`
+                    : s.top.wins === (s.bottom?.wins ?? 0)
+                      ? `Tied ${s.top.wins}-${s.top.wins}`
+                      : `${s.top.wins > (s.bottom?.wins ?? 0) ? s.top.code : s.bottom.code} lead ${Math.max(s.top.wins, s.bottom?.wins ?? 0)}-${Math.min(s.top.wins, s.bottom?.wins ?? 0)}`;
+                  return html`<div class="bbox ${mine ? "me" : ""}">
+                    <div class="bl">Playoff ${s.group} · ${label}</div>
+                    ${side(s.top.code, s.top.wins, s.winner === s.top.code, s.top.seed)}
+                    ${s.bottom ? side(s.bottom.code, s.bottom.wins, s.winner === s.bottom.code, s.bottom.seed) : nothing}
+                  </div>`;
+                })}
+              </div>
+            </div>`
+          : nothing
+      }
+      ${
+        ff.semifinals?.length || ff.final
+          ? html`<div>
+              <div class="head" style="margin-bottom:6px">
+                <span class="section-title" style="margin:0">Final Four</span>
+                <span class="foot">${ff.venue ? titleCase(ff.venue) : ""}</span>
+              </div>
+              <div class="bgrid">
+                ${(ff.semifinals ?? []).map((g: Attrs) => game(g, `Semifinal${g.date ? ` · ${this._fmtShort(g.date)}` : ""}`))}
+              </div>
+              ${ff.final ? html`<div style="margin-top:6px">${game(ff.final, `Championship game${ff.final.date ? ` · ${this._fmtShort(ff.final.date)}` : ""}`)}</div>` : nothing}
+              ${ff.third_place ? html`<div style="margin-top:6px">${game(ff.third_place, "Third place")}</div>` : nothing}
+            </div>`
+          : nothing
+      }
     `;
   }
 
   /** A round's games under a heading per day ("Thursday 3 Dec"), in the user's time zone. */
   private _roundDays(games: Attrs[]): [string, Attrs[]][] {
     const { lang, tz } = this._locale();
-    const fmt = new Intl.DateTimeFormat(lang, { weekday: "long", day: "numeric", month: "short", timeZone: tz });
+    const fmt = new Intl.DateTimeFormat(lang, {
+      weekday: "long",
+      day: "numeric",
+      month: "short",
+      timeZone: tz,
+    });
     const days: [string, Attrs[]][] = [];
     for (const g of games) {
       const day = g.date ? fmt.format(new Date(g.date)) : "";
@@ -897,7 +1171,11 @@ export class EuroLeagueTrackerCard extends LitElement {
     if (!dates.length) return "";
     const sorted = [...dates].sort();
     const { lang, tz } = this._locale();
-    const fmt = new Intl.DateTimeFormat(lang, { day: "numeric", month: "short", timeZone: tz });
+    const fmt = new Intl.DateTimeFormat(lang, {
+      day: "numeric",
+      month: "short",
+      timeZone: tz,
+    });
     const first = new Date(sorted.at(0)!);
     const last = new Date(sorted.at(-1)!);
     if (fmt.format(first) === fmt.format(last)) return fmt.format(first);
@@ -908,12 +1186,18 @@ export class EuroLeagueTrackerCard extends LitElement {
 
   private _fmtShort(iso: string): string {
     const { lang, tz } = this._locale();
-    return new Intl.DateTimeFormat(lang, { day: "numeric", month: "short", timeZone: tz }).format(new Date(iso));
+    return new Intl.DateTimeFormat(lang, {
+      day: "numeric",
+      month: "short",
+      timeZone: tz,
+    }).format(new Date(iso));
   }
 
   /** A small crest from the standings table or the round scoreboard. */
   private _mini(code: string, st: Attrs) {
-    const url = (st.table ?? []).find((r: Attrs) => r.code === code)?.crest ?? st.scoreboard?.crests?.[code];
+    const url =
+      (st.table ?? []).find((r: Attrs) => r.code === code)?.crest ??
+      st.scoreboard?.crests?.[code];
     return url && !this._broken.has(url)
       ? html`<img
           class="mini-crest"
@@ -943,7 +1227,10 @@ export class EuroLeagueTrackerCard extends LitElement {
                 ? "On the line"
                 : `${games} clear`
               : `${games} behind`;
-      const sub = line.status === "clinched" || line.status === "eliminated" ? "" : `${line.inside ? "of" : ""} ${line.line + (line.inside ? 1 : 0)}${ordinalSuffix(line.line + (line.inside ? 1 : 0))} (${line.rival})`;
+      const sub =
+        line.status === "clinched" || line.status === "eliminated"
+          ? ""
+          : `${line.inside ? "of" : ""} ${line.line + (line.inside ? 1 : 0)}${ordinalSuffix(line.line + (line.inside ? 1 : 0))} (${line.rival})`;
       return html`<div class="tile small race ${line.status}">
         <div class="k">${k}</div>
         <div class="v">${main}</div>
@@ -951,11 +1238,14 @@ export class EuroLeagueTrackerCard extends LitElement {
       </div>`;
     };
     return html`<div class="facts" style="margin-top:0">
-      ${tile("Playoff line", race.playoffs)} ${tile("Play-in line", race.play_in)}
+      ${tile("Playoff line", race.playoffs)}
+      ${tile("Play-in line", race.play_in)}
       <div class="tile small">
         <div class="k">Games left</div>
         <div class="v">${race.games_remaining}</div>
-        <div class="note">${race.last_game_date ? `until ${this._fmtShort(race.last_game_date)}` : ""}</div>
+        <div class="note">
+          ${race.last_game_date ? `until ${this._fmtShort(race.last_game_date)}` : ""}
+        </div>
       </div>
     </div>`;
   }
@@ -966,33 +1256,46 @@ export class EuroLeagueTrackerCard extends LitElement {
     const st = this._state(this._standingsId());
     const at: Attrs = st?.attributes ?? {};
     const table: Attrs[] = at.table ?? [];
-    const bracket = at.bracket?.playoffs?.length || at.bracket?.play_in?.length ? at.bracket : null;
-    if (!table.length && !bracket) return html`<div class="empty-state">Standings aren't available yet.</div>`;
+    const bracket =
+      at.bracket?.playoffs?.length || at.bracket?.play_in?.length
+        ? at.bracket
+        : null;
+    if (!table.length && !bracket)
+      return html`<div class="empty-state">
+        Standings aren't available yet.
+      </div>`;
     const showBracket = bracket && this._standingsTab === "bracket";
     const champion = bracket?.champion;
     return html`
       <div class="head">
         <span class="eyebrow"
-          >${at.competition ?? "EuroLeague"} ${bracket ? `${seasonLabel(at.season)} · postseason` : "standings"}</span
+          >${at.competition ?? "EuroLeague"}
+          ${bracket ? `${seasonLabel(at.season)} · postseason` : "standings"}</span
         >
-        ${champion
-          ? html`<span class="pill live">Champion ${champion}</span>`
-          : html`<span class="pill">${at.round ? `After round ${at.round}` : ""}</span>`}
+        ${
+          champion
+            ? html`<span class="pill live">Champion ${champion}</span>`
+            : html`<span class="pill"
+                >${at.round ? `After round ${at.round}` : ""}</span
+              >`
+        }
       </div>
-      ${bracket
-        ? html`<div class="subtabs" role="tablist">
-            ${(["bracket", "table"] as const).map(
-              (key) =>
-                html`<button
-                  role="tab"
-                  aria-selected=${this._standingsTab === key ? "true" : "false"}
-                  @click=${() => (this._standingsTab = key)}
-                >
-                  ${key === "bracket" ? "Bracket" : "Table"}
-                </button>`,
-            )}
-          </div>`
-        : this._renderRace(at)}
+      ${
+        bracket
+          ? html`<div class="subtabs" role="tablist">
+              ${(["bracket", "table"] as const).map(
+                (key) =>
+                  html`<button
+                    role="tab"
+                    aria-selected=${this._standingsTab === key ? "true" : "false"}
+                    @click=${() => (this._standingsTab = key)}
+                  >
+                    ${key === "bracket" ? "Bracket" : "Table"}
+                  </button>`,
+              )}
+            </div>`
+          : this._renderRace(at)
+      }
       ${showBracket ? this._renderBracket({ ...at, team_abbr: a.team_abbr ?? at.team_abbr }) : this._renderTable(a, at, table)}
     `;
   }
@@ -1002,39 +1305,54 @@ export class EuroLeagueTrackerCard extends LitElement {
     let rows = table;
     const limit = this._config.standings_rows;
     if (limit && limit < table.length) {
-      const idx = Math.max(0, table.findIndex((r) => r.code === me));
-      const start = Math.min(Math.max(0, idx - Math.floor(limit / 2)), table.length - limit);
+      const idx = Math.max(
+        0,
+        table.findIndex((r) => r.code === me),
+      );
+      const start = Math.min(
+        Math.max(0, idx - Math.floor(limit / 2)),
+        table.length - limit,
+      );
       rows = table.slice(start, start + limit);
     }
     const cut = (r: Attrs, i: number) => {
       const next = rows[i + 1];
       if (!next || ![6, 10].includes(r.position)) return nothing;
       return html`<div class="cutline" role="presentation">
-        <span></span>${r.position === 6 ? "Playoff line" : "Play-in line"}<span></span>
+        <span></span>${r.position === 6 ? "Playoff line" : "Play-in line"}<span
+        ></span>
       </div>`;
     };
     return html`
       <div class="standings" role="table">
         <div class="srow header" role="row">
-          <span>#</span><span>Team</span><span class="num">W-L</span><span class="num">+/−</span
-          ><span class="num">Last 5</span>
+          <span>#</span><span>Team</span><span class="num">W-L</span
+          ><span class="num">+/−</span><span class="num">Last 5</span>
         </div>
         ${rows.map(
-          (r, i) => html`<div class="srow ${r.code === me ? "me" : ""}" role="row">
-              <span class="pos ${r.zone ?? ""}">${r.position}</span>
-              <span class="tn">${r.crest && !this._broken.has(r.crest) ? this._crest(r.crest, r.code, "") : nothing}<span
-                  >${r.name}</span
-                ></span>
-              <span class="num">${r.wins}-${r.losses}</span>
-              <span class="num">${signed(r.point_diff)}</span>
-              ${this._form(r.last5, true)}
-            </div>
-            ${cut(r, i)}`,
+          (r, i) =>
+            html`<div class="srow ${r.code === me ? "me" : ""}" role="row">
+                <span class="pos ${r.zone ?? ""}">${r.position}</span>
+                <span class="tn"
+                  >${r.crest && !this._broken.has(r.crest) ? this._crest(r.crest, r.code, "") : nothing}<span
+                    >${r.name}</span
+                  ></span
+                >
+                <span class="num">${r.wins}-${r.losses}</span>
+                <span class="num">${signed(r.point_diff)}</span>
+                ${this._form(r.last5, true)}
+              </div>
+              ${cut(r, i)}`,
         )}
       </div>
       <div class="legend">
-        <span><i style="background:var(--elt-zone-playoffs)"></i>Playoffs (1–6)</span>
-        <span><i style="background:var(--elt-zone-playin)"></i>Play-in (7–10)</span>
+        <span
+          ><i style="background:var(--elt-zone-playoffs)"></i>Playoffs
+          (1–6)</span
+        >
+        <span
+          ><i style="background:var(--elt-zone-playin)"></i>Play-in (7–10)</span
+        >
       </div>
     `;
   }
@@ -1052,7 +1370,9 @@ export class EuroLeagueTrackerCard extends LitElement {
         : `${h.wins > h.losses ? a.team_abbr : h.opponent_abbr} leads ${Math.max(h.wins, h.losses)}-${Math.min(h.wins, h.losses)}`;
     return html`<div>
       <div class="head" style="margin-bottom:4px">
-        <span class="section-title" style="margin:0">Head to head · last ${h.meetings.length}</span>
+        <span class="section-title" style="margin:0"
+          >Head to head · last ${h.meetings.length}</span
+        >
         <span style="font-size:13px">${lead}</span>
       </div>
       <div class="h2h">
@@ -1064,23 +1384,27 @@ export class EuroLeagueTrackerCard extends LitElement {
           return html`<div class="h2h-row">
             <span class="d">${m.date ? this._fmtDate(m.date) : ""}</span>
             <span
-              ><span class=${hs > as ? "w" : "dim"}>${hc} ${hs}</span> – <span class=${as > hs ? "w" : "dim"}
-                >${as} ${ac}</span
-              ></span
+              ><span class=${hs > as ? "w" : "dim"}>${hc} ${hs}</span> –
+              <span class=${as > hs ? "w" : "dim"}>${as} ${ac}</span></span
             >
             <span class="chip ${m.won ? "W" : "L"}">${m.won ? "W" : "L"}</span>
           </div>`;
         })}
       </div>
-      <div class="foot" style="margin-top:6px">Average margin ${signed(h.average_margin)}</div>
+      <div class="foot" style="margin-top:6px">
+        Average margin ${signed(h.average_margin)}
+      </div>
     </div>`;
   }
 
   private _fmtDate(iso: string): string {
     const { lang, tz } = this._locale();
-    return new Intl.DateTimeFormat(lang, { day: "numeric", month: "short", year: "numeric", timeZone: tz }).format(
-      new Date(iso),
-    );
+    return new Intl.DateTimeFormat(lang, {
+      day: "numeric",
+      month: "short",
+      year: "numeric",
+      timeZone: tz,
+    }).format(new Date(iso));
   }
 
   private _renderFlow(state: string, a: Attrs) {
@@ -1107,14 +1431,29 @@ export class EuroLeagueTrackerCard extends LitElement {
       <div class="head" style="margin-bottom:6px">
         <span class="section-title" style="margin:0">Score flow</span>
         <span class="legend">
-          <span><i style="background:var(--elt-accent)"></i>${a.team_abbr} ahead</span>
-          <span><i style="background:var(--elt-other)"></i>${a.opponent_abbr} ahead</span>
+          <span
+            ><i style="background:var(--elt-accent)"></i>${a.team_abbr}
+            ahead</span
+          >
+          <span
+            ><i style="background:var(--elt-other)"></i>${a.opponent_abbr}
+            ahead</span
+          >
         </span>
       </div>
-      <svg class="chart" viewBox="0 0 ${W} ${H + 14}" role="img" aria-label=${label}>
+      <svg
+        class="chart"
+        viewBox="0 0 ${W} ${H + 14}"
+        role="img"
+        aria-label=${label}
+      >
         <defs>
-          <clipPath id="${id}-up"><rect x="0" y="0" width=${W} height=${zero}></rect></clipPath>
-          <clipPath id="${id}-dn"><rect x="0" y=${zero} width=${W} height=${H}></rect></clipPath>
+          <clipPath id="${id}-up">
+            <rect x="0" y="0" width=${W} height=${zero}></rect>
+          </clipPath>
+          <clipPath id="${id}-dn">
+            <rect x="0" y=${zero} width=${W} height=${H}></rect>
+          </clipPath>
         </defs>
         ${quarters.map((q) => svg`<line class="grid" x1=${x(q)} y1="4" x2=${x(q)} y2=${H - 4}></line>`)}
         <path d=${area} class="area-up" clip-path="url(#${id}-up)"></path>
@@ -1122,17 +1461,22 @@ export class EuroLeagueTrackerCard extends LitElement {
         <line class="zero" x1="0" y1=${zero} x2=${W} y2=${zero}></line>
         <polyline class="flow" points=${line}></polyline>
         ${[1, 2, 3, 4].map(
-          (q) => svg`<text class="axis" x=${x(q * 10 - 5)} y=${H + 12} text-anchor="middle">Q${q}</text>`,
+          (q) =>
+            svg`<text class="axis" x=${x(q * 10 - 5)} y=${H + 12} text-anchor="middle">Q${q}</text>`,
         )}
       </svg>
       <div class="facts">
         <div class="tile small">
           <div class="k">Biggest lead</div>
-          <div class="v">${f.largest_lead ? `+${f.largest_lead} · ${f.largest_lead_minute}'` : "–"}</div>
+          <div class="v">
+            ${f.largest_lead ? `+${f.largest_lead} · ${f.largest_lead_minute}'` : "–"}
+          </div>
         </div>
         <div class="tile small">
           <div class="k">${a.opponent_abbr} biggest</div>
-          <div class="v">${f.largest_deficit ? `+${f.largest_deficit} · ${f.largest_deficit_minute}'` : "–"}</div>
+          <div class="v">
+            ${f.largest_deficit ? `+${f.largest_deficit} · ${f.largest_deficit_minute}'` : "–"}
+          </div>
         </div>
         <div class="tile small">
           <div class="k">${state === "IN" ? "Now" : "Final margin"}</div>
@@ -1149,25 +1493,30 @@ export class EuroLeagueTrackerCard extends LitElement {
     const at: Attrs = st?.attributes ?? {};
     const pg: Attrs = at.per_game ?? {};
     const standings = this._state(this._standingsId())?.attributes ?? {};
-    const row = (standings.table ?? []).find((r: Attrs) => r.code === (a.team_abbr ?? at.team_abbr));
+    const row = (standings.table ?? []).find(
+      (r: Attrs) => r.code === (a.team_abbr ?? at.team_abbr),
+    );
     const right =
       this._statsTab === "shots" && at.shot_zones
         ? at.shot_zones.total_games > at.shot_zones.games
           ? `${at.shot_zones.games} of ${at.shot_zones.total_games} games · ${at.shot_zones.attempts} shots`
           : `${at.shot_zones.games} games · ${at.shot_zones.attempts} shots`
-        : this._statsTab === "players" && row
+        : this._statsTab === "form" && row
           ? `${row.wins}-${row.losses} · ${row.position}${ordinalSuffix(row.position)}`
           : pg.games_played
             ? `Per game · ${pg.games_played} GP`
             : "";
     const tabs: [StatsTab, string][] = [
       ["team", "Team"],
+      ["form", "Form"],
       ["players", "Players"],
       ["shots", "Shots"],
     ];
     return html`
       <div class="head">
-        <span class="eyebrow">${a.team_name ?? ""} · ${seasonLabel(at.season)}</span>
+        <span class="eyebrow"
+          >${a.team_name ?? ""} · ${seasonLabel(at.season)}</span
+        >
         <span class="pill">${right}</span>
       </div>
       <div class="subtabs" role="tablist">
@@ -1182,11 +1531,15 @@ export class EuroLeagueTrackerCard extends LitElement {
             </button>`,
         )}
       </div>
-      ${this._statsTab === "players"
-        ? this._statsPlayers(at)
-        : this._statsTab === "shots"
-          ? this._statsShots(at)
-          : this._statsTeam(at)}
+      ${
+        this._statsTab === "form"
+          ? this._statsForm(at)
+          : this._statsTab === "players"
+            ? this._statsPlayers(at)
+            : this._statsTab === "shots"
+              ? this._statsShots(at)
+              : this._statsTeam(at)
+      }
     `;
   }
 
@@ -1195,101 +1548,239 @@ export class EuroLeagueTrackerCard extends LitElement {
     const ranks: Attrs = at.league_ranks ?? {};
     const ad: Attrs | null = at.attack_defence ?? null;
     if (!Object.keys(pg).length && !Object.keys(ranks).length) {
-      return html`<div class="empty-state">Season stats aren't available yet.</div>`;
+      return html`<div class="empty-state">
+        Season stats aren't available yet.
+      </div>`;
     }
     const parts: TemplateResult[] = [];
     if (ad) {
-      const vsAvg = (v: number) => `${signed(Math.round((v - ad.league_average) * 10) / 10)} vs avg`;
-      const lo = Math.min(ad.allowed, ad.scored, ad.league_average) - 4;
-      const hi = Math.max(ad.allowed, ad.scored, ad.league_average) + 4;
+      // A points scale, low to high. Each label grows away from the other dot, so they never overlap.
+      const lo = Math.min(ad.allowed, ad.scored, ad.league_average) - 8;
+      const hi = Math.max(ad.allowed, ad.scored, ad.league_average) + 8;
       const px = (v: number) => (((v - lo) / (hi - lo)) * 380 + 10).toFixed(1);
-      parts.push(html`<div class="facts two">
-          <div class="tile">
-            <div class="k">Attack</div>
-            <div class="v">${ad.scored.toFixed(1)} <span class="unit">scored</span></div>
-            <div class="note">${ad.scored_rank}${ordinalSuffix(ad.scored_rank)} · ${vsAvg(ad.scored)}</div>
-          </div>
-          <div class="tile">
-            <div class="k">Defence</div>
-            <div class="v">${ad.allowed.toFixed(1)} <span class="unit">allowed</span></div>
-            <div class="note">${ad.allowed_rank}${ordinalSuffix(ad.allowed_rank)} · ${vsAvg(ad.allowed)}</div>
-          </div>
-        </div>
-        <div>
+      const scoredRight = ad.scored >= ad.allowed;
+      const rank = (r: number | undefined) =>
+        r ? ` · ${r}${ordinalSuffix(r)}` : "";
+      const scoredLabel = `${ad.scored} scored${rank(ad.scored_rank)}`;
+      const allowedLabel = `${ad.allowed} allowed${rank(ad.allowed_rank)}`;
+      parts.push(
+        html`<div>
           <div class="head" style="margin-bottom:2px">
-            <span class="section-title" style="margin:0">Attack vs defence</span>
+            <span class="section-title" style="margin:0">Points per game</span>
             <span style="font-size:13px">Net <b>${signed(ad.net)}</b></span>
           </div>
           <svg
             class="chart"
             viewBox="0 0 400 60"
             role="img"
-            aria-label=${`Points per game: ${ad.scored} scored, ${ad.allowed} allowed, league average ${ad.league_average}`}
+            aria-label=${`Points per game: ${scoredLabel}, ${allowedLabel}, league average ${ad.league_average}`}
           >
             <line class="track" x1="10" y1="32" x2="390" y2="32"></line>
-            <line class="avg" x1=${px(ad.league_average)} y1="20" x2=${px(ad.league_average)} y2="44"></line>
-            <text class="axis" x=${px(ad.league_average)} y="58" text-anchor="middle">avg ${ad.league_average}</text>
-            <line class="span" x1=${px(ad.allowed)} y1="32" x2=${px(ad.scored)} y2="32"></line>
+            <line
+              class="avg"
+              x1=${px(ad.league_average)}
+              y1="20"
+              x2=${px(ad.league_average)}
+              y2="44"
+            ></line>
+            <text
+              class="axis"
+              x=${px(ad.league_average)}
+              y="58"
+              text-anchor="middle"
+            >
+              avg ${ad.league_average}
+            </text>
+            <line
+              class="span"
+              x1=${px(ad.allowed)}
+              y1="32"
+              x2=${px(ad.scored)}
+              y2="32"
+            ></line>
             <circle class="ring" cx=${px(ad.allowed)} cy="32" r="6"></circle>
             <circle class="dot" cx=${px(ad.scored)} cy="32" r="6"></circle>
-            <text class="label" x=${px(ad.allowed)} y="16" text-anchor="middle">${ad.allowed} allowed</text>
-            <text class="label" x=${px(ad.scored)} y="16" text-anchor="middle">${ad.scored} scored</text>
+            <text
+              class="label"
+              x=${px(ad.allowed)}
+              y="16"
+              text-anchor=${scoredRight ? "end" : "start"}
+              dx=${scoredRight ? 8 : -8}
+            >
+              ${allowedLabel}
+            </text>
+            <text
+              class="label"
+              x=${px(ad.scored)}
+              y="16"
+              text-anchor=${scoredRight ? "start" : "end"}
+              dx=${scoredRight ? -8 : 8}
+            >
+              ${scoredLabel}
+            </text>
           </svg>
-        </div>`);
+        </div>`,
+      );
     }
     const keys = Object.keys(STAT_LABELS).filter((k) => ranks[k]);
     if (keys.length) {
-      parts.push(html`<div>
-        <div class="head" style="margin-bottom:6px">
-          <span class="section-title" style="margin:0">League rank</span>
-          <span class="legend">
-            <span><i class="round" style="background:var(--elt-accent)"></i>${at.team_abbr ?? "Team"}</span>
-            <span><i class="tick"></i>League avg</span>
-          </span>
-        </div>
-        <div class="rankbars">
-          ${keys.map((k) => {
-            const r = ranks[k];
-            const span = r.best - r.worst || 1;
-            const pos = Math.max(0, Math.min(100, ((r.value - r.worst) / span) * 100));
-            const avg = Math.max(0, Math.min(100, ((r.average - r.worst) / span) * 100));
-            const tier = r.rank <= 3 ? "top" : r.rank <= Math.ceil(r.teams / 2) ? "" : "low";
-            const digits = k === "pir" ? 0 : 1;
-            return html`<span class="k">${STAT_LABELS[k]}</span>
-              <span class="v">${Number(r.value).toFixed(digits)}</span>
+      parts.push(
+        html`<div>
+          <div class="head" style="margin-bottom:6px">
+            <span class="section-title" style="margin:0">League rank</span>
+            <span class="legend">
               <span
-                class="rb"
-                role="img"
-                aria-label=${`${STAT_LABELS[k]} ${r.value}, ${r.rank}${ordinalSuffix(r.rank)} of ${r.teams}`}
-                ><span class="t"></span><span class="a" style=${`left:${avg.toFixed(1)}%`}></span
-                ><span class="p" style=${`left:${pos.toFixed(1)}%`}></span
-              ></span>
-              <span class="r ${tier}">${r.rank}${ordinalSuffix(r.rank)}</span>`;
-          })}
-        </div>
-        <div class="foot" style="margin-top:6px">
-          Each bar runs from the league's worst to best; turnovers are flipped so right is always better.
-        </div>
-      </div>`);
+                ><i class="round" style="background:var(--elt-accent)"></i
+                >${at.team_abbr ?? "Team"}</span
+              >
+              <span><i class="tick"></i>League avg</span>
+            </span>
+          </div>
+          <div class="rankbars">
+            ${keys.map((k) => {
+              const r = ranks[k];
+              const span = r.best - r.worst || 1;
+              const pos = Math.max(
+                0,
+                Math.min(100, ((r.value - r.worst) / span) * 100),
+              );
+              const avg = Math.max(
+                0,
+                Math.min(100, ((r.average - r.worst) / span) * 100),
+              );
+              const tier =
+                r.rank <= 3
+                  ? "top"
+                  : r.rank <= Math.ceil(r.teams / 2)
+                    ? ""
+                    : "low";
+              const digits = k === "pir" ? 0 : 1;
+              return html`<span class="k">${STAT_LABELS[k]}</span>
+                <span class="v">${Number(r.value).toFixed(digits)}</span>
+                <span
+                  class="rb"
+                  role="img"
+                  aria-label=${`${STAT_LABELS[k]} ${r.value}, ${r.rank}${ordinalSuffix(r.rank)} of ${r.teams}`}
+                  ><span class="t"></span
+                  ><span class="a" style=${`left:${avg.toFixed(1)}%`}></span
+                  ><span class="p" style=${`left:${pos.toFixed(1)}%`}></span
+                ></span>
+                <span class="r ${tier}"
+                  >${r.rank}${ordinalSuffix(r.rank)}</span
+                >`;
+            })}
+          </div>
+          <div class="foot" style="margin-top:6px">
+            Each bar runs from the league's worst to best; turnovers and fouls
+            are flipped so right is always better.
+          </div>
+        </div>`,
+      );
     } else if (Object.keys(pg).length) {
       const tile = (k: string, v: any, digits = 1) =>
         html`<div class="tile">
           <div class="k">${k}</div>
-          <div class="v">${typeof v === "number" ? v.toFixed(digits) : "–"}</div>
+          <div class="v">
+            ${typeof v === "number" ? v.toFixed(digits) : "–"}
+          </div>
         </div>`;
-      parts.push(html`<div class="tiles">
-        ${tile("Points", pg.points)} ${tile("Rebounds", pg.rebounds)} ${tile("Assists", pg.assists)}
-        ${tile("2P%", pg.fg2_pct)} ${tile("3P%", pg.fg3_pct)} ${tile("PIR", pg.pir, 0)}
-      </div>`);
+      parts.push(
+        html`<div class="tiles">
+          ${tile("Points", pg.points)} ${tile("Rebounds", pg.rebounds)}
+          ${tile("Assists", pg.assists)} ${tile("2P%", pg.fg2_pct)}
+          ${tile("3P%", pg.fg3_pct)} ${tile("PIR", pg.pir, 0)}
+        </div>`,
+      );
     }
     return parts;
   }
 
   private _statsPlayers(at: Attrs) {
-    const form: Attrs[] = at.form ?? [];
     const ranks: Attrs[] = at.team_leader_ranks ?? [];
     const league: Attrs = at.league_leaders ?? {};
     const parts: TemplateResult[] = [];
+    if (ranks.length) {
+      parts.push(
+        html`<div>
+          <div class="section-title">Your players in the league leaders</div>
+          <div class="leaders">
+            ${ranks.slice(0, 6).map((r) => {
+              const top = league[r.category]?.[0];
+              const sub =
+                r.rank === 1 || !top
+                  ? "League leader"
+                  : `Leader: ${top.name} (${top.team}) ${top.value}`;
+              return html`<div class="leader">
+                ${
+                  r.image && !this._broken.has(r.image)
+                    ? html`<img
+                        class="head-shot"
+                        src=${r.image}
+                        alt=""
+                        loading="lazy"
+                        referrerpolicy="no-referrer"
+                        @error=${() => (this._broken = new Set([...this._broken, r.image]))}
+                      />`
+                    : html`<span class="head-shot fallback" aria-hidden="true"
+                        >${initials(r.name)}</span
+                      >`
+                }
+                <span class="who"
+                  ><b>${r.name}</b
+                  ><span
+                    >${STAT_LABELS[r.category] ?? titleCase(r.category)} ·
+                    ${sub}</span
+                  ></span
+                >
+                <span class="num"
+                  ><b>${r.value}</b
+                  ><span class="rank ${r.rank <= 3 ? "top" : ""}"
+                    >${r.rank}${ordinalSuffix(r.rank)}</span
+                  ></span
+                >
+              </div>`;
+            })}
+          </div>
+        </div>`,
+      );
+    }
+    return parts.length
+      ? parts
+      : html`<div class="empty-state">
+          None of your players are in the league leaders yet.
+        </div>`;
+  }
+
+  /** Record, streak, recent and home/away form, and every game's margin. */
+  private _statsForm(at: Attrs) {
+    const form: Attrs[] = at.form ?? [];
+    if (!form.length)
+      return html`<div class="empty-state">No games played yet.</div>`;
+    const parts: TemplateResult[] = [];
+    const record = (games: Attrs[]) =>
+      `${games.filter((g) => g.margin > 0).length}-${games.filter((g) => g.margin < 0).length}`;
+    const last = form.at(-1)!;
+    let streak = 0;
+    for (const g of [...form].reverse()) {
+      if (g.margin > 0 !== last.margin > 0) break;
+      streak += 1;
+    }
+    const tile = (k: string, v: string) =>
+      html`<div class="tile">
+        <div class="k">${k}</div>
+        <div class="v">${v}</div>
+      </div>`;
+    parts.push(
+      html`<div class="tiles">
+          ${tile("Streak", `${last.margin > 0 ? "W" : "L"}${streak}`)}
+          ${tile("Last 5", record(form.slice(-5)))}
+          ${tile("Last 10", record(form.slice(-10)))}
+        </div>
+        <div class="facts two" style="margin-top:-6px">
+          ${tile("Home", record(form.filter((g) => g.homeaway === "home")))}
+          ${tile("Away", record(form.filter((g) => g.homeaway !== "home")))}
+        </div>`,
+    );
     if (form.length) {
       const W = 400;
       // Room above for the biggest win, below for the biggest loss (labels included).
@@ -1301,126 +1792,174 @@ export class EuroLeagueTrackerCard extends LitElement {
       const bw = W / form.length;
       const avg = form.reduce((s, g) => s + g.margin, 0) / form.length;
       const showOpp = form.length <= 20;
-      parts.push(html`<div>
-        <div class="head" style="margin-bottom:6px">
-          <span class="section-title" style="margin:0">Season form · point margin</span>
-          <span style="font-size:13px">Avg <b>${signed(Math.round(avg * 10) / 10)}</b></span>
-        </div>
-        <svg
-          class="chart"
-          viewBox="0 0 ${W} ${H + (showOpp ? 14 : 0)}"
-          role="img"
-          aria-label=${`Point margin in ${form.length} games: ${form.filter((g) => g.margin > 0).length} wins, ${form.filter((g) => g.margin < 0).length} losses`}
-        >
-          <line class="zero" x1="0" y1=${mid} x2=${W} y2=${mid}></line>
-          ${form.map((g, i) => {
-            const h = Math.max(1.5, Math.abs(g.margin) * k);
-            const x = i * bw + bw * 0.15;
-            const w = bw * 0.7;
-            const top = g.margin > 0 ? mid - h : mid;
-            const cx = x + w / 2;
-            return svg`<rect class=${g.margin > 0 ? "win" : "loss"} x=${x.toFixed(1)} y=${top.toFixed(1)} width=${w.toFixed(1)} height=${h.toFixed(1)} rx="2"><title>${`R${g.round} ${g.homeaway === "home" ? "vs" : "@"} ${g.opponent_abbr} ${g.team_score}-${g.opponent_score}`}</title></rect>
+      parts.push(
+        html`<div>
+          <div class="head" style="margin-bottom:6px">
+            <span class="section-title" style="margin:0"
+              >Season form · point margin</span
+            >
+            <span style="font-size:13px"
+              >Avg <b>${signed(Math.round(avg * 10) / 10)}</b></span
+            >
+          </div>
+          <svg
+            class="chart"
+            viewBox="0 0 ${W} ${H + (showOpp ? 14 : 0)}"
+            role="img"
+            aria-label=${`Point margin in ${form.length} games: ${form.filter((g) => g.margin > 0).length} wins, ${form.filter((g) => g.margin < 0).length} losses`}
+          >
+            <line class="zero" x1="0" y1=${mid} x2=${W} y2=${mid}></line>
+            ${form.map((g, i) => {
+              const h = Math.max(1.5, Math.abs(g.margin) * k);
+              const x = i * bw + bw * 0.15;
+              const w = bw * 0.7;
+              const top = g.margin > 0 ? mid - h : mid;
+              const cx = x + w / 2;
+              return svg`<rect class="${g.margin > 0 ? "win" : "loss"} ${g.homeaway === "home" ? "" : "away"}" x=${x.toFixed(1)} y=${top.toFixed(1)} width=${w.toFixed(1)} height=${h.toFixed(1)} rx="2"><title>${`R${g.round} ${g.homeaway === "home" ? "vs" : "@"} ${g.opponent_abbr} ${g.team_score}-${g.opponent_score}`}</title></rect>
               ${form.length <= 24 ? svg`<text class="val" x=${cx.toFixed(1)} y=${(g.margin > 0 ? top - 4 : top + h + 11).toFixed(1)} text-anchor="middle">${signed(g.margin)}</text>` : nothing}
               ${showOpp ? svg`<text class="axis" x=${cx.toFixed(1)} y=${H + 12} text-anchor="middle">${g.opponent_abbr}</text>` : nothing}`;
-          })}
-        </svg>
-      </div>`);
+            })}
+          </svg>
+          <div class="legend" style="margin-top:4px">
+            <span><i class="home-key"></i>Home</span>
+            <span><i class="away-key"></i>Away</span>
+          </div>
+        </div>`,
+      );
     }
-    if (ranks.length) {
-      parts.push(html`<div>
-        <div class="section-title">Your players in the league leaders</div>
-        <div class="leaders">
-          ${ranks.slice(0, 6).map((r) => {
-            const top = league[r.category]?.[0];
-            const sub =
-              r.rank === 1 || !top
-                ? "League leader"
-                : `Leader: ${top.name} (${top.team}) ${top.value}`;
-            return html`<div class="leader">
-              ${r.image && !this._broken.has(r.image)
-                ? html`<img
-                    class="head-shot"
-                    src=${r.image}
-                    alt=""
-                    loading="lazy"
-                    referrerpolicy="no-referrer"
-                    @error=${() => (this._broken = new Set([...this._broken, r.image]))}
-                  />`
-                : html`<span class="head-shot fallback" aria-hidden="true">${initials(r.name)}</span>`}
-              <span class="who"
-                ><b>${r.name}</b><span>${STAT_LABELS[r.category] ?? titleCase(r.category)} · ${sub}</span></span
-              >
-              <span class="num"
-                ><b>${r.value}</b><span class="rank ${r.rank <= 3 ? "top" : ""}"
-                  >${r.rank}${ordinalSuffix(r.rank)}</span
-                ></span
-              >
-            </div>`;
-          })}
-        </div>
-      </div>`);
-    }
-    return parts.length ? parts : html`<div class="empty-state">No games played yet.</div>`;
+    return parts;
   }
 
   private _statsShots(at: Attrs) {
     const z: Attrs | null = at.shot_zones ?? null;
-    if (!z?.zones) return html`<div class="empty-state">Shot locations aren't available yet.</div>`;
+    if (!z?.zones)
+      return html`<div class="empty-state">
+        Shot locations aren't available yet.
+      </div>`;
     const pps = (k: string) => z.zones[k]?.points_per_shot ?? 0;
     // Darker = more points per shot (0.8 .. 1.65 covers EuroLeague zones).
-    const shade = (k: string) => (0.15 + 0.75 * Math.max(0, Math.min(1, (pps(k) - 0.8) / 0.85))).toFixed(2);
-    const pct = (k: string) => (z.zones[k]?.pct == null ? "–" : `${Math.round(z.zones[k].pct)}%`);
+    const shade = (k: string) =>
+      (0.15 + 0.75 * Math.max(0, Math.min(1, (pps(k) - 0.8) / 0.85))).toFixed(
+        2,
+      );
+    const pct = (k: string) =>
+      z.zones[k]?.pct == null ? "–" : `${Math.round(z.zones[k].pct)}%`;
     const tag = (x: number, y: number, k: string, label: string) => svg`<g>
         <rect class="tag" x=${x - 120} y=${y - 58} width="240" height="96" rx="18"></rect>
         <text class="tag-v" x=${x} y=${y - 12} text-anchor="middle">${pct(k)}</text>
         <text class="tag-k" x=${x} y=${y + 26} text-anchor="middle">${z.zones[k]?.made ?? 0}/${z.zones[k]?.attempts ?? 0} · ${label}</text>
       </g>`;
-    const arc = "M -660 -157 L -660 141.5 A 675 675 0 0 0 660 141.5 L 660 -157 Z";
+    const arc =
+      "M -660 -157 L -660 141.5 A 675 675 0 0 0 660 141.5 L 660 -157 Z";
     const label = ZONES.map(([k, l]) => `${l} ${pct(k)}`).join(", ");
     return html`<div>
         <div class="head" style="margin-bottom:6px">
-          <span class="section-title" style="margin:0">Season shooting by zone</span>
-          <span style="font-size:13px">${z.made}/${z.attempts} FG · ${z.pct}%</span>
+          <span class="section-title" style="margin:0"
+            >Season shooting by zone</span
+          >
+          <span style="font-size:13px"
+            >${z.made}/${z.attempts} FG · ${z.pct}%</span
+          >
         </div>
-        <svg class="court zones" viewBox="-760 -170 1520 1150" role="img" aria-label=${`Season shooting by zone: ${label}`}>
-          <defs><clipPath id="elt-court"><rect x="-750" y="-157" width="1500" height="1130"></rect></clipPath></defs>
+        <svg
+          class="court zones"
+          viewBox="-760 -170 1520 1150"
+          role="img"
+          aria-label=${`Season shooting by zone: ${label}`}
+        >
+          <defs>
+            <clipPath id="elt-court">
+              <rect x="-750" y="-157" width="1500" height="1130"></rect>
+            </clipPath>
+          </defs>
           <g clip-path="url(#elt-court)">
-            <rect class="z" x="-750" y="-157" width="1500" height="1130" style=${`fill-opacity:${shade("above_break_three")}`}></rect>
+            <rect
+              class="z"
+              x="-750"
+              y="-157"
+              width="1500"
+              height="1130"
+              style=${`fill-opacity:${shade("above_break_three")}`}
+            ></rect>
             <path class="bg" d=${arc}></path>
-            <path class="z" d=${arc} style=${`fill-opacity:${shade("mid_range")}`}></path>
+            <path
+              class="z"
+              d=${arc}
+              style=${`fill-opacity:${shade("mid_range")}`}
+            ></path>
             <rect class="bg" x="-750" y="-157" width="90" height="298.5"></rect>
             <rect class="bg" x="660" y="-157" width="90" height="298.5"></rect>
-            <rect class="z" x="-750" y="-157" width="90" height="298.5" style=${`fill-opacity:${shade("corner_three")}`}></rect>
-            <rect class="z" x="660" y="-157" width="90" height="298.5" style=${`fill-opacity:${shade("corner_three")}`}></rect>
+            <rect
+              class="z"
+              x="-750"
+              y="-157"
+              width="90"
+              height="298.5"
+              style=${`fill-opacity:${shade("corner_three")}`}
+            ></rect>
+            <rect
+              class="z"
+              x="660"
+              y="-157"
+              width="90"
+              height="298.5"
+              style=${`fill-opacity:${shade("corner_three")}`}
+            ></rect>
             <rect class="bg" x="-245" y="-157" width="490" height="580"></rect>
-            <rect class="z" x="-245" y="-157" width="490" height="580" style=${`fill-opacity:${shade("paint")}`}></rect>
+            <rect
+              class="z"
+              x="-245"
+              y="-157"
+              width="490"
+              height="580"
+              style=${`fill-opacity:${shade("paint")}`}
+            ></rect>
             <circle class="bg" cx="0" cy="0" r="125"></circle>
-            <circle class="z" cx="0" cy="0" r="125" style=${`fill-opacity:${shade("rim")}`}></circle>
+            <circle
+              class="z"
+              cx="0"
+              cy="0"
+              r="125"
+              style=${`fill-opacity:${shade("rim")}`}
+            ></circle>
             <g class="zone-lines">
               <rect x="-245" y="-157" width="490" height="580"></rect>
-              <path d="M -660 -157 L -660 141.5 A 675 675 0 0 0 660 141.5 L 660 -157"></path>
+              <path
+                d="M -660 -157 L -660 141.5 A 675 675 0 0 0 660 141.5 L 660 -157"
+              ></path>
               <circle cx="0" cy="0" r="125"></circle>
               <circle cx="0" cy="423" r="180"></circle>
               <line x1="-90" y1="-37" x2="90" y2="-37"></line>
               <circle cx="0" cy="0" r="23"></circle>
             </g>
           </g>
-          ${tag(0, 60, "rim", "rim")} ${tag(0, 330, "paint", "paint")} ${tag(-450, 330, "mid_range", "mid")}
+          ${tag(0, 60, "rim", "rim")} ${tag(0, 330, "paint", "paint")}
+          ${tag(-450, 330, "mid_range", "mid")}
           ${tag(0, 820, "above_break_three", "above break")}
         </svg>
         <div class="shot-legend">
           <span>Darker = more points per shot</span>
-          <span class="sum">Corners: ${z.zones.corner_three?.made ?? 0}/${z.zones.corner_three?.attempts ?? 0} · ${pct("corner_three")}</span>
+          <span class="sum"
+            >Corners:
+            ${z.zones.corner_three?.made ?? 0}/${z.zones.corner_three?.attempts ?? 0}
+            · ${pct("corner_three")}</span
+          >
         </div>
       </div>
       <div class="zone-table">
-        <span></span><span class="h">Zone</span><span class="h r">FG</span><span class="h r">%</span
-        ><span class="h r">Pts/shot</span>
+        <span></span><span class="h">Zone</span><span class="h r">FG</span
+        ><span class="h r">%</span><span class="h r">Pts/shot</span>
         ${ZONES.map(
-          ([k, l]) => html`<span class="sw" style=${`opacity:${shade(k)}`}></span><span>${l}</span
-            ><span class="r dim">${z.zones[k]?.made ?? 0}/${z.zones[k]?.attempts ?? 0}</span
-            ><b class="r">${z.zones[k]?.pct == null ? "–" : `${z.zones[k].pct.toFixed(1)}%`}</b
-            ><span class="r dim">${z.zones[k]?.points_per_shot?.toFixed(2) ?? "–"}</span>`,
+          ([k, l]) =>
+            html`<span class="sw" style=${`opacity:${shade(k)}`}></span
+              ><span>${l}</span
+              ><span class="r dim"
+                >${z.zones[k]?.made ?? 0}/${z.zones[k]?.attempts ?? 0}</span
+              ><b class="r"
+                >${z.zones[k]?.pct == null ? "–" : `${z.zones[k].pct.toFixed(1)}%`}</b
+              ><span class="r dim"
+                >${z.zones[k]?.points_per_shot?.toFixed(2) ?? "–"}</span
+              >`,
         )}
       </div>`;
   }
@@ -1431,13 +1970,23 @@ export class EuroLeagueTrackerCard extends LitElement {
     const st = this._state(this._standingsId())?.attributes ?? {};
     const board: Attrs = st.scoreboard ?? {};
     const rounds: Attrs[] = board.rounds ?? [];
-    if (!rounds.length) return html`<div class="empty-state">The round's games aren't available yet.</div>`;
+    if (!rounds.length)
+      return html`<div class="empty-state">
+        The round's games aren't available yet.
+      </div>`;
     const me = a.team_abbr ?? st.team_abbr;
-    const fallback = rounds.find((r) => r.round === a.round) ?? rounds[Math.floor(rounds.length / 2)];
+    const fallback =
+      rounds.find((r) => r.round === a.round) ??
+      rounds[Math.floor(rounds.length / 2)];
     const current = rounds.find((r) => r.round === this._round) ?? fallback;
     const i = rounds.indexOf(current);
     const played = current.games.filter((g: Attrs) => g.played).length;
-    const status = played === current.games.length ? "results" : played ? "in progress" : "fixtures";
+    const status =
+      played === current.games.length
+        ? "results"
+        : played
+          ? "in progress"
+          : "fixtures";
     const crest = (code: string) => {
       const url = board.crests?.[code];
       return url && !this._broken.has(url)
@@ -1452,8 +2001,11 @@ export class EuroLeagueTrackerCard extends LitElement {
         : html`<span class="mini-crest fallback" aria-hidden="true"></span>`;
     };
     const side = (code: string, score: number | null, win: boolean, g: Attrs) =>
-      html`<div class="side ${g.played && !win ? "dim" : ""} ${g.played && win ? "w" : ""}">
-        ${crest(code)}<span class="c">${code}</span><span class="s">${g.played ? score : ""}</span>
+      html`<div
+        class="side ${g.played && !win ? "dim" : ""} ${g.played && win ? "w" : ""}"
+      >
+        ${crest(code)}<span class="c">${code}</span
+        ><span class="s">${g.played ? score : ""}</span>
       </div>`;
     const arrow = (dir: -1 | 1) => {
       const target = rounds[i + dir];
@@ -1471,41 +2023,52 @@ export class EuroLeagueTrackerCard extends LitElement {
     return html`
       <div class="head">
         <div class="round-nav">
-          ${arrow(-1)}<span class="round-title">Round ${current.round} · ${status}</span>${arrow(1)}
+          ${arrow(-1)}<span class="round-title"
+            >Round ${current.round} · ${status}</span
+          >${arrow(1)}
         </div>
-        <span class="pill">${this._fmtRange(current.games.map((g: Attrs) => g.date).filter(Boolean))}</span>
+        <span class="pill"
+          >${this._fmtRange(current.games.map((g: Attrs) => g.date).filter(Boolean))}</span
+        >
       </div>
       ${this._roundDays(current.games).map(
-        ([day, games]) => html`${day ? html`<div class="round-day">${day}</div>` : nothing}
-          <div class="board">
-            ${games.map((g: Attrs) => {
-              const mine = g.home === me || g.away === me;
-              // Your game while it's live: its score and clock from the game sensor.
-              const liveMine = mine && g.game_code === a.game_code && this._state(this._config.entity)?.state === "IN";
-              const shown = liveMine
-                ? {
-                    ...g,
-                    played: true,
-                    home_score: g.home === me ? a.team_score : a.opponent_score,
-                    away_score: g.home === me ? a.opponent_score : a.team_score,
-                  }
-                : g;
-              const hw = (shown.home_score ?? 0) > (shown.away_score ?? 0);
-              const started = g.date && Date.parse(g.date) <= Date.now();
-              const t = g.played
-                ? nothing
-                : liveMine
-                  ? html`<span class="t live">${a.clock ?? "Live"}</span>`
-                  : started
-                    ? html`<span class="t live">Live</span>`
-                    : g.date
-                      ? html`<span class="t">${this._fmtTime(g.date)}</span>`
-                      : nothing;
-              return html`<div class="bgame timed ${mine ? "me" : ""}">
-                ${side(g.home, shown.home_score, hw, shown)} ${side(g.away, shown.away_score, !hw, shown)} ${t}
-              </div>`;
-            })}
-          </div>`,
+        ([day, games]) =>
+          html`${day ? html`<div class="round-day">${day}</div>` : nothing}
+            <div class="board">
+              ${games.map((g: Attrs) => {
+                const mine = g.home === me || g.away === me;
+                // Your game while it's live: its score and clock from the game sensor.
+                const liveMine =
+                  mine &&
+                  g.game_code === a.game_code &&
+                  this._state(this._config.entity)?.state === "IN";
+                const shown = liveMine
+                  ? {
+                      ...g,
+                      played: true,
+                      home_score:
+                        g.home === me ? a.team_score : a.opponent_score,
+                      away_score:
+                        g.home === me ? a.opponent_score : a.team_score,
+                    }
+                  : g;
+                const hw = (shown.home_score ?? 0) > (shown.away_score ?? 0);
+                const started = g.date && Date.parse(g.date) <= Date.now();
+                const t = g.played
+                  ? nothing
+                  : liveMine
+                    ? html`<span class="t live">${a.clock ?? "Live"}</span>`
+                    : started
+                      ? html`<span class="t live">Live</span>`
+                      : g.date
+                        ? html`<span class="t">${this._fmtTime(g.date)}</span>`
+                        : nothing;
+                return html`<div class="bgame timed ${mine ? "me" : ""}">
+                  ${side(g.home, shown.home_score, hw, shown)}
+                  ${side(g.away, shown.away_score, !hw, shown)} ${t}
+                </div>`;
+              })}
+            </div>`,
       )}
     `;
   }
@@ -1516,19 +2079,30 @@ export class EuroLeagueTrackerCard extends LitElement {
     const made = shots.filter((s) => s[2]).length;
     const two = shots.filter((s) => s[3] === 2);
     const three = shots.filter((s) => s[3] === 3);
-    const sum = (xs: number[][]) => `${xs.filter((s) => s[2]).length}/${xs.length}`;
+    const sum = (xs: number[][]) =>
+      `${xs.filter((s) => s[2]).length}/${xs.length}`;
     const label = `${a.team_name} shot chart vs ${a.opponent_name}: ${made} of ${shots.length} field goals, ${sum(two)} twos, ${sum(three)} threes`;
     return html`<div>
       <div class="head" style="margin-bottom:6px">
-        <span class="section-title" style="margin:0">Shot chart · ${a.team_homeaway === "away" ? "@" : "vs"} ${a.opponent_abbr}</span>
+        <span class="section-title" style="margin:0"
+          >Shot chart · ${a.team_homeaway === "away" ? "@" : "vs"}
+          ${a.opponent_abbr}</span
+        >
         <span style="font-size:13px">${made}/${shots.length} FG</span>
       </div>
-      <svg class="court" viewBox="-760 -170 1520 1420" role="img" aria-label=${label}>
+      <svg
+        class="court"
+        viewBox="-760 -170 1520 1420"
+        role="img"
+        aria-label=${label}
+      >
         <g class="lines">
           <rect x="-750" y="-157" width="1500" height="1400"></rect>
           <rect x="-245" y="-157" width="490" height="580"></rect>
           <circle cx="0" cy="423" r="180"></circle>
-          <path d="M -660 -157 L -660 141.5 A 675 675 0 0 0 660 141.5 L 660 -157"></path>
+          <path
+            d="M -660 -157 L -660 141.5 A 675 675 0 0 0 660 141.5 L 660 -157"
+          ></path>
           <line x1="-90" y1="-37" x2="90" y2="-37"></line>
           <circle cx="0" cy="0" r="23"></circle>
           <path d="M -180 1243 A 180 180 0 0 1 180 1243"></path>
@@ -1540,7 +2114,8 @@ export class EuroLeagueTrackerCard extends LitElement {
         )}
       </svg>
       <div class="shot-legend">
-        <span><span class="m"></span>Made</span><span><span class="x"></span>Missed</span>
+        <span><span class="m"></span>Made</span
+        ><span><span class="x"></span>Missed</span>
         <span class="sum">2P ${sum(two)} · 3P ${sum(three)}</span>
       </div>
     </div>`;
@@ -1569,7 +2144,10 @@ export class EuroLeagueTrackerCompactCard extends EuroLeagueTrackerCard {
     const full = EuroLeagueTrackerCard.getConfigForm();
     const keep = new Set(["entity", "theme", "team_color"]);
     const flat: any[] = [];
-    const walk = (items: any[]) => items.forEach((i) => (i.schema ? walk(i.schema) : keep.has(i.name) && flat.push(i)));
+    const walk = (items: any[]) =>
+      items.forEach((i) =>
+        i.schema ? walk(i.schema) : keep.has(i.name) && flat.push(i),
+      );
     walk(full.schema);
     return { schema: flat, computeLabel: full.computeLabel };
   }
@@ -1581,27 +2159,44 @@ export class EuroLeagueTrackerCompactCard extends EuroLeagueTrackerCard {
 }
 
 if (!customElements.get("euroleague-tracker-compact-card")) {
-  customElements.define("euroleague-tracker-compact-card", EuroLeagueTrackerCompactCard);
+  customElements.define(
+    "euroleague-tracker-compact-card",
+    EuroLeagueTrackerCompactCard,
+  );
 }
 
 (window as any).customCards = (window as any).customCards || [];
-if (!(window as any).customCards.some((c: any) => c.type === "euroleague-tracker-card")) {
+if (
+  !(window as any).customCards.some(
+    (c: any) => c.type === "euroleague-tracker-card",
+  )
+) {
   (window as any).customCards.push({
     type: "euroleague-tracker-card",
     name: "EuroLeague Tracker",
-    description: "Live score, next game, standings and stats for your EuroLeague team.",
+    description:
+      "Live score, next game, standings and stats for your EuroLeague team.",
     preview: true,
     documentationURL: "https://github.com/Big-Edge2297/ha-euroleague-tracker",
   });
 }
-if (!(window as any).customCards.some((c: any) => c.type === "euroleague-tracker-compact-card")) {
+if (
+  !(window as any).customCards.some(
+    (c: any) => c.type === "euroleague-tracker-compact-card",
+  )
+) {
   (window as any).customCards.push({
     type: "euroleague-tracker-compact-card",
     name: "EuroLeague Tracker (compact)",
-    description: "Next game, live score or result on one line. Tap for the details.",
+    description:
+      "Next game, live score or result on one line. Tap for the details.",
     preview: true,
     documentationURL: "https://github.com/Big-Edge2297/ha-euroleague-tracker",
   });
 }
 
-console.info(`%c EUROLEAGUE-TRACKER-CARD %c ${CARD_VERSION} `, "background:#C62828;color:#fff", "");
+console.info(
+  `%c EUROLEAGUE-TRACKER-CARD %c ${CARD_VERSION} `,
+  "background:#C62828;color:#fff",
+  "",
+);
