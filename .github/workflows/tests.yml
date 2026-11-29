@@ -22,6 +22,17 @@ jobs:
       - run: ruff check .
       - run: ruff format --check .
 
+  types:
+    name: Type checks (mypy, strict)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - run: pip install mypy pytest-homeassistant-custom-component
+      - run: mypy
+
   homeassistant:
     name: Home Assistant ${{ matrix.name }}
     runs-on: ubuntu-latest
