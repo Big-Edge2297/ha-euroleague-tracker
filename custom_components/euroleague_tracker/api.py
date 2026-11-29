@@ -81,7 +81,7 @@ class EuroLeagueApi:
         except ValueError as err:  # invalid JSON
             raise EuroLeagueApiError(f"Invalid JSON from {url}") from err
 
-    async def _cached(self, key: str, ttl: timedelta, url: str, params=None) -> Any:
+    async def _cached(self, key: str, ttl: timedelta, url: str, params: dict[str, Any] | None = None) -> Any:
         now = time.monotonic()
         entry = self._cache.get(key)
         if entry and entry.expires > now:
@@ -178,7 +178,7 @@ class EuroLeagueApi:
         params = {"seasonMode": "Single", "seasonCode": season_code, "statisticMode": "PerGame", "limit": 500}
         return await self._cached(f"playertrad:{season_code}", CACHE_TEAM_STATS, url, params)
 
-    async def standings(self, season_code: str, round_number: int, *, force=False) -> dict:
+    async def standings(self, season_code: str, round_number: int, *, force: bool = False) -> dict[str, Any]:
         key = f"standings:{season_code}:{round_number}"
         if force:
             self.invalidate(key)
@@ -192,8 +192,8 @@ class EuroLeagueApi:
     async def team_stats(self, season_code: str, club_code: str) -> dict[str, Any]:
         url = f"{API_BASE}/v3/competitions/{self.competition}/seasons/{season_code}/clubs/{club_code}/stats"
         data = await self._cached(f"teamstats:{season_code}:{club_code}", CACHE_TEAM_STATS, url)
-        if isinstance(data, list) and data:
-            return data[0]
+        if isinstance(data, list):
+            data = data[0] if data else {}
         return data if isinstance(data, dict) else {}
 
     async def leaders(self, season_code: str) -> dict[str, Any]:

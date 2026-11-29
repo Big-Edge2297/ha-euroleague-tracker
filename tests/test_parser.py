@@ -6,7 +6,7 @@ import copy
 from datetime import UTC, datetime
 
 from custom_components.euroleague_tracker import parser
-from custom_components.euroleague_tracker.const import STATE_IN, STATE_POST, STATE_PRE
+from custom_components.euroleague_tracker.const import FORMATS, STATE_IN, STATE_POST, STATE_PRE
 
 from .conftest import load
 
@@ -538,3 +538,106 @@ def test_roster_is_careful_with_what_it_passes_on():
     assert len(roster["players"]) == 17
     assert all("stats" not in p for p in roster["players"])
     assert parser.parse_roster([], {}, "OLY", None) == {}
+
+
+# ---------------------------------------------------------------- v0.7.0 EuroCup
+
+EUROCUP = FORMATS["U"]
+
+
+def test_eurocup_table_has_groups_and_the_line_after_fourth():
+    rows = parser.parse_standings(load("standings_U2026_r10.json"), EUROCUP)
+    assert len(rows) == 32
+    group_a = [r for r in rows if r["group"] == "A"]
+    assert [r["code"] for r in sorted(group_a, key=lambda r: r["position"])] == [
+        "JER",
+        "ARI",
+        "LEM",
+        "TRT",
+        "RIG",
+        "LJU",
+        "RTK",
+        "BGS",
+    ]
+    # Top four go through; there's no play-in.
+    assert [r["zone"] for r in sorted(group_a, key=lambda r: r["position"])] == ["playoffs"] * 4 + [None] * 4
+    # The EuroLeague's table has no groups.
+    assert {r["group"] for r in parser.parse_standings(load("standings_r14.json"))} == {None}
+
+
+def test_eurocup_race_is_within_the_group():
+    rows = [r for r in parser.parse_standings(load("standings_U2026_r10.json"), EUROCUP) if r["group"] == "A"]
+    race = parser.playoff_race(rows, [], "JER", EUROCUP)
+    # 7 games left of 14 (a double round-robin of eight).
+    assert race["games_remaining"] == 7
+    assert race["playoffs"] == {"line": 4, "status": "in", "inside": True, "games": 4.0, "rival": "RIG"}
+    assert race["play_in"] is None
+    assert parser.games_behind(rows, "RIG", EUROCUP.playoff_spots) == 0.0
+
+
+def _ko(code: int, phase: str, home: str, away: str, hs=None, as_=None, day: int = 1):
+    played = hs is not None
+    return {
+        "gameCode": code,
+        "played": played,
+        "phaseType": {"code": phase},
+        "group": {"rawName": "Quarterfinals A"},
+        "utcDate": f"2027-02-{day:02d}T18:00:00Z",
+        "local": {"club": {"code": home}, "score": hs},
+        "road": {"club": {"code": away}, "score": as_},
+    }
+
+
+def test_eurocup_knockout_rounds_are_best_of_three_with_their_names():
+    games = [
+        _ko(1, "4F", "JER", "MAN", 90, 80, 1),
+        _ko(2, "4F", "MAN", "JER", 85, 88, 4),
+        _ko(3, "4F", "JER", "MAN", day=7),
+    ]
+    assert parser.game_label(games[1], games, EUROCUP) == "Quarterfinals · Game 2"
+    state = parser.series_state(games, games[1], "JER", EUROCUP)
+    assert (state["best_of"], state["wins"], state["decided"], state["status"]) == (
+        3,
+        2,
+        True,
+        "JER win the series 2-0",
+    )
+    # The "if necessary" game 3 is dropped once the series is decided.
+    assert [g["gameCode"] for g in parser.drop_unneeded(games, "JER", EUROCUP)] == [1, 2]
+    # Other round codes the API uses for the EuroCup.
+    final = _ko(9, "Final", "JER", "NAP")
+    assert parser.game_label(final, [final], EUROCUP) == "Finals · Game 1"
+    assert parser.postseason_attributes(final, [final], "JER", {}, EUROCUP)["round_name"] == "Finals · Game 1"
+    # The EuroCup gets its knockout rounds instead of the EuroLeague's bracket.
+    assert "knockout" in parser.parse_bracket(games, [], EUROCUP)
+
+
+def test_eurocup_knockout_rounds_round_by_round_with_group_seeds():
+    rows = parser.parse_standings(load("standings_U2026_r10.json"), EUROCUP)
+    games = [
+        _ko(1, "8F", "JER", "VNC", 90, 80, 1),
+        _ko(2, "8F", "VNC", "JER", 70, 75, 4),
+        _ko(3, "8F", "JER", "VNC", day=7),
+        _ko(4, "8F", "BUR", "MAN", 81, 77, 2),
+    ]
+    out = parser.parse_bracket(games, rows, EUROCUP)
+    rounds = out["knockout"]
+    assert [(r["name"], r["size"], r["best_of"]) for r in rounds] == [
+        ("Eighthfinals", 8, 3),
+        ("Quarterfinals", 4, 3),
+        ("Semifinals", 2, 3),
+        ("Finals", 1, 3),
+    ]
+    first, second = rounds[0]["series"]
+    assert (first["top"]["code"], first["top"]["seed"], first["bottom"]["code"], first["bottom"]["seed"]) == (
+        "JER",
+        "A1",
+        "VNC",
+        "B4",
+    )
+    # 2-0: decided, and the "if necessary" game 3 is left out.
+    assert (first["winner"], first["top"]["wins"], len(first["games"])) == ("JER", 2, 2)
+    assert (second["winner"], second["top"]["wins"], second["bottom"]["wins"]) == (None, 1, 0)
+    # Rounds not on the schedule yet: empty, for the card to show as places to be decided.
+    assert rounds[1]["series"] == [] and out["champion"] is None
+    assert parser.parse_bracket([], rows, EUROCUP) is None

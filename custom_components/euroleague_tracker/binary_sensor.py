@@ -13,9 +13,13 @@ from .entity import EuroLeagueEntityMixin
 try:  # Home Assistant 2025.2+
     from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 except ImportError:  # 2025.1
-    from homeassistant.helpers.entity_platform import (
+    from homeassistant.helpers.entity_platform import (  # type: ignore[assignment]
         AddEntitiesCallback as AddConfigEntryEntitiesCallback,
     )
+
+
+# Every entity reads the coordinator; nothing polls on its own.
+PARALLEL_UPDATES = 0
 
 
 async def async_setup_entry(
@@ -27,8 +31,6 @@ async def async_setup_entry(
 
 
 class LiveSensor(EuroLeagueEntityMixin, CoordinatorEntity[EuroLeagueCoordinator], BinarySensorEntity):
-    _attr_icon = "mdi:broadcast"
-
     def __init__(self, coordinator: EuroLeagueCoordinator) -> None:
         super().__init__(coordinator)
         self._setup_identity(coordinator, "live")

@@ -1,0 +1,91 @@
+{
+  "entity": {
+    "sensor": {
+      "game": {
+        "default": "mdi:basketball"
+      },
+      "standings": {
+        "default": "mdi:format-list-numbered"
+      },
+      "stats": {
+        "default": "mdi:chart-bar"
+      },
+      "player": {
+        "default": "mdi:account"
+      },
+      "next_game": {
+        "default": "mdi:calendar-clock"
+      },
+      "game_status": {
+        "default": "mdi:progress-clock",
+        "state": {
+          "live": "mdi:basketball",
+          "final": "mdi:flag-checkered",
+          "no_game": "mdi:calendar-remove"
+        }
+      },
+      "team_score": {
+        "default": "mdi:scoreboard"
+      },
+      "opponent_score": {
+        "default": "mdi:scoreboard-outline"
+      },
+      "opponent": {
+        "default": "mdi:account-group"
+      },
+      "last_result": {
+        "default": "mdi:history"
+      },
+      "record": {
+        "default": "mdi:counter"
+      },
+      "streak": {
+        "default": "mdi:fire"
+      },
+      "point_diff": {
+        "default": "mdi:plus-minus-variant"
+      },
+      "games_behind_playoffs": {
+        "default": "mdi:trophy-outline"
+      }
+    },
+    "binary_sensor": {
+      "live": {
+        "default": "mdi:broadcast-off",
+        "state": {
+          "on": "mdi:broadcast"
+        }
+      }
+    },
+    "calendar": {
+      "games": {
+        "default": "mdi:calendar-star"
+      }
+    },
+    "event": {
+      "team_scored": {
+        "default": "mdi:basketball-hoop"
+      },
+      "opponent_scored": {
+        "default": "mdi:basketball-hoop-outline"
+      },
+      "game_events": {
+        "default": "mdi:whistle"
+      },
+      "player_events": {
+        "default": "mdi:account-star"
+      }
+    }
+  },
+  "services": {
+    "get_schedule": {
+      "service": "mdi:calendar-month"
+    },
+    "get_standings": {
+      "service": "mdi:format-list-numbered"
+    },
+    "get_game": {
+      "service": "mdi:basketball"
+    }
+  }
+}

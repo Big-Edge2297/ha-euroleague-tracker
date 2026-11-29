@@ -19,6 +19,7 @@ from .api import EuroLeagueApi
 from .const import CARD_FILENAME, CONF_COMPETITION, DOMAIN, FRONTEND_URL_BASE, zone_store_key
 from .coordinator import EuroLeagueConfigEntry, EuroLeagueCoordinator
 from .crest import CrestView
+from .services import async_setup_services
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -27,9 +28,10 @@ CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
 
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
-    """Serve the bundled card and load it on every dashboard, and the crest images."""
+    """Serve the bundled card and the crest images, and register the actions."""
     await _register_card(hass)
     hass.http.register_view(CrestView(hass))
+    async_setup_services(hass)
     return True
 
 

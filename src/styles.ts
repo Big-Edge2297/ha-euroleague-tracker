@@ -1648,6 +1648,96 @@ export const styles = css`
     border-top: 0;
     padding-top: 0;
   }
+  .teams {
+    display: flex;
+    gap: 6px;
+    margin-bottom: 12px;
+  }
+  .team-chip {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 10px;
+    border-radius: 10px;
+    border: 1px solid var(--elt-divider);
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+  }
+  .team-chip.on {
+    border-color: transparent;
+    background: var(--elt-surface);
+    box-shadow: inset 0 -3px 0 var(--elt-accent);
+  }
+  .team-chip .plate {
+    width: 26px;
+    height: 26px;
+  }
+  .team-chip .plate img {
+    width: 20px;
+    height: 20px;
+    object-fit: contain;
+  }
+  .team-chip .crest-fallback {
+    width: 26px;
+    height: 26px;
+    font-size: 9px;
+    flex: none;
+  }
+  .tc-text {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+  }
+  .tc-code {
+    font-size: 13px;
+    font-weight: 500;
+  }
+  .team-chip.on .tc-code {
+    font-weight: 700;
+  }
+  .tc-status {
+    display: flex;
+    gap: 5px;
+    align-items: center;
+    font-size: 11px;
+    color: var(--elt-fg2);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .tc-status.live {
+    color: var(--elt-accent);
+    font-weight: 700;
+  }
+  .tc-status .dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--elt-accent);
+    flex: none;
+  }
+  .compact-card.multi {
+    padding: 0;
+  }
+  .compact-row {
+    cursor: pointer;
+  }
+  .compact-row + .compact-row {
+    border-top: 1px solid var(--elt-divider);
+  }
+  .bbox.tbd {
+    background: none;
+    border: 1px dashed var(--elt-divider);
+    min-height: 40px;
+  }
+  .bgrid.one {
+    grid-template-columns: 1fr;
+  }
   .empty-state {
     font-size: 14px;
     color: var(--elt-fg2);

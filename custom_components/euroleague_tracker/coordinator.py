@@ -2,10 +2,11 @@
 
 from __future__ import annotations
 
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 import logging
-from typing import Any
+from typing import Any, TypeVar
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import CALLBACK_TYPE, HomeAssistant, callback
@@ -32,13 +33,12 @@ from .const import (
     DEFAULT_POST_GAME_HOURS,
     DOMAIN,
     EVENT_NAME,
+    FORMATS,
     H2H_PAST_SEASONS,
     INTERVAL_GAME_DAY,
     INTERVAL_IDLE,
     INTERVAL_POST_GAME,
     INTERVAL_PRE_GAME,
-    PLAY_IN_SPOTS,
-    PLAYOFF_SPOTS,
     STATE_IN,
     STATE_NOT_FOUND,
     STATE_POST,
@@ -48,6 +48,10 @@ from .const import (
     zone_store_key,
 )
 from .crest import crests_from, remember_crests
+
+_T = TypeVar("_T")
+# Box score, play-by-play, shots and score flow of one game.
+type Feeds = tuple[dict[str, Any], dict[str, Any], dict[str, Any], dict[str, Any]]
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -60,6 +64,9 @@ class TrackerData:
     game: dict[str, Any] = field(default_factory=dict)
     standings: list[dict[str, Any]] = field(default_factory=list)
     standings_round: int | None = None
+    # The team's group in a competition played in groups (the EuroCup), and that group's rows.
+    standings_group: str | None = None
+    group_rows: list[dict[str, Any]] = field(default_factory=list)
     team_stats: dict[str, Any] = field(default_factory=dict)
     leaders: dict[str, Any] = field(default_factory=dict)
     season: str | None = None
@@ -78,6 +85,7 @@ class TrackerData:
     playoff_race: dict[str, Any] | None = None
     bracket: dict[str, Any] | None = None
     calendar: list[dict[str, Any]] = field(default_factory=list)
+    schedule: list[dict[str, Any]] = field(default_factory=list)
 
 
 def signal_scored(entry_id: str) -> str:
@@ -114,7 +122,8 @@ class EuroLeagueCoordinator(DataUpdateCoordinator[TrackerData]):
         self.api = api
         self.team_code: str = entry.data[CONF_TEAM_CODE]
         self.competition: str = entry.data.get(CONF_COMPETITION, "E")
-        self._final_box_cache: dict[int, tuple[dict, dict, dict]] = {}
+        self.format = FORMATS.get(self.competition, FORMATS["E"])
+        self._final_box_cache: dict[int, Feeds] = {}
         self._tracked_live_game: int | None = None
         # Basket tracking: the game being followed and the last play number seen.
         self._scoring_game: int | None = None
@@ -143,11 +152,11 @@ class EuroLeagueCoordinator(DataUpdateCoordinator[TrackerData]):
 
     @property
     def post_game_hours(self) -> float:
-        return self.config_entry.options.get(CONF_POST_GAME_HOURS, DEFAULT_POST_GAME_HOURS)
+        return float(self.config_entry.options.get(CONF_POST_GAME_HOURS, DEFAULT_POST_GAME_HOURS))
 
     @property
     def fetch_leaders(self) -> bool:
-        return self.config_entry.options.get(CONF_FETCH_LEADERS, DEFAULT_FETCH_LEADERS)
+        return bool(self.config_entry.options.get(CONF_FETCH_LEADERS, DEFAULT_FETCH_LEADERS))
 
     @property
     def followed(self) -> list[str]:
@@ -176,9 +185,17 @@ class EuroLeagueCoordinator(DataUpdateCoordinator[TrackerData]):
                 translation_key="api_access_refused",
                 learn_more_url="https://github.com/Big-Edge2297/ha-euroleague-tracker/issues",
             )
-            raise UpdateFailed(str(err)) from err
+            raise UpdateFailed(
+                translation_domain=DOMAIN,
+                translation_key="api_refused",
+                translation_placeholders={"error": str(err)},
+            ) from err
         except EuroLeagueApiError as err:
-            raise UpdateFailed(str(err)) from err
+            raise UpdateFailed(
+                translation_domain=DOMAIN,
+                translation_key="api_error",
+                translation_placeholders={"error": str(err)},
+            ) from err
         ir.async_delete_issue(self.hass, DOMAIN, "api_access_refused")
         return data
 
@@ -190,7 +207,7 @@ class EuroLeagueCoordinator(DataUpdateCoordinator[TrackerData]):
 
         all_games = await api.games(season_code)
         # "If necessary" playoff games of a decided series never happen.
-        mine = parser.drop_unneeded(parser.team_games(all_games, self.team_code), self.team_code)
+        mine = parser.drop_unneeded(parser.team_games(all_games, self.team_code), self.team_code, self.format)
         game, mode = parser.select_game(mine, now, self.post_game_hours)
 
         header = box = pbp = shots = evo = None
@@ -266,7 +283,7 @@ class EuroLeagueCoordinator(DataUpdateCoordinator[TrackerData]):
         )
 
         if game is not None:
-            game_attrs.update(parser.postseason_attributes(game, mine, self.team_code, by_code))
+            game_attrs.update(parser.postseason_attributes(game, mine, self.team_code, by_code, self.format))
             situation = parser.game_situation(header, pbp, self.team_code)
             if state != STATE_IN:
                 # Timeouts, fouls and runs only mean something while the game is on.
@@ -293,7 +310,7 @@ class EuroLeagueCoordinator(DataUpdateCoordinator[TrackerData]):
         if state == STATE_POST:
             # Right after the buzzer the cached schedule may not mark this game
             # as played yet, so the result comes from the live data.
-            last_summary = {
+            last_summary: dict[str, Any] | None = {
                 "team_score": game_attrs.get("team_score"),
                 "opponent_score": game_attrs.get("opponent_score"),
                 "homeaway": game_attrs.get("team_homeaway"),
@@ -310,6 +327,9 @@ class EuroLeagueCoordinator(DataUpdateCoordinator[TrackerData]):
         scoreboard = parser.round_scoreboard(all_games, [centre - 1, centre, centre + 1]) if centre else {}
 
         traditional = await self._safe(api.team_traditional(season_code)) or {}
+        # In a competition played in groups, the race and the lines are within the team's group.
+        group = next((r.get("group") for r in standings_rows if r["code"] == self.team_code), None)
+        group_rows = [r for r in standings_rows if r.get("group") == group] if group else standings_rows
         roster = parser.parse_roster(
             await self._safe(api.roster(season_code, self.team_code)) or [],
             await self._safe(api.player_traditional(season_code)) or {},
@@ -328,8 +348,12 @@ class EuroLeagueCoordinator(DataUpdateCoordinator[TrackerData]):
             next_game_start=next_start,
             last_result=parser.result_text(last_summary),
             streak=current_streak,
-            games_behind_playoffs=parser.games_behind(standings_rows, self.team_code, PLAYOFF_SPOTS),
-            games_behind_play_in=parser.games_behind(standings_rows, self.team_code, PLAY_IN_SPOTS),
+            standings_group=group,
+            group_rows=group_rows,
+            games_behind_playoffs=parser.games_behind(group_rows, self.team_code, self.format.playoff_spots),
+            games_behind_play_in=parser.games_behind(group_rows, self.team_code, self.format.play_in_spots)
+            if self.format.play_in_spots
+            else None,
             league_ranks=parser.parse_league_ranks(traditional, self.team_code),
             attack_defence=parser.attack_defence(all_games, self.team_code),
             league_table=parser.league_table(traditional, all_games),
@@ -337,9 +361,10 @@ class EuroLeagueCoordinator(DataUpdateCoordinator[TrackerData]):
             form=parser.season_form(played, self.team_code),
             shot_zones=await self._season_zones(season_code, played, fetch=state != STATE_IN),
             scoreboard=scoreboard,
-            playoff_race=parser.playoff_race(standings_rows, all_games, self.team_code),
-            bracket=parser.parse_bracket(all_games, standings_rows),
-            calendar=parser.calendar_events(mine, self.team_code, comp_name),
+            playoff_race=parser.playoff_race(group_rows, all_games, self.team_code, self.format),
+            bracket=parser.parse_bracket(all_games, standings_rows, self.format),
+            calendar=parser.calendar_events(mine, self.team_code, comp_name, self.format),
+            schedule=parser.schedule(mine, self.team_code, self.format),
         )
         self._fire_events(self.data, data)
         for basket in baskets:
@@ -364,19 +389,19 @@ class EuroLeagueCoordinator(DataUpdateCoordinator[TrackerData]):
             self.update_interval = min(self.update_interval, ZONE_CATCH_UP)
         return data
 
-    async def _standings(self, season_code: str, now: datetime) -> tuple[list, int | None]:
+    async def _standings(self, season_code: str, now: datetime) -> tuple[list[dict[str, Any]], int | None]:
         rounds = await self._safe(self.api.rounds(season_code)) or []
         rnd = parser.current_round(rounds, now)
         if rnd is None:
             return [], None
         payload = await self._safe(self.api.standings(season_code, rnd)) or {}
-        rows = parser.parse_standings(payload)
+        rows = parser.parse_standings(payload, self.format)
         if not rows and rnd > 1:  # round just started and has no table yet
             payload = await self._safe(self.api.standings(season_code, rnd - 1)) or {}
-            rows, rnd = parser.parse_standings(payload), rnd - 1
+            rows, rnd = parser.parse_standings(payload, self.format), rnd - 1
         return rows, rnd
 
-    async def _game_feeds(self, season_code: str, code: int, final: bool) -> tuple[dict, dict, dict, dict]:
+    async def _game_feeds(self, season_code: str, code: int, final: bool) -> Feeds:
         """Box score, play-by-play, shots and score flow. A finished game is fetched once."""
         if final and code in self._final_box_cache:
             return self._final_box_cache[code]
@@ -446,6 +471,8 @@ class EuroLeagueCoordinator(DataUpdateCoordinator[TrackerData]):
         out: list[dict[str, Any]] = []
         for past in earlier[-H2H_PAST_SEASONS:]:
             code = past.get("code")
+            if not isinstance(code, str):
+                continue
             if code not in self._past_games:
                 games = await self._safe(self.api.past_games(code))
                 if games is None:
@@ -456,7 +483,7 @@ class EuroLeagueCoordinator(DataUpdateCoordinator[TrackerData]):
             out.extend(self._past_games[code])
         return out
 
-    async def _safe(self, coro):
+    async def _safe(self, coro: Awaitable[_T]) -> _T | None:
         """Optional data: log and carry on instead of failing the whole update."""
         try:
             return await coro
@@ -466,7 +493,7 @@ class EuroLeagueCoordinator(DataUpdateCoordinator[TrackerData]):
             _LOGGER.debug("Optional EuroLeague request failed: %s", err)
             return None
 
-    def _next_interval(self, state: str, game: dict | None, now: datetime) -> timedelta:
+    def _next_interval(self, state: str, game: dict[str, Any] | None, now: datetime) -> timedelta:
         if state == STATE_IN:
             return self.live_interval
         start = parser.game_start(game) if game else None
@@ -482,7 +509,7 @@ class EuroLeagueCoordinator(DataUpdateCoordinator[TrackerData]):
 
     # ------------------------------------------------------------- baskets
 
-    def _new_baskets(self, code: int, state: str, pbp: dict | None) -> list[dict[str, Any]]:
+    def _new_baskets(self, code: int, state: str, pbp: dict[str, Any] | None) -> list[dict[str, Any]]:
         """Baskets scored since the last update, oldest first.
 
         The first time a game is seen live (for example after a restart mid-game)
@@ -524,7 +551,7 @@ class EuroLeagueCoordinator(DataUpdateCoordinator[TrackerData]):
         )
 
     def _new_milestones(
-        self, code: int, state: str, box: dict | None, following: bool
+        self, code: int, state: str, box: dict[str, Any] | None, following: bool
     ) -> list[dict[str, Any]]:
         """Player milestones reached since the last update (20 or 30 points, double-doubles…).
 
@@ -593,7 +620,7 @@ class EuroLeagueCoordinator(DataUpdateCoordinator[TrackerData]):
 
     # -------------------------------------------------------------- events
 
-    def _schedule(self, func, *args: Any) -> None:
+    def _schedule(self, func: Callable[..., None], *args: Any) -> None:
         """Run now, or after the configured delay (to match a TV stream)."""
         delay = self.event_delay
         if delay <= 0:
@@ -636,7 +663,7 @@ class EuroLeagueCoordinator(DataUpdateCoordinator[TrackerData]):
             if (n.get("quarter") or 0) >= 5:
                 self._schedule(self._send_event, "overtime", n, {"overtime": n["quarter"] - 4})
         code = n.get("game_code")
-        periods = self._periods_seen.setdefault(code, set())
+        periods = self._periods_seen.setdefault(code, set()) if isinstance(code, int) else set()
         period = str(n.get("quarter"))
         if period not in periods and parser.is_close(
             n.get("quarter"), n.get("clock"), n.get("team_score"), n.get("opponent_score")

@@ -24,7 +24,7 @@ from .entity import EuroLeagueEntityMixin
 try:  # Home Assistant 2025.2+
     from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 except ImportError:  # 2025.1
-    from homeassistant.helpers.entity_platform import (
+    from homeassistant.helpers.entity_platform import (  # type: ignore[assignment]
         AddEntitiesCallback as AddConfigEntryEntitiesCallback,
     )
 
@@ -41,6 +41,10 @@ GAME_EVENT_TYPES = [
 ]
 MILESTONE_TYPES = ["20_points", "30_points", "double_double", "triple_double"]
 PLAYER_EVENT_TYPES = [*SHOT_TYPES, *MILESTONE_TYPES]
+
+
+# Every entity reads the coordinator; nothing polls on its own.
+PARALLEL_UPDATES = 0
 
 
 async def async_setup_entry(
@@ -73,7 +77,6 @@ class ScoredEvent(_Base):
     def __init__(self, coordinator: EuroLeagueCoordinator, side: str) -> None:
         super().__init__(coordinator, f"{side}_scored")
         self._side = side
-        self._attr_icon = "mdi:basketball-hoop" if side == "team" else "mdi:basketball-hoop-outline"
 
     async def async_added_to_hass(self) -> None:
         signal = signal_scored(self.coordinator.config_entry.entry_id)
@@ -91,7 +94,6 @@ class GameEvent(_Base):
     """Tip-off, end of a quarter, a lead change and the final buzzer."""
 
     _attr_event_types = GAME_EVENT_TYPES
-    _attr_icon = "mdi:whistle"
 
     def __init__(self, coordinator: EuroLeagueCoordinator) -> None:
         super().__init__(coordinator, "game_events")
@@ -110,7 +112,6 @@ class PlayerEvent(_Base):
     """A followed player's baskets and milestones."""
 
     _attr_event_types = PLAYER_EVENT_TYPES
-    _attr_icon = "mdi:account-star"
 
     def __init__(self, coordinator: EuroLeagueCoordinator, code: str) -> None:
         super().__init__(coordinator, f"player_{code}_events")

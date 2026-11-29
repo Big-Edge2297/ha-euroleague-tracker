@@ -63,7 +63,29 @@
     ["final-four", "ff_pre", "game", { standings: "standings_post" }],
     ["compact", "pre", "compact", { compact: ["pre", "live", "final", "po_final"] }],
     ["tabs", "live", "tabs"],
+    // Two more followed teams, with their real next games (round 15).
+    ["teams", "live", "tabs", { teams: true }],
+    ["compact-teams", "live", "compact", { teams: true }],
   ];
+  const MAD = "sensor.real_madrid_euroleague_game";
+  const PAN = "sensor.panathinaikos_euroleague_game";
+  const other = (base, id, code, name, opp, oppName, date, home, kickoff) => ({
+    entity_id: id,
+    state: "PRE",
+    attributes: {
+      ...base.attributes,
+      team_abbr: code, team_name: name, team_logo: null, team_homeaway: home ? "home" : "away",
+      opponent_abbr: opp, opponent_name: oppName, opponent_logo: null,
+      date, kickoff_in: kickoff, team_score: null, opponent_score: null, quarter: null, clock: null,
+      team_position: null, opponent_position: null, head_to_head: null, score_flow: null,
+    },
+  });
+  const withTeams = (hass) => {
+    const base = demo.pre;
+    hass.states[MAD] = other(base, MAD, "MAD", "Real Madrid", "BAR", "Barcelona", "2026-12-03T19:45:00+00:00", true, "in 6 days");
+    hass.states[PAN] = other(base, PAN, "PAN", "Panathinaikos", "BES", "Besiktas", "2026-12-04T17:00:00+00:00", false, "in 7 days");
+    return hass;
+  };
   const themes = ["dark", "light", "team"];
   const root = document.getElementById("root");
   for (const theme of themes) {
@@ -76,8 +98,9 @@
       for (const key of extra.compact ?? [gameKey]) {
         const tag = view === "compact" ? "euroleague-tracker-compact-card" : "euroleague-tracker-card";
         const card = document.createElement(tag);
-        card.setConfig({ type: `custom:${tag}`, entity: ids.game, view, theme, play_by_play_rows: 4 });
-        card.hass = hassFor(key, extra.standings);
+        const teams = extra.teams ? { second_entity: MAD, third_entity: PAN } : {};
+        card.setConfig({ type: `custom:${tag}`, entity: ids.game, view, theme, play_by_play_rows: 4, ...teams });
+        card.hass = extra.teams ? withTeams(hassFor(key, extra.standings)) : hassFor(key, extra.standings);
         if (extra.statsTab) card._statsTab = extra.statsTab;
         if (view === "compact") card.style.cssText = "display:block;margin-bottom:8px";
         frame.appendChild(card);

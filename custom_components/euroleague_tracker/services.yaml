@@ -1,0 +1,36 @@
+get_schedule:
+  fields:
+    config_entry_id:
+      required: true
+      selector:
+        config_entry:
+          integration: euroleague_tracker
+    which:
+      default: upcoming
+      selector:
+        select:
+          translation_key: which
+          options:
+            - upcoming
+            - played
+            - all
+    limit:
+      selector:
+        number:
+          min: 1
+          max: 100
+          mode: box
+get_standings:
+  fields:
+    config_entry_id:
+      required: true
+      selector:
+        config_entry:
+          integration: euroleague_tracker
+get_game:
+  fields:
+    config_entry_id:
+      required: true
+      selector:
+        config_entry:
+          integration: euroleague_tracker

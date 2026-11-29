@@ -313,11 +313,8 @@ async def test_device_page_icons_and_calendar_name(hass: HomeAssistant, aioclien
         == "https://www.euroleaguebasketball.net/euroleague/teams/olympiacos-piraeus/oly/"
     )
     registry = er.async_get(hass)
-    icon = lambda eid: hass.states.get(eid).attributes.get("icon")  # noqa: E731
-    assert icon(f"binary_sensor.{PREFIX}_live") == "mdi:broadcast"
-    assert icon(f"sensor.{PREFIX}_team_score") == "mdi:scoreboard"
-    assert icon(f"sensor.{PREFIX}_opponent_score") == "mdi:scoreboard-outline"
-    assert icon(f"sensor.{PREFIX}_game_status") == "mdi:progress-clock"
+    # Icons come from icons.json now (the frontend picks them by translation key).
+    assert hass.states.get(f"binary_sensor.{PREFIX}_live").attributes.get("icon") is None
     # New installs name the calendar "Schedule".
     calendar = registry.async_get_entity_id("calendar", DOMAIN, "E_OLY_games")
     assert calendar == f"calendar.{PREFIX}_schedule"

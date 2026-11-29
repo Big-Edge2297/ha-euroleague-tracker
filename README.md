@@ -38,7 +38,7 @@ Follow your **EuroLeague** or **EuroCup** basketball team in Home Assistant: liv
 - **Bundled cards**: the full card with four themes (follow Home Assistant, dark, light, team colours) and a visual editor, and a compact one-line card for sections dashboards.
 - **Blueprints** you can import in one click: flash the lights when your team scores, a final-score notification, a tip-off reminder and spoken announcements on a speaker.
 - **Adaptive polling**: every 15 minutes between games, every minute before tip-off, every 15 seconds during a game (adjustable).
-- Follow several teams, in EuroLeague and EuroCup, by adding the integration once per team.
+- Follow several teams, in EuroLeague and EuroCup, by adding the integration once per team, and show up to three of them in one card.
 
 ## Installation
 
@@ -60,6 +60,12 @@ Or by hand:
 1. Download `euroleague_tracker.zip` from the [latest release](https://github.com/Big-Edge2297/ha-euroleague-tracker/releases/latest).
 2. Unzip it into `config/custom_components/euroleague_tracker/`.
 3. Restart Home Assistant.
+
+### Removing
+
+1. Go to **Settings → Devices & services → EuroLeague Tracker**, open each team's three-dot menu and choose **Delete**. This also removes its saved shot zones.
+2. In HACS, open **EuroLeague Tracker** and choose **Remove** (or, for a manual install, delete `config/custom_components/euroleague_tracker/`).
+3. Restart Home Assistant. Remove the card from your dashboards; the card file goes away with the integration.
 
 ## Setup
 
@@ -149,7 +155,8 @@ entity: sensor.olympiacos_piraeus_euroleague_game
 
 | Option | Default | Description |
 |---|---|---|
-| `entity` | required | The game sensor. |
+| `entity` | required | The game sensor of your team. |
+| `second_entity`, `third_entity` | none | Up to two more teams you follow (their game sensors). See [Several teams](#several-teams-in-one-card). |
 | `view` | `tabs` | `tabs` (Game, Standings, Stats, Round), or just one of `game`, `standings`, `stats`, `round`. |
 | `theme` | `auto` | `auto` follows your Home Assistant theme; also `dark`, `light`, `team`. |
 | `team_color` | club colour | Any hex colour, used for accents and for the `team` theme background. |
@@ -159,6 +166,19 @@ entity: sensor.olympiacos_piraeus_euroleague_game
 | `show_round_tab` | `true` | The Round tab with the round's scoreboard. |
 | `animations` | `true` | The pulse when your team scores and the confetti when they win. They are always off if your device asks for reduced motion. |
 | `standings_entity`, `stats_entity` | found automatically | Only needed if you renamed the sensors. |
+
+### Several teams in one card
+
+Follow each team first (add the integration once per team), then pick up to two more in the card's editor, under **Second team** and **Third team**, or in YAML:
+
+```yaml
+type: custom:euroleague-tracker-card
+entity: sensor.olympiacos_piraeus_euroleague_game
+second_entity: sensor.real_madrid_euroleague_game
+third_entity: sensor.panathinaikos_euroleague_game
+```
+
+A chip for each team sits above the tabs, with the live score or the next tip-off. The card opens on the team that's live, otherwise on the one that plays next; tap a chip to switch, and the Standings, Stats and Round tabs follow. Three is the most that fits across a phone. The compact card takes the same options and shows one row per team, live games first.
 
 ### Compact card
 
@@ -189,6 +209,8 @@ It takes `entity`, `theme` and `team_color`.
 | Final Four | ![](docs/images/final-four-dark.png) | ![](docs/images/final-four-light.png) | ![](docs/images/final-four-team.png) |
 | Bracket | ![](docs/images/bracket-dark.png) | ![](docs/images/bracket-light.png) | ![](docs/images/bracket-team.png) |
 | Compact | ![](docs/images/compact-dark.png) | ![](docs/images/compact-light.png) | ![](docs/images/compact-team.png) |
+| Several teams | ![](docs/images/teams-dark.png) | ![](docs/images/teams-light.png) | ![](docs/images/teams-team.png) |
+| Compact, several teams | ![](docs/images/compact-teams-dark.png) | ![](docs/images/compact-teams-light.png) | ![](docs/images/compact-teams-team.png) |
 
 The playoff screenshots use the real 2025-26 postseason. These screenshots are generated automatically from real EuroLeague data every time the card changes (see [Development](#development)).
 
@@ -294,6 +316,37 @@ Every event also has `team`, `opponent`, `team_name`, `opponent_name`, `team_sco
 
 Every moment is also sent as an `euroleague_tracker_event` on the event bus, with a `type` of any of the above, `team_scored` or `opponent_scored`, and the same data as the entities (`points`, `shot` and `player` on baskets).
 
+### Actions
+
+Three actions return the team's data, for scripts and automations. Pick the team in the action editor (it's the integration entry) and store the answer with `response_variable`:
+
+| Action | Returns |
+|---|---|
+| `euroleague_tracker.get_schedule` | The team's games: `which: upcoming` (default), `played` (newest first) or `all`, and an optional `limit`. Each game has `date`, `round`, `label`, `homeaway`, `opponent_abbr`, `opponent_name`, `venue`, `played` and, once played, `team_score`, `opponent_score` and `won`. |
+| `euroleague_tracker.get_standings` | `position`, `round`, the full `table` and the `playoff_race`. |
+| `euroleague_tracker.get_game` | The current or next game: `state`, both teams, score, quarter and clock, `top_players` and, during a game, timeouts, fouls, bonus and run. |
+
+For example, a morning notification with the next game:
+
+```yaml
+actions:
+  - action: euroleague_tracker.get_schedule
+    data:
+      config_entry_id: 01JDXXXXXXXXXXXXXXXXXXXXXX  # pick the team in the editor
+      limit: 1
+    response_variable: schedule
+  - if: "{{ schedule.games | count > 0 }}"
+    then:
+      - action: notify.mobile_app_phone
+        data:
+          message: >-
+            {% set g = schedule.games[0] %}
+            Next: {{ 'vs' if g.homeaway == 'home' else '@' }} {{ g.opponent_name }},
+            {{ as_datetime(g.date) | as_local | as_timestamp | timestamp_custom('%a %-d %b, %H:%M') }}
+```
+
+Every answer also has `team_abbr`, `competition` and `season`.
+
 ## FAQ
 
 **Is the data official?**
@@ -308,11 +361,26 @@ They load from EuroLeague's image servers in your browser. If a network blocks t
 **Why don't I see the integration's icon?**
 Home Assistant shows icons that ship with a custom integration from version 2026.3. On older versions you'll see a placeholder; everything else works.
 
+**Do EuroCup teams work?**
+Yes. The 2026-27 EuroCup is played in four groups of eight: the standings show your team's group, with the playoff line after 4th (the EuroCup has no play-in), and the playoff race is worked out within the group. Its knockout rounds (Eighthfinals, Quarterfinals, Semifinals, Finals) are best-of-three, the games are named that way, and once they start the Standings view shows them round by round, with seeds like A1 (1st in Group A).
+
 **What changes in the playoffs?**
 Nothing to set up. Games get their proper names (Play-in, Playoffs · Game 3, Final Four · Semifinal), the card shows the series score and seeds, the standings stay at the final regular-season table (the seeds), and the Standings view turns into a bracket. "If necessary" games of a series that is already decided are skipped.
 
 **Can I use it with ha-teamtracker-card?**
 Yes. Point the teamtracker card at the game sensor.
+
+### Known limitations
+
+- The data comes from EuroLeague's unofficial public API, which could change without notice.
+- Live updates follow the API, which runs a few seconds to a minute behind the arena; use **Delay live events by** to line events up with a TV stream that runs behind further.
+- Season shot zones are read game by game after the first start and aren't updated during a live game.
+
+### Troubleshooting
+
+- **The card says "No game" or the sensors are unavailable:** open the integration's entry; if it says it couldn't connect, EuroLeague's API was unreachable and it retries on its own. Look under **Settings → Repairs** for a notice.
+- **The card doesn't appear in the card picker:** reload the browser (the card file is versioned, so a hard refresh picks up updates).
+- **Something looks wrong:** download the diagnostics from the integration's entry (three-dot menu → **Download diagnostics**) and attach them to an [issue](https://github.com/Big-Edge2297/ha-euroleague-tracker/issues).
 
 ## Development
 

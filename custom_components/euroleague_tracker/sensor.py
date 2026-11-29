@@ -19,11 +19,15 @@ from .parser import ordinal
 try:  # Home Assistant 2025.2+
     from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 except ImportError:  # 2025.1
-    from homeassistant.helpers.entity_platform import (
+    from homeassistant.helpers.entity_platform import (  # type: ignore[assignment]
         AddEntitiesCallback as AddConfigEntryEntitiesCallback,
     )
 
 GAME_STATUS = {STATE_PRE: "upcoming", STATE_IN: "live", STATE_POST: "final", STATE_NOT_FOUND: "no_game"}
+
+
+# Every entity reads the coordinator; nothing polls on its own.
+PARALLEL_UPDATES = 0
 
 
 async def async_setup_entry(
@@ -64,7 +68,6 @@ class _Base(EuroLeagueEntityMixin, CoordinatorEntity[EuroLeagueCoordinator], Sen
 class GameSensor(_Base):
     """State is PRE / IN / POST / NOT_FOUND, like ha-teamtracker."""
 
-    _attr_icon = "mdi:basketball"
     # Large, fast-changing attributes are kept out of the history database.
     _unrecorded_attributes = frozenset(
         {
@@ -100,7 +103,6 @@ class GameSensor(_Base):
 class StandingsSensor(_Base):
     """State is the team's league position; the full table is an attribute."""
 
-    _attr_icon = "mdi:format-list-numbered"
     _unrecorded_attributes = frozenset({"table", "scoreboard", "bracket", "playoff_race"})
 
     def __init__(self, coordinator: EuroLeagueCoordinator) -> None:
@@ -132,6 +134,12 @@ class StandingsSensor(_Base):
             "last5_order": "oldest_first",
             "zone": row.get("zone"),
             "round": data.standings_round if data else None,
+            # The EuroCup is played in groups: the team's group, and where the lines are.
+            "group": data.standings_group if data else None,
+            "lines": {
+                "playoffs": self.coordinator.format.playoff_spots,
+                "play_in": self.coordinator.format.play_in_spots,
+            },
             "table": data.standings if data else [],
             "scoreboard": data.scoreboard if data else {},
             "playoff_race": data.playoff_race if data else None,
@@ -142,7 +150,6 @@ class StandingsSensor(_Base):
 class StatsSensor(_Base):
     """State is points per game; season averages and league ranks as attributes."""
 
-    _attr_icon = "mdi:chart-bar"
     _attr_native_unit_of_measurement = "pts/game"
     _attr_suggested_display_precision = 1
     _unrecorded_attributes = frozenset(
@@ -211,7 +218,6 @@ SIMPLE_SENSORS: tuple[TrackerSensorDescription, ...] = (
     TrackerSensorDescription(
         key="next_game",
         device_class=SensorDeviceClass.TIMESTAMP,
-        icon="mdi:calendar-clock",
         value_fn=lambda d, _: d.next_game_start,
         attrs_fn=lambda d, _: (
             {
@@ -233,22 +239,18 @@ SIMPLE_SENSORS: tuple[TrackerSensorDescription, ...] = (
         key="game_status",
         device_class=SensorDeviceClass.ENUM,
         options=list(GAME_STATUS.values()),
-        icon="mdi:progress-clock",
         value_fn=lambda d, _: GAME_STATUS.get(d.state),
     ),
     TrackerSensorDescription(
         key="team_score",
-        icon="mdi:scoreboard",
         value_fn=lambda d, _: _in_game(d, "team_score"),
     ),
     TrackerSensorDescription(
         key="opponent_score",
-        icon="mdi:scoreboard-outline",
         value_fn=lambda d, _: _in_game(d, "opponent_score"),
     ),
     TrackerSensorDescription(
         key="opponent",
-        icon="mdi:account-group",
         value_fn=lambda d, _: d.game.get("opponent_name"),
         # On a light disc, so dark crests (ASVEL, Partizan…) show on dark themes.
         picture_fn=lambda d: crest_url(d.game.get("opponent_abbr")),
@@ -261,31 +263,26 @@ SIMPLE_SENSORS: tuple[TrackerSensorDescription, ...] = (
     ),
     TrackerSensorDescription(
         key="last_result",
-        icon="mdi:history",
         value_fn=lambda d, _: d.last_result,
     ),
     TrackerSensorDescription(
         key="record",
-        icon="mdi:counter",
         value_fn=lambda d, code: (
             f"{row['wins']}-{row['losses']}" if (row := _standings_row(d, code)) else None
         ),
     ),
     TrackerSensorDescription(
         key="streak",
-        icon="mdi:fire",
         entity_registry_enabled_default=False,
         value_fn=lambda d, _: d.streak,
     ),
     TrackerSensorDescription(
         key="point_diff",
-        icon="mdi:plus-minus-variant",
         entity_registry_enabled_default=False,
         value_fn=lambda d, code: (row or {}).get("point_diff") if (row := _standings_row(d, code)) else None,
     ),
     TrackerSensorDescription(
         key="games_behind_playoffs",
-        icon="mdi:trophy-outline",
         entity_registry_enabled_default=False,
         suggested_display_precision=1,
         value_fn=lambda d, _: d.games_behind_playoffs,
@@ -336,7 +333,6 @@ def followed_player(coordinator: EuroLeagueCoordinator, code: str) -> dict[str, 
 class PlayerSensor(_Base):
     """A followed player: points in their latest game (live during it), and their season."""
 
-    _attr_icon = "mdi:account"
     _attr_native_unit_of_measurement = "pts"
     _unrecorded_attributes = frozenset({"season", "headshot", "number", "position", "country", "height"})
 

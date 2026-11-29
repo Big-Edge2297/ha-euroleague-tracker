@@ -21,7 +21,7 @@ from urllib.parse import urlsplit
 
 import aiohttp
 from aiohttp import web
-from homeassistant.components.http import HomeAssistantView
+from homeassistant.components.http import HomeAssistantView  # type: ignore[attr-defined]
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
@@ -133,11 +133,13 @@ class CrestView(HomeAssistantView):
 
 def crests_from(data: Any) -> dict[str, str | None]:
     """Every club crest in one update's data (standings, round scoreboard, game)."""
-    out: dict[str, str | None] = {}
-    for row in getattr(data, "standings", None) or []:
-        out[row.get("code")] = row.get("crest")
-    out.update((getattr(data, "scoreboard", None) or {}).get("crests", {}))
+    pairs: list[tuple[Any, Any]] = [
+        (row.get("code"), row.get("crest")) for row in getattr(data, "standings", None) or []
+    ]
+    pairs += list(((getattr(data, "scoreboard", None) or {}).get("crests") or {}).items())
     game = getattr(data, "game", None) or {}
-    out[game.get("team_abbr")] = game.get("team_logo")
-    out[game.get("opponent_abbr")] = game.get("opponent_logo")
-    return out
+    pairs += [
+        (game.get("team_abbr"), game.get("team_logo")),
+        (game.get("opponent_abbr"), game.get("opponent_logo")),
+    ]
+    return {code: url for code, url in pairs if isinstance(code, str) and code}

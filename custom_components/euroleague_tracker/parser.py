@@ -14,21 +14,22 @@ API quirks handled here (all observed on the live API, Nov 2026):
 
 from __future__ import annotations
 
+from collections.abc import Iterator
 from datetime import UTC, datetime, timedelta
 import re
 from typing import Any
 from urllib.parse import urlsplit
 
 from .const import (
+    FORMATS,
     IMAGE_HOSTS,
-    PLAY_IN_SPOTS,
-    PLAYOFF_SPOTS,
     SHORT_NAMES,
     STATE_IN,
     STATE_NOT_FOUND,
     STATE_POST,
     STATE_PRE,
     TEAM_COLORS,
+    Format,
 )
 
 GAME_LENGTH = timedelta(hours=2, minutes=15)
@@ -229,14 +230,21 @@ def live_state(header: dict[str, Any], start: datetime | None, now: datetime) ->
 # --------------------------------------------------------------- standings
 
 
-def parse_standings(payload: dict[str, Any]) -> list[dict[str, Any]]:
+def parse_standings(payload: dict[str, Any], fmt: Format = FORMATS["E"]) -> list[dict[str, Any]]:
+    """The table. In a competition played in groups, positions count within each group."""
     rows = []
     for team in payload.get("teams", []) or []:
         club = team.get("club") or {}
         pos = to_int(team.get("position"))
         zone = None
         if pos is not None:
-            zone = "playoffs" if pos <= PLAYOFF_SPOTS else "play_in" if pos <= PLAY_IN_SPOTS else None
+            if pos <= fmt.playoff_spots:
+                zone = "playoffs"
+            elif fmt.play_in_spots and pos <= fmt.play_in_spots:
+                zone = "play_in"
+        # The EuroLeague's table is one group too ("Regular Season"); only grouped competitions say which.
+        raw_group = " ".join(str(team.get("groupName") or "").split()) if fmt.grouped else ""
+        group = raw_group.removeprefix("Group ").strip() or None
         rows.append(
             {
                 "position": pos,
@@ -258,6 +266,7 @@ def parse_standings(payload: dict[str, Any]) -> list[dict[str, Any]]:
                 # API order is oldest -> newest; keep it and say so.
                 "last5": list(team.get("last5Form") or []),
                 "zone": zone,
+                "group": group,
             }
         )
     rows.sort(key=lambda r: r["position"] or 99)
@@ -288,7 +297,7 @@ def current_round(rounds: list[dict[str, Any]], now: datetime) -> int | None:
 # ---------------------------------------------------------------- box score
 
 
-def _side_index(names_or_codes: list[str], team_code: str, team_names: tuple[str, ...]) -> int:
+def _side_index(names_or_codes: list[Any], team_code: str, team_names: tuple[str, ...]) -> int:
     for i, value in enumerate(names_or_codes):
         v = str(value or "").strip().upper()
         if v == team_code or v in team_names:
@@ -296,26 +305,27 @@ def _side_index(names_or_codes: list[str], team_code: str, team_names: tuple[str
     return 0
 
 
-def parse_boxscore(box: dict[str, Any], team_code: str, team_names: tuple[str, ...]) -> dict:
+def parse_boxscore(box: dict[str, Any], team_code: str, team_names: tuple[str, ...]) -> dict[str, Any]:
     """Quarter scores, top players and team totals, split into team/opponent."""
     if not box:
         return {}
     stats = box.get("Stats") or []
     by_quarter = box.get("ByQuarter") or []
 
-    def idx(items, key):
+    def idx(items: list[dict[str, Any]], key: str) -> int:
         return _side_index([it.get(key) for it in items], team_code, team_names)
 
     out: dict[str, Any] = {}
     if len(by_quarter) == 2:
         t = idx(by_quarter, "Team")
         o = 1 - t
-        quarters = {}
+        quarters: dict[str, list[int]] = {}
         for side, i in (("team", t), ("opponent", o)):
             row = by_quarter[i]
             values = [to_int(row.get(f"Quarter{q}")) for q in range(1, 5)]
-            extra = [to_int(v) for k, v in sorted(row.items()) if k.startswith("Extra") and v]
-            quarters[side] = [v for v in values if v is not None] + extra
+            values += [to_int(v) for k, v in sorted(row.items()) if k.startswith("Extra") and v]
+            # An overtime the feed hasn't filled in yet ("-") is left out, not shown as None.
+            quarters[side] = [v for v in values if v is not None]
         out["quarter_scores"] = quarters
 
     if len(stats) == 2:
@@ -428,7 +438,7 @@ SCORING_POINTS = {"FTM": 1, "2FGM": 2, "3FGM": 3}
 SCORING_KIND = {"FTM": "free_throw", "2FGM": "two_pointer", "3FGM": "three_pointer"}
 
 
-def _pbp_rows(pbp: dict[str, Any]):
+def _pbp_rows(pbp: dict[str, Any]) -> Iterator[tuple[int, dict[str, Any]]]:
     """(quarter, row) for every play, oldest first; ForthQuarter/FourthQuarter read once."""
     fourth_done = False
     for key, quarter in PBP_QUARTER_KEYS:
@@ -505,7 +515,7 @@ def games_behind(rows: list[dict[str, Any]], team_code: str, spot: int) -> float
     if me["position"] <= spot:
         return 0.0
     gap = ((target["wins"] - me["wins"]) + (me["losses"] - target["losses"])) / 2
-    return max(gap, 0.0)
+    return float(max(gap, 0.0))
 
 
 def result_text(summary: dict[str, Any] | None) -> str | None:
@@ -551,7 +561,7 @@ def parse_shots(points: dict[str, Any], team_code: str) -> dict[str, Any] | None
     rows = (points or {}).get("Rows") or []
     if not rows:
         return None
-    out: dict[str, list] = {"team": [], "opponent": []}
+    out: dict[str, list[list[int]]] = {"team": [], "opponent": []}
     for row in rows:
         action = (row.get("ID_ACTION") or "").strip()
         if action not in ("2FGM", "2FGA", "3FGM", "3FGA"):
@@ -573,7 +583,7 @@ def parse_team_stats(payload: dict[str, Any]) -> dict[str, Any]:
     if not avg:
         return {}
 
-    def r(v):
+    def r(v: Any) -> float | None:
         return round(v, 1) if isinstance(v, (int, float)) else None
 
     return {
@@ -603,7 +613,7 @@ LEADER_CATEGORIES = ("points", "rebounds", "assists", "pir", "steals", "blocks")
 
 def parse_leaders(payload: dict[str, Any], team_code: str, top: int = 5) -> dict[str, Any]:
     """League top-N per category plus every ranking of the team's players."""
-    league: dict[str, list] = {}
+    league: dict[str, list[dict[str, Any]]] = {}
     team: list[dict[str, Any]] = []
     for cat in LEADER_CATEGORIES:
         rows = payload.get(cat) or []
@@ -693,7 +703,7 @@ def build_game_attributes(
     start = game_start(game)
     venue = game.get("venue") or {}
 
-    def record(code):
+    def record(code: str) -> str | None:
         row = standings.get(code)
         return f"{row['wins']}-{row['losses']}" if row else None
 
@@ -823,7 +833,7 @@ def build_game_attributes(
     return attrs
 
 
-def _quarters_from_header(header: dict[str, Any], a_side_is_us: bool) -> dict[str, list] | None:
+def _quarters_from_header(header: dict[str, Any], a_side_is_us: bool) -> dict[str, list[int]] | None:
     """Per-quarter points from the live header's cumulative quarter scores.
 
     Finished quarters come from the cumulative values; the quarter in play is
@@ -857,14 +867,13 @@ def _quarters_from_header(header: dict[str, Any], a_side_is_us: bool) -> dict[st
     return {"team": a, "opponent": b} if a_side_is_us else {"team": b, "opponent": a}
 
 
-def _quarters_from_schedule(us: dict[str, Any], them: dict[str, Any]) -> dict[str, list] | None:
-    def q(side):
+def _quarters_from_schedule(us: dict[str, Any], them: dict[str, Any]) -> dict[str, list[int]] | None:
+    def q(side: dict[str, Any] | None) -> list[int]:
         parts = (side or {}).get("partials") or {}
         values = [to_int(parts.get(f"partials{i}")) for i in range(1, 5)]
-        values = [v for v in values if v is not None]
         extra = parts.get("extraPeriods") or {}
-        values += [to_int(v) for _, v in sorted(extra.items()) if to_int(v) is not None]
-        return values
+        values += [to_int(v) for _, v in sorted(extra.items())]
+        return [v for v in values if v is not None]
 
     t, o = q(us), q(them)
     return {"team": t, "opponent": o} if t or o else None
@@ -902,8 +911,9 @@ def _rows_of(payload: Any) -> list[dict[str, Any]]:
         return payload
     if isinstance(payload, dict):
         for key in ("teams", "players", "data", "rows"):
-            if isinstance(payload.get(key), list):
-                return payload[key]
+            rows = payload.get(key)
+            if isinstance(rows, list):
+                return rows
     return []
 
 
@@ -1192,7 +1202,6 @@ def round_scoreboard(all_games: list[dict[str, Any]], rounds: list[int]) -> dict
 # ------------------------------------------------------ v0.4.0 postseason
 
 POSTSEASON = ("PI", "PO", "FF")
-PLAYOFF_BEST_OF = 5
 PLAY_IN_LABELS = {"A": "7th v 8th", "B": "9th v 10th", "C": "for 8th place"}
 
 
@@ -1215,8 +1224,8 @@ def _codes(game: dict[str, Any]) -> tuple[str, str]:
 
 def _series_games(games: list[dict[str, Any]], game: dict[str, Any]) -> list[dict[str, Any]]:
     """Every game of the playoff series this game belongs to, oldest first."""
-    pair, group = set(_codes(game)), _group(game)
-    out = [g for g in games if phase_code(g) == "PO" and _group(g) == group and set(_codes(g)) == pair]
+    pair, group, phase = set(_codes(game)), _group(game), phase_code(game)
+    out = [g for g in games if phase_code(g) == phase and _group(g) == group and set(_codes(g)) == pair]
     return sorted(
         out, key=lambda g: (game_start(g) or datetime.max.replace(tzinfo=UTC), g.get("gameCode") or 0)
     )
@@ -1236,10 +1245,18 @@ def _winner(game: dict[str, Any]) -> str | None:
     return hc if hs > as_ else ac
 
 
-def game_label(game: dict[str, Any], games: list[dict[str, Any]]) -> str | None:
-    """'Playoffs · Game 3', 'Play-in · 7th v 8th', 'Final Four · Semifinal'; None in the regular season."""
+def game_label(game: dict[str, Any], games: list[dict[str, Any]], fmt: Format = FORMATS["E"]) -> str | None:
+    """'Playoffs · Game 3', 'Play-in · 7th v 8th', 'Final Four · Semifinal', 'Quarterfinals · Game 2';
+    None in the regular season."""
     phase = phase_code(game)
     group = _group(game)
+    if phase in fmt.series and phase != "PO":
+        series = _series_games(games, game)
+        number = next(
+            (i + 1 for i, g in enumerate(series) if g.get("gameCode") == game.get("gameCode")), None
+        )
+        name = fmt.phase_names.get(phase, phase.title())
+        return f"{name} · Game {number}" if number else name
     if phase == "PI":
         letter = group.split()[-1] if group else ""
         sub = PLAY_IN_LABELS.get(letter)
@@ -1261,16 +1278,19 @@ def game_label(game: dict[str, Any], games: list[dict[str, Any]]) -> str | None:
     return None
 
 
-def series_state(games: list[dict[str, Any]], game: dict[str, Any], team_code: str) -> dict[str, Any] | None:
-    """Where a best-of-five playoff series stands, from the team's side."""
-    if phase_code(game) != "PO":
+def series_state(
+    games: list[dict[str, Any]], game: dict[str, Any], team_code: str, fmt: Format = FORMATS["E"]
+) -> dict[str, Any] | None:
+    """Where a playoff series (best-of-five in the EuroLeague, three in the EuroCup) stands, from the team's side."""
+    best_of = fmt.series.get(phase_code(game))
+    if not best_of:
         return None
     series = _series_games(games, game)
     codes = _codes(game)
     if team_code not in codes:
         return None
     opponent = codes[1] if codes[0] == team_code else codes[0]
-    need = PLAYOFF_BEST_OF // 2 + 1
+    need = best_of // 2 + 1
     wins = losses = 0
     out_games = []
     this = next(
@@ -1306,7 +1326,7 @@ def series_state(games: list[dict[str, Any]], game: dict[str, Any], team_code: s
         status = f"{opponent} lead {losses}-{wins}"
     return {
         "group": _group(game),
-        "best_of": PLAYOFF_BEST_OF,
+        "best_of": best_of,
         "game_number": this + 1,
         "wins": wins,
         "opponent_wins": losses,
@@ -1316,12 +1336,15 @@ def series_state(games: list[dict[str, Any]], game: dict[str, Any], team_code: s
     }
 
 
-def drop_unneeded(games: list[dict[str, Any]], team_code: str) -> list[dict[str, Any]]:
+def drop_unneeded(
+    games: list[dict[str, Any]], team_code: str, fmt: Format = FORMATS["E"]
+) -> list[dict[str, Any]]:
     """Leave out 'if necessary' playoff games of a series that is already decided."""
-    need = PLAYOFF_BEST_OF // 2 + 1
     out = []
     for g in games:
-        if not g.get("played") and phase_code(g) == "PO":
+        best_of = fmt.series.get(phase_code(g))
+        if not g.get("played") and best_of:
+            need = best_of // 2 + 1
             series = _series_games(games, g)
             winners = [_winner(s) for s in series]
             if any(winners.count(code) >= need for code in set(_codes(g))):
@@ -1331,21 +1354,25 @@ def drop_unneeded(games: list[dict[str, Any]], team_code: str) -> list[dict[str,
 
 
 def postseason_attributes(
-    game: dict[str, Any], games: list[dict[str, Any]], team_code: str, standings: dict[str, dict[str, Any]]
+    game: dict[str, Any],
+    games: list[dict[str, Any]],
+    team_code: str,
+    standings: dict[str, dict[str, Any]],
+    fmt: Format = FORMATS["E"],
 ) -> dict[str, Any]:
     """Extra game attributes for play-in, playoff and Final Four games."""
     phase = phase_code(game)
     attrs: dict[str, Any] = {
         "phase_code": phase,
         "neutral_site": phase == "FF" or bool(game.get("isNeutralVenue")),
-        "series": series_state(games, game, team_code),
+        "series": series_state(games, game, team_code, fmt),
         "team_seed": None,
         "opponent_seed": None,
     }
-    label = game_label(game, games)
+    label = game_label(game, games, fmt)
     if label:
         attrs["round_name"] = label
-    if phase in POSTSEASON:
+    if phase != "RS":
         codes = _codes(game)
         opponent = codes[1] if codes[0] == team_code else codes[0]
         attrs["team_seed"] = (standings.get(team_code) or {}).get("position")
@@ -1369,9 +1396,14 @@ def _bracket_game(game: dict[str, Any]) -> dict[str, Any]:
 
 
 def parse_bracket(
-    all_games: list[dict[str, Any]], standings_rows: list[dict[str, Any]]
+    all_games: list[dict[str, Any]], standings_rows: list[dict[str, Any]], fmt: Format = FORMATS["E"]
 ) -> dict[str, Any] | None:
-    """Play-in, playoff series and Final Four, once the postseason is on the schedule."""
+    """Play-in, playoff series and Final Four, once the postseason is on the schedule.
+
+    A competition with only knockout rounds (the EuroCup) gets them round by round instead.
+    """
+    if "PO" not in fmt.series:
+        return parse_knockout(all_games, standings_rows, fmt)
     post = [g for g in all_games if phase_code(g) in POSTSEASON and all(_codes(g))]
     if not post:
         return None
@@ -1383,7 +1415,8 @@ def parse_bracket(
         letter = _group(g).split()[-1] if _group(g) else ""
         play_in.append({**_bracket_game(g), "group": letter, "label": PLAY_IN_LABELS.get(letter)})
 
-    need = PLAYOFF_BEST_OF // 2 + 1
+    best_of = fmt.series["PO"]
+    need = best_of // 2 + 1
     series: dict[str, list[dict[str, Any]]] = {}
     for g in sorted((g for g in post if phase_code(g) == "PO"), key=by_start):
         series.setdefault(_group(g), []).append(g)
@@ -1392,14 +1425,16 @@ def parse_bracket(
         games = series[group]
         codes = sorted(set(_codes(games[0])), key=lambda c: seeds.get(c) or 99)
         winners = [_winner(g) for g in games]
-        sides = [{"code": c, "seed": seeds.get(c), "wins": winners.count(c)} for c in codes]
+        sides: list[dict[str, Any]] = [
+            {"code": c, "seed": seeds.get(c), "wins": winners.count(c)} for c in codes
+        ]
         champ = next((s["code"] for s in sides if s["wins"] >= need), None)
         playoffs.append(
             {
                 "group": group.split()[-1],
                 "top": sides[0],
                 "bottom": sides[1] if len(sides) > 1 else None,
-                "best_of": PLAYOFF_BEST_OF,
+                "best_of": best_of,
                 "winner": champ,
                 "games": [_bracket_game(g) for g in games if g.get("played") or not champ],
             }
@@ -1415,17 +1450,75 @@ def parse_bracket(
         "playoffs": playoffs,
         "final_four": {"semifinals": semis, "final": final, "third_place": third, "venue": venue},
         "champion": (final or {}).get("winner"),
-        "seeds": {c: s for c, s in seeds.items() if s is not None and s <= PLAY_IN_SPOTS},
+        "seeds": {
+            c: s for c, s in seeds.items() if s is not None and s <= (fmt.play_in_spots or fmt.playoff_spots)
+        },
     }
+
+
+def parse_knockout(
+    all_games: list[dict[str, Any]], standings_rows: list[dict[str, Any]], fmt: Format
+) -> dict[str, Any] | None:
+    """Knockout rounds (the EuroCup's Eighthfinals to Finals): each round's series, oldest first.
+
+    Seeds are group and place ("A1"). Rounds not on the schedule yet are left for the card to show
+    as places to be decided.
+    """
+    by_start = lambda g: (game_start(g) or datetime.max.replace(tzinfo=UTC), g.get("gameCode") or 0)  # noqa: E731
+    seeds = {
+        r["code"]: f"{r['group'] or ''}{r['position']}"
+        for r in standings_rows
+        if r.get("position") is not None
+    }
+    rounds: list[dict[str, Any]] = []
+    for phase, best_of in fmt.series.items():
+        games = sorted((g for g in all_games if phase_code(g) == phase and all(_codes(g))), key=by_start)
+        need = best_of // 2 + 1
+        pairs: dict[frozenset[str], list[dict[str, Any]]] = {}
+        for g in games:
+            pairs.setdefault(frozenset(_codes(g)), []).append(g)
+        series = []
+        for pair_games in pairs.values():
+            # The side at home in the first game (the higher seed) on top.
+            codes = list(_codes(pair_games[0]))
+            winners = [_winner(g) for g in pair_games]
+            sides: list[dict[str, Any]] = [
+                {"code": c, "seed": seeds.get(c), "wins": winners.count(c)} for c in codes
+            ]
+            winner = next((s["code"] for s in sides if s["wins"] >= need), None)
+            series.append(
+                {
+                    "top": sides[0],
+                    "bottom": sides[1] if len(sides) > 1 else None,
+                    "best_of": best_of,
+                    "winner": winner,
+                    "games": [_bracket_game(g) for g in pair_games if g.get("played") or not winner],
+                }
+            )
+        rounds.append(
+            {
+                "phase": phase,
+                "name": fmt.phase_names.get(phase, phase.title()),
+                "size": fmt.knockout_sizes.get(phase, len(series)),
+                "best_of": best_of,
+                "series": series,
+            }
+        )
+    if not any(r["series"] for r in rounds):
+        return None
+    final = rounds[-1]["series"] if rounds else []
+    return {"knockout": rounds, "champion": final[0]["winner"] if len(final) == 1 else None}
 
 
 # ----------------------------------------------------------- playoff race
 
 
 def playoff_race(
-    rows: list[dict[str, Any]], all_games: list[dict[str, Any]], team_code: str
+    rows: list[dict[str, Any]], all_games: list[dict[str, Any]], team_code: str, fmt: Format = FORMATS["E"]
 ) -> dict[str, Any] | None:
-    """How the team stands against the playoff (6th) and play-in (10th) lines.
+    """How the team stands against the playoff and play-in lines (6th and 10th in the EuroLeague;
+    4th of the group in the EuroCup, which has no play-in). Pass the team's group's rows in a
+    competition played in groups.
 
     Clinched and eliminated are worked out conservatively, from wins alone
     (ties count against the team), so they never show too early.
@@ -1453,8 +1546,8 @@ def playoff_race(
     others = [r for r in rows if r["code"] != team_code and r["wins"] is not None]
     my_max = me["wins"] + remaining.get(team_code, 0)
 
-    def line(spot: int) -> dict[str, Any] | None:
-        if len(rows) <= spot:
+    def line(spot: int | None) -> dict[str, Any] | None:
+        if spot is None or len(rows) <= spot:
             return None
         inside = me["position"] <= spot
         rival = next((r for r in rows if r["position"] == (spot + 1 if inside else spot)), None)
@@ -1478,19 +1571,35 @@ def playoff_race(
     return {
         "games_remaining": remaining.get(team_code, 0),
         "last_game_date": last_date.isoformat() if last_date else None,
-        "playoffs": line(PLAYOFF_SPOTS),
-        "play_in": line(PLAY_IN_SPOTS),
+        "playoffs": line(fmt.playoff_spots),
+        "play_in": line(fmt.play_in_spots),
     }
 
 
 # --------------------------------------------------------------- calendar
 
 
+def schedule(games: list[dict[str, Any]], team_code: str, fmt: Format = FORMATS["E"]) -> list[dict[str, Any]]:
+    """The team's season, oldest first: each game from its point of view, with a readable label."""
+    out = []
+    for g in games:
+        s = summarize_game(g, team_code)
+        s.pop("opponent_logo", None)
+        s["label"] = (
+            game_label(g, games) or g.get("roundName") or (f"Round {g['round']}" if g.get("round") else None)
+        )
+        s["venue"] = titlecase_venue(s.get("venue"))
+        s["played"] = bool(g.get("played"))
+        out.append(s)
+    out.sort(key=lambda x: x.get("date") or "")
+    return out
+
+
 def calendar_events(
-    games: list[dict[str, Any]], team_code: str, competition_name: str
+    games: list[dict[str, Any]], team_code: str, competition_name: str, fmt: Format = FORMATS["E"]
 ) -> list[dict[str, Any]]:
     """The team's season as calendar events (home team first)."""
-    out = []
+    out: list[dict[str, Any]] = []
     for g in games:
         start = game_start(g)
         if not start:
@@ -1499,7 +1608,9 @@ def calendar_events(
         home_name = short_name(local)
         away_name = short_name(road)
         label = (
-            game_label(g, games) or g.get("roundName") or (f"Round {g['round']}" if g.get("round") else "")
+            game_label(g, games, fmt)
+            or g.get("roundName")
+            or (f"Round {g['round']}" if g.get("round") else "")
         )
         s = summarize_game(g, team_code)
         lines = [f"{competition_name} · {label}" if label else competition_name]
@@ -1809,6 +1920,12 @@ def _player_averages(payload: Any, team_code: str) -> dict[str, dict[str, Any]]:
     return out
 
 
+def _roster_order(p: dict[str, Any]) -> tuple[float, int]:
+    """Best first by PIR, then the players without averages by number."""
+    stats: dict[str, Any] = p.get("stats") or {}
+    return (-(stats.get("pir") or -999), to_int(p["number"]) or 999)
+
+
 def parse_roster(
     people: Any,
     player_stats: Any,
@@ -1864,7 +1981,7 @@ def parse_roster(
             }
         )
     # Best first by PIR, then the players without averages by number.
-    players.sort(key=lambda p: (-(p.get("stats", {}).get("pir") or -999), to_int(p["number"]) or 999))
+    players.sort(key=_roster_order)
     if not players:
         return {}
     return {"players": players, "head_coach": coaches[0] if coaches else None, "assistants": assistants}

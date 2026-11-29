@@ -19,3 +19,11 @@ ignore = ["E501", "SIM108"]
 [tool.ruff.lint.isort]
 known-first-party = ["custom_components"]
 force-sort-within-sections = true
+
+[tool.mypy]
+# Strict, as Home Assistant asks of integrations at the platinum level.
+python_version = "3.13"
+strict = true
+ignore_missing_imports = true
+follow_imports = "silent"
+files = ["custom_components/euroleague_tracker"]

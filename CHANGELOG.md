@@ -1,5 +1,26 @@
 # Changelog
 
+## v0.7.0 (2026-11-29)
+
+### Several teams in one card
+- Show up to three teams you follow in one card: a chip for each, with the live score or the next tip-off, above the tabs. The card opens on the team that's live, otherwise on the one that plays next; tap a chip to switch, and every tab follows. Set them under **Second team** and **Third team** in the editor (`second_entity`, `third_entity`).
+- The compact card shows one row per team, live games first.
+
+### EuroCup
+- The 2026-27 format: the standings show your team's group of eight, with the playoff line after 4th and no play-in; the playoff race and games behind the playoffs are worked out within the group.
+- Knockout rounds (Eighthfinals, Quarterfinals, Semifinals, Finals) are best-of-three: games are named "Quarterfinals · Game 2", series scores count to two, and "if necessary" games of a decided series are dropped.
+- Once the knockout rounds start, the Standings view shows them round by round, with seeds like A1 and places still to be decided.
+
+### Actions
+- `euroleague_tracker.get_schedule`, `get_standings` and `get_game` return the team's data for scripts and automations. See the README for an example.
+
+### Quality
+- Icons come from `icons.json`, every error message is translated, and the code passes strict type checks (now run in CI).
+- Tests cover 96% of the integration, including the API's error answers and the diagnostics.
+- The README has removal steps, known limitations and troubleshooting.
+- Fixed: an overtime the live feed hadn't filled in yet could show as an empty value in the quarter scores.
+- Fixed: an unexpected season-stats answer could fail the update.
+
 ## v0.6.0 (2026-11-29)
 
 ### Roster and players

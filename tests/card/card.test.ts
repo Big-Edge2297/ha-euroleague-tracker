@@ -95,6 +95,7 @@ test("the visual editor offers every option", () => {
     "animations",
     "entity",
     "play_by_play_rows",
+    "second_entity",
     "show_round_tab",
     "show_shot_chart",
     "standings_entity",
@@ -102,6 +103,7 @@ test("the visual editor offers every option", () => {
     "stats_entity",
     "team_color",
     "theme",
+    "third_entity",
     "view",
   ]);
   assert.equal(form.computeLabel({ name: "theme" }), "Theme");
@@ -1069,7 +1071,7 @@ test("compact: one row in sections, a short editor and its own picker entry", ()
   });
   assert.deepEqual(
     Compact.getConfigForm().schema.map((s: any) => s.name),
-    ["entity", "theme", "team_color"],
+    ["entity", "second_entity", "third_entity", "theme", "team_color"],
   );
   assert.deepEqual(Compact.getStubConfig(makeHass()), {
     entity: IDS.game,
@@ -1446,4 +1448,206 @@ test("stats · form: ten games or fewer don't scroll", async () => {
   );
   assert.ok(!$(el, ".fscroll")!.classList.contains("more"));
   assert.equal($(el, ".legend .earlier"), null);
+});
+
+// ------------------------------------------------------------ v0.7.0 EuroCup groups
+
+test("standings: a EuroCup team sees its group, the line after 4th and no play-in", async () => {
+  const hass = makeHass();
+  const at = hass.states[IDS.standings].attributes;
+  // Four groups of five here; positions count within each group.
+  at.table = (at.table as Record<string, unknown>[]).map((r, i) => ({
+    ...r,
+    group: "ABCD"[Math.floor(i / 5)],
+    position: (i % 5) + 1,
+    zone: i % 5 < 4 ? "playoffs" : null,
+  }));
+  at.group = "A";
+  at.lines = { playoffs: 4, play_in: null };
+  at.playoff_race = null;
+  const el = await mount({ view: "standings" }, hass);
+  assert.equal($$(el, ".srow:not(.header)").length, 5);
+  assert.deepEqual($$(el, ".cutline").map(text), ["Playoff line"]);
+  assert.match(text($(el, ".legend")), /Playoffs \(1–4\)/);
+  assert.doesNotMatch(text($(el, ".legend")), /Play-in/);
+  assert.match(text($(el, ".head")), /Group A/);
+});
+
+test("standings: the EuroLeague table keeps its two lines", async () => {
+  const el = await mount({ view: "standings" });
+  assert.match(text($(el, ".legend")), /Playoffs \(1–6\)\s*Play-in \(7–10\)/);
+});
+
+// ------------------------------------------------------------ v0.7.0 several teams
+
+const MAD = "sensor.real_madrid_euroleague_game";
+const PAN = "sensor.panathinaikos_euroleague_game";
+
+/** Olympiacos as in the fixture, plus Real Madrid and Panathinaikos before their next games. */
+function threeTeams(key: GameKey = "live") {
+  const hass = makeHass(key);
+  const base = hass.states[IDS.game];
+  const team = (code: string, name: string, date: string) => ({
+    ...base,
+    entity_id: code === "MAD" ? MAD : PAN,
+    state: "PRE",
+    attributes: {
+      ...base.attributes,
+      team_abbr: code,
+      team_name: name,
+      team_logo: null,
+      opponent_abbr: code === "MAD" ? "BAR" : "BES",
+      date,
+      team_score: null,
+      opponent_score: null,
+    },
+  });
+  hass.states[MAD] = team("MAD", "Real Madrid", "2026-12-03T19:45:00+00:00");
+  hass.states[PAN] = team("PAN", "Panathinaikos", "2026-12-04T17:00:00+00:00");
+  return hass;
+}
+
+const chips = (el: Card) => $$(el, ".teams .team-chip");
+
+test("several teams: one chip each, opening on the live team", async () => {
+  const el = await mount(
+    { second_entity: MAD, third_entity: PAN },
+    threeTeams("live"),
+  );
+  assert.deepEqual(
+    chips(el).map((c) => text(c.querySelector(".tc-code")!)),
+    ["OLY", "MAD", "PAN"],
+  );
+  assert.equal(chips(el)[0].getAttribute("aria-selected"), "true");
+  assert.match(
+    text(chips(el)[0].querySelector(".tc-status")!),
+    /^\d+-\d+ · Q3$/,
+  );
+  assert.ok(chips(el)[0].querySelector(".tc-status.live"));
+  assert.match(text(chips(el)[1].querySelector(".tc-status")!), /^Thu /);
+});
+
+test("several teams: with none live, the one that plays next", async () => {
+  const hass = threeTeams("pre");
+  const el = await mount(
+    { view: "tabs", second_entity: MAD, third_entity: PAN },
+    hass,
+  );
+  // Olympiacos play on 4 Dec at 21:15, Real Madrid on 3 Dec: Madrid first.
+  assert.equal(chips(el)[1].getAttribute("aria-selected"), "true");
+  assert.match(text($(el, ".tabs")!), /Game/);
+});
+
+test("several teams: tap a chip to switch, and every tab follows", async () => {
+  const el = await mount(
+    { view: "tabs", second_entity: MAD, third_entity: PAN },
+    threeTeams("live"),
+  );
+  (chips(el)[2] as HTMLButtonElement).click();
+  await el.updateComplete;
+  assert.equal(chips(el)[2].getAttribute("aria-selected"), "true");
+  assert.match(cardText(el), /Panathinaikos|PAN/);
+  // The stats come from the shown team's own sensor (found by its code); PAN has none here.
+  const stats = $$(el, ".tabs button").find(
+    (b) => text(b) === "Stats",
+  ) as HTMLButtonElement;
+  stats.click();
+  await el.updateComplete;
+  assert.match(
+    cardText(el),
+    /aren't available yet|isn't available yet|Season stats/,
+  );
+});
+
+test("several teams: one team means no chips, as before", async () => {
+  const el = await mount();
+  assert.equal($(el, ".teams"), null);
+  // A second team that doesn't exist is ignored.
+  const missing = await mount({ second_entity: "sensor.nope_game" });
+  assert.equal($(missing, ".teams"), null);
+});
+
+test("several teams: the compact card stacks them, live first, then by tip-off", async () => {
+  const el = document.createElement("euroleague-tracker-compact-card") as Card;
+  el.setConfig({
+    type: "custom:euroleague-tracker-compact-card",
+    entity: IDS.game,
+    second_entity: PAN,
+    third_entity: MAD,
+  } as any);
+  el.hass = threeTeams("live");
+  document.body.appendChild(el);
+  await el.updateComplete;
+  const rows = $$(el, ".compact-row");
+  assert.equal(rows.length, 3);
+  assert.match(text(rows[0]), /OLY/);
+  assert.match(text(rows[1]), /MAD/);
+  assert.match(text(rows[2]), /PAN/);
+  assert.deepEqual(el.getGridOptions(), {
+    columns: 12,
+    min_columns: 6,
+    rows: 3,
+    min_rows: 3,
+  });
+  let opened = "";
+  el.addEventListener(
+    "hass-more-info",
+    (e: Event) => (opened = (e as CustomEvent).detail.entityId),
+  );
+  (rows[2] as HTMLElement).click();
+  assert.equal(opened, PAN);
+});
+
+test("standings: the EuroCup's knockout rounds, with places still to be decided", async () => {
+  const hass = makeHass();
+  const at = hass.states[IDS.standings].attributes;
+  const side = (code: string, seed: string, wins: number) => ({
+    code,
+    seed,
+    wins,
+  });
+  at.bracket = {
+    knockout: [
+      {
+        phase: "8F",
+        name: "Eighthfinals",
+        size: 8,
+        best_of: 3,
+        series: [
+          {
+            top: side("OLY", "A1", 2),
+            bottom: side("VNC", "B4", 0),
+            best_of: 3,
+            winner: "OLY",
+            games: [],
+          },
+          {
+            top: side("BUR", "C2", 1),
+            bottom: side("MAN", "D3", 0),
+            best_of: 3,
+            winner: null,
+            games: [],
+          },
+        ],
+      },
+      { phase: "4F", name: "Quarterfinals", size: 4, best_of: 3, series: [] },
+      { phase: "2F", name: "Semifinals", size: 2, best_of: 3, series: [] },
+      { phase: "FINAL", name: "Finals", size: 1, best_of: 3, series: [] },
+    ],
+    champion: null,
+  };
+  const el = await mount({ view: "standings" }, hass);
+  assert.deepEqual($$(el, ".section-title").map(text), [
+    "Eighthfinals · best of 3",
+    "Quarterfinals · best of 3",
+    "Semifinals · best of 3",
+    "Finals · best of 3",
+  ]);
+  const boxes = $$(el, ".bbox");
+  // 8 + 4 + 2 + 1, the ones not on the schedule yet as places to be decided.
+  assert.equal(boxes.length, 15);
+  assert.equal($$(el, ".bbox.tbd").length, 13);
+  assert.match(text(boxes[0]), /OLY win 2-0 A1 .*OLY 2 B4 .*VNC 0/);
+  assert.ok(boxes[0].classList.contains("me"));
+  assert.match(text(boxes[1]), /BUR lead 1-0/);
 });

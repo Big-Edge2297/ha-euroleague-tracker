@@ -1,0 +1,86 @@
+# Home Assistant's integration quality checklist, rule by rule.
+rules:
+  # Bronze
+  action-setup: done
+  appropriate-polling: done
+  brands: done
+  common-modules: done
+  config-flow: done
+  config-flow-test-coverage: done
+  dependency-transparency:
+    status: exempt
+    comment: No Python requirements; it uses Home Assistant's own aiohttp session.
+  docs-actions: done
+  docs-conditions:
+    status: exempt
+    comment: The integration provides no conditions.
+  docs-high-level-description: done
+  docs-installation-instructions: done
+  docs-removal-instructions: done
+  docs-triggers: done
+  entity-event-setup: done
+  entity-unique-id: done
+  has-entity-name: done
+  runtime-data: done
+  test-before-configure: done
+  test-before-setup: done
+  unique-config-entry: done
+
+  # Silver
+  action-exceptions: done
+  config-entry-unloading: done
+  docs-configuration-parameters: done
+  docs-installation-parameters: done
+  entity-unavailable: done
+  integration-owner: done
+  log-when-unavailable: done
+  parallel-updates: done
+  reauthentication-flow:
+    status: exempt
+    comment: EuroLeague's API needs no account or key.
+  test-coverage: done
+
+  # Gold
+  devices: done
+  diagnostics: done
+  discovery:
+    status: exempt
+    comment: A cloud service, nothing on the network to discover.
+  discovery-update-info:
+    status: exempt
+    comment: A cloud service, nothing on the network to discover.
+  docs-data-update: done
+  docs-examples: done
+  docs-known-limitations: done
+  docs-supported-devices:
+    status: exempt
+    comment: A service, not a device.
+  docs-supported-functions: done
+  docs-troubleshooting: done
+  docs-use-cases: done
+  dynamic-devices:
+    status: exempt
+    comment: One device per followed team, created with the entry.
+  entity-category:
+    status: exempt
+    comment: Every entity is primary game or team data; none is configuration or diagnostics.
+  entity-device-class: done
+  entity-disabled-by-default: done
+  entity-translations: done
+  exception-translations: done
+  icon-translations: done
+  reconfiguration-flow:
+    status: exempt
+    comment: >-
+      The only settings are the competition and the team, which are the entry's identity; a different
+      team is a new entry (Home Assistant's rules don't let reconfiguration change it). Everything else
+      is in the options.
+  repair-issues: done
+  stale-devices:
+    status: exempt
+    comment: One device per entry, removed with it.
+
+  # Platinum
+  async-dependency: done
+  inject-websession: done
+  strict-typing: done

@@ -29,6 +29,9 @@ const POSTSEASON = ["PI", "PO", "FF"];
 interface CardConfig {
   type: string;
   entity: string;
+  /** Up to two more followed teams: the card shows a chip for each and opens on the live one. */
+  second_entity?: string;
+  third_entity?: string;
   standings_entity?: string;
   stats_entity?: string;
   view?: View;
@@ -44,7 +47,9 @@ interface CardConfig {
 type Attrs = Record<string, any>;
 
 const LABELS: Record<string, string> = {
-  entity: "Game sensor",
+  entity: "Team (game sensor)",
+  second_entity: "Second team (optional)",
+  third_entity: "Third team (optional)",
   view: "What to show",
   theme: "Theme",
   team_color: "Team colour (hex, optional)",
@@ -120,10 +125,11 @@ export class EuroLeagueTrackerCard extends LitElement {
     _vsOpen: { state: true },
     _rosterSort: { state: true },
     _rosterAll: { state: true },
+    _team: { state: true },
   };
 
   hass: any;
-  private _config!: CardConfig;
+  protected _config!: CardConfig;
   private _tab: Tab = "game";
   private _statsTab: StatsTab = "team";
   private _standingsTab: "bracket" | "table" = "bracket";
@@ -139,6 +145,8 @@ export class EuroLeagueTrackerCard extends LitElement {
   private _vsOpen = false;
   private _rosterSort: RosterSort = "pir";
   private _rosterAll = false;
+  /** The team picked from the chips; null = the card picks (live first, then the next to play). */
+  private _team: string | null = null;
 
   // ------------------------------------------------------------- HA hooks
 
@@ -187,6 +195,24 @@ export class EuroLeagueTrackerCard extends LitElement {
           selector: {
             entity: { domain: "sensor", integration: "euroleague_tracker" },
           },
+        },
+        {
+          type: "grid",
+          name: "",
+          schema: [
+            {
+              name: "second_entity",
+              selector: {
+                entity: { domain: "sensor", integration: "euroleague_tracker" },
+              },
+            },
+            {
+              name: "third_entity",
+              selector: {
+                entity: { domain: "sensor", integration: "euroleague_tracker" },
+              },
+            },
+          ],
         },
         {
           type: "grid",
@@ -269,8 +295,8 @@ export class EuroLeagueTrackerCard extends LitElement {
   protected willUpdate(changed: PropertyValues): void {
     const old = changed.get("hass") as any;
     if (!old || !this.hass || !this._config) return;
-    const before = old.states?.[this._config.entity];
-    const now = this.hass.states[this._config.entity];
+    const before = old.states?.[this._entity];
+    const now = this.hass.states[this._entity];
     if (!before || !now || before === now || !this._animate()) return;
     const b = before.attributes ?? {};
     const n = now.attributes ?? {};
@@ -331,7 +357,7 @@ export class EuroLeagueTrackerCard extends LitElement {
     if (!changed.has("hass") || changed.size > 1) return true;
     const old = changed.get("hass");
     if (!old) return true;
-    return [this._config.entity, this._standingsId(), this._statsId()].some(
+    return [...this._teams(), this._standingsId(), this._statsId()].some(
       (id) => id && old.states[id] !== this.hass.states[id],
     );
   }
@@ -342,11 +368,51 @@ export class EuroLeagueTrackerCard extends LitElement {
     return id ? this.hass?.states?.[id] : undefined;
   }
 
+  /** The teams on this card: the main one and up to two more, in the order set up. */
+  protected _teams(): string[] {
+    const ids = [
+      this._config.entity,
+      this._config.second_entity,
+      this._config.third_entity,
+    ];
+    const out: string[] = [];
+    for (const id of ids) {
+      if (
+        id &&
+        !out.includes(id) &&
+        (id === this._config.entity || this._state(id))
+      )
+        out.push(id);
+    }
+    return out;
+  }
+
+  /** The team on screen: the one picked, else the live one, else the next to play, else the main one. */
+  protected get _entity(): string {
+    const teams = this._teams();
+    if (this._team && teams.includes(this._team)) return this._team;
+    return this._defaultTeam(teams);
+  }
+
+  private _defaultTeam(teams: string[]): string {
+    if (teams.length < 2) return this._config.entity;
+    const live = teams.find((id) => this._state(id)?.state === "IN");
+    if (live) return live;
+    const upcoming = teams
+      .map((id) => ({ id, s: this._state(id) }))
+      .filter((t) => t.s?.state === "PRE" && t.s.attributes?.date)
+      .sort(
+        (x, y) =>
+          Date.parse(x.s.attributes.date) - Date.parse(y.s.attributes.date),
+      );
+    return upcoming[0]?.id ?? this._config.entity;
+  }
+
   private _findSibling(suffix: string, marker: string): string | undefined {
-    const base = this._config.entity.replace(/_game$/, "");
+    const base = this._entity.replace(/_game$/, "");
     const guess = `${base}${suffix}`;
     if (this._state(guess)) return guess;
-    const team = this._state(this._config.entity)?.attributes?.team_abbr;
+    const team = this._state(this._entity)?.attributes?.team_abbr;
     return Object.keys(this.hass?.states ?? {}).find((id) => {
       const a = this.hass.states[id].attributes ?? {};
       return (
@@ -359,17 +425,20 @@ export class EuroLeagueTrackerCard extends LitElement {
   }
 
   private _standingsId() {
-    return (
-      this._config.standings_entity ||
-      this._findSibling("_standings_position", "table")
-    );
+    // The sensors picked in the editor belong to the main team.
+    const own =
+      this._entity === this._config.entity
+        ? this._config.standings_entity
+        : undefined;
+    return own || this._findSibling("_standings_position", "table");
   }
 
   private _statsId() {
-    return (
-      this._config.stats_entity ||
-      this._findSibling("_season_stats", "per_game")
-    );
+    const own =
+      this._entity === this._config.entity
+        ? this._config.stats_entity
+        : undefined;
+    return own || this._findSibling("_season_stats", "per_game");
   }
 
   private _teamColor(a: Attrs): string {
@@ -449,12 +518,10 @@ export class EuroLeagueTrackerCard extends LitElement {
 
   protected render() {
     if (!this._config || !this.hass) return nothing;
-    const game = this._state(this._config.entity);
+    const game = this._state(this._entity);
     if (!game) {
       return html`<ha-card
-        ><div class="warning">
-          Entity not found: ${this._config.entity}
-        </div></ha-card
+        ><div class="warning">Entity not found: ${this._entity}</div></ha-card
       >`;
     }
     const a: Attrs = game.attributes ?? {};
@@ -467,6 +534,26 @@ export class EuroLeagueTrackerCard extends LitElement {
       this._config.view === "tabs"
         ? this._tab
         : ((this._config.view as Tab) ?? "game");
+    const teams = this._teams();
+    if (this._config.view === "compact" && teams.length > 1) {
+      return html`<ha-card style=${style} class="compact-card multi"
+        >${this._compactOrder(teams).map((id) => {
+          const st = this._state(id);
+          if (!st) return nothing;
+          const open = () => this._moreInfoFor(id);
+          return html`<div
+            class="compact-row"
+            tabindex="0"
+            role="button"
+            aria-label=${`${st.attributes?.team_name ?? "Game"}: more details`}
+            @click=${open}
+            @keydown=${(e: KeyboardEvent) => (e.key === "Enter" || e.key === " ") && open()}
+          >
+            ${this._renderCompact(st.state, st.attributes ?? {})}
+          </div>`;
+        })}</ha-card
+      >`;
+    }
     if (this._config.view === "compact") {
       return html`<ha-card
         style=${style}
@@ -494,6 +581,7 @@ export class EuroLeagueTrackerCard extends LitElement {
           : nothing
       }
       <div class="content">
+        ${teams.length > 1 ? this._renderTeamChips(teams) : nothing}
         ${this._config.view === "tabs" ? this._renderTabs() : nothing}
         ${
           tab === "standings"
@@ -506,6 +594,80 @@ export class EuroLeagueTrackerCard extends LitElement {
         }
       </div>
     </ha-card>`;
+  }
+
+  /** One chip per team: crest, code and the live score or the next tip-off. */
+  private _renderTeamChips(teams: string[]) {
+    const current = this._entity;
+    const status = (st: any): [string, boolean] => {
+      const a: Attrs = st?.attributes ?? {};
+      if (st?.state === "IN") {
+        const q = Number(a.quarter) || 0;
+        return [
+          `${a.team_score ?? 0}-${a.opponent_score ?? 0}${q ? ` · ${q >= 5 ? "OT" : `Q${q}`}` : ""}`,
+          true,
+        ];
+      }
+      if (st?.state === "PRE" && a.date) {
+        const { lang, tz } = this._locale();
+        const day = new Intl.DateTimeFormat(lang, {
+          weekday: "short",
+          timeZone: tz,
+        }).format(new Date(a.date));
+        return [`${day} ${this._fmtTime(a.date)}`, false];
+      }
+      if (st?.state === "POST" && a.team_score != null) {
+        return [
+          `${a.team_winner ? "W" : "L"} ${a.team_score}-${a.opponent_score}`,
+          false,
+        ];
+      }
+      return ["No game", false];
+    };
+    return html`<div class="teams" role="tablist" aria-label="Teams">
+      ${teams.map((id) => {
+        const st = this._state(id);
+        const a: Attrs = st?.attributes ?? {};
+        const [text, live] = status(st);
+        const on = id === current;
+        return html`<button
+          role="tab"
+          class="team-chip ${on ? "on" : ""}"
+          aria-selected=${on ? "true" : "false"}
+          @click=${() => {
+            if (id === this._entity) return;
+            this._team = id;
+            // Another team: its own rounds and opponents.
+            this._round = null;
+            this._vsCode = null;
+          }}
+        >
+          ${this._crest(a.team_logo, a.team_abbr ?? "?", "")}
+          <span class="tc-text">
+            <span class="tc-code">${a.team_abbr ?? "?"}</span>
+            <span class="tc-status ${live ? "live" : ""}"
+              >${live ? html`<span class="dot"></span>` : nothing}${text}</span
+            >
+          </span>
+        </button>`;
+      })}
+    </div>`;
+  }
+
+  /** The compact card's rows: live games first, then by tip-off. */
+  private _compactOrder(teams: string[]): string[] {
+    const rank = (id: string) => {
+      const st = this._state(id);
+      const t = st?.attributes?.date
+        ? Date.parse(st.attributes.date)
+        : Infinity;
+      return [st?.state === "IN" ? 0 : st?.state === "PRE" ? 1 : 2, t] as const;
+    };
+    return [...teams].sort((x, y) => {
+      const [a1, a2] = rank(x);
+      const [b1, b2] = rank(y);
+      return a1 - b1 || a2 - b2;
+    });
   }
 
   private _renderTabs() {
@@ -855,15 +1017,17 @@ export class EuroLeagueTrackerCard extends LitElement {
 
   // --------------------------------------------------------------- compact
 
-  private _moreInfo = () => {
+  private _moreInfo = () => this._moreInfoFor(this._entity);
+
+  private _moreInfoFor(entityId: string) {
     this.dispatchEvent(
       new CustomEvent("hass-more-info", {
-        detail: { entityId: this._config.entity },
+        detail: { entityId },
         bubbles: true,
         composed: true,
       }),
     );
-  };
+  }
 
   private _renderCompact(state: string, a: Attrs) {
     if (state === "NOT_FOUND" || !a.team_abbr) {
@@ -1121,6 +1285,7 @@ export class EuroLeagueTrackerCard extends LitElement {
 
   private _renderBracket(st: Attrs) {
     const b: Attrs = st.bracket;
+    if (b.knockout?.length) return this._renderKnockout(st);
     const me = st.team_abbr;
     const seeds: Attrs = b.seeds ?? {};
     const side = (code: string, score: any, win: boolean, seed?: number) =>
@@ -1187,6 +1352,51 @@ export class EuroLeagueTrackerCard extends LitElement {
           : nothing
       }
     `;
+  }
+
+  /** Knockout rounds (the EuroCup): each round's series, and places still to be decided. */
+  private _renderKnockout(st: Attrs) {
+    const me = st.team_abbr;
+    const rounds: Attrs[] = st.bracket.knockout;
+    const side = (s: Attrs, win: boolean) =>
+      html`<div class="bside ${win ? "w" : "dim"}">
+        <span class="seed">${s.seed ?? ""}</span>${this._mini(s.code, st)}<span
+          class="c"
+          >${s.code}</span
+        ><span class="s">${s.wins}</span>
+      </div>`;
+    const status = (s: Attrs) => {
+      const a = s.top.wins;
+      const z = s.bottom?.wins ?? 0;
+      if (s.winner)
+        return `${s.winner} win ${Math.max(a, z)}-${Math.min(a, z)}`;
+      if (a === z) return a ? `Tied ${a}-${z}` : `Best of ${s.best_of}`;
+      return `${a > z ? s.top.code : s.bottom.code} lead ${Math.max(a, z)}-${Math.min(a, z)}`;
+    };
+    return html`${rounds.map((r) => {
+      const open = Math.max(0, (r.size ?? 0) - r.series.length);
+      const boxes = [
+        ...r.series.map((s: Attrs, i: number) => {
+          const mine = s.top?.code === me || s.bottom?.code === me;
+          return html`<div class="bbox ${mine ? "me" : ""}">
+            <div class="bl">${r.size > 1 ? `${i + 1} · ` : ""}${status(s)}</div>
+            ${side(s.top, s.winner === s.top.code)}
+            ${s.bottom ? side(s.bottom, s.winner === s.bottom.code) : nothing}
+          </div>`;
+        }),
+        ...Array.from(
+          { length: open },
+          () =>
+            html`<div class="bbox tbd">
+              <div class="bl">To be decided</div>
+            </div>`,
+        ),
+      ];
+      return html`<div>
+        <div class="section-title">${r.name} · best of ${r.best_of}</div>
+        <div class="bgrid ${r.size === 1 ? "one" : ""}">${boxes}</div>
+      </div>`;
+    })}`;
   }
 
   /** A round's games under a heading per day ("Thursday 3 Dec"), in the user's time zone. */
@@ -1259,7 +1469,9 @@ export class EuroLeagueTrackerCard extends LitElement {
     const at: Attrs = st?.attributes ?? {};
     const table: Attrs[] = at.table ?? [];
     const bracket =
-      at.bracket?.playoffs?.length || at.bracket?.play_in?.length
+      at.bracket?.playoffs?.length ||
+      at.bracket?.play_in?.length ||
+      at.bracket?.knockout?.length
         ? at.bracket
         : null;
     if (!table.length && !bracket)
@@ -1272,7 +1484,7 @@ export class EuroLeagueTrackerCard extends LitElement {
       <div class="head">
         <span class="eyebrow"
           >${at.competition ?? "EuroLeague"}
-          ${bracket ? `${seasonLabel(at.season)} · postseason` : "standings"}</span
+          ${bracket ? `${seasonLabel(at.season)} · postseason` : at.group ? `Group ${at.group}` : "standings"}</span
         >
         ${
           champion
@@ -1304,24 +1516,33 @@ export class EuroLeagueTrackerCard extends LitElement {
 
   private _renderTable(a: Attrs, at: Attrs, table: Attrs[]) {
     const me = a.team_abbr ?? at.team_abbr;
-    let rows = table;
+    // The EuroCup is played in groups: show the team's own group.
+    const group: string | null = at.group ?? null;
+    const full = group ? table.filter((r) => r.group === group) : table;
+    const playoffLine: number = at.lines?.playoffs ?? 6;
+    const playInLine: number | null = at.lines
+      ? (at.lines.play_in ?? null)
+      : 10;
+    let rows = full;
     const limit = this._config.standings_rows;
-    if (limit && limit < table.length) {
+    if (limit && limit < full.length) {
       const idx = Math.max(
         0,
-        table.findIndex((r) => r.code === me),
+        full.findIndex((r) => r.code === me),
       );
       const start = Math.min(
         Math.max(0, idx - Math.floor(limit / 2)),
-        table.length - limit,
+        full.length - limit,
       );
-      rows = table.slice(start, start + limit);
+      rows = full.slice(start, start + limit);
     }
     const cut = (r: Attrs, i: number) => {
       const next = rows[i + 1];
-      if (!next || ![6, 10].includes(r.position)) return nothing;
+      if (!next || (r.position !== playoffLine && r.position !== playInLine))
+        return nothing;
       return html`<div class="cutline" role="presentation">
-        <span></span>${r.position === 6 ? "Playoff line" : "Play-in line"}<span
+        <span></span
+        >${r.position === playoffLine ? "Playoff line" : "Play-in line"}<span
         ></span>
       </div>`;
     };
@@ -1350,11 +1571,16 @@ export class EuroLeagueTrackerCard extends LitElement {
       <div class="legend">
         <span
           ><i style="background:var(--elt-zone-playoffs)"></i>Playoffs
-          (1–6)</span
+          (1–${playoffLine})</span
         >
-        <span
-          ><i style="background:var(--elt-zone-playin)"></i>Play-in (7–10)</span
-        >
+        ${
+          playInLine
+            ? html`<span
+                ><i style="background:var(--elt-zone-playin)"></i>Play-in
+                (${playoffLine + 1}–${playInLine})</span
+              >`
+            : nothing
+        }
       </div>
     `;
   }
@@ -1571,9 +1797,7 @@ export class EuroLeagueTrackerCard extends LitElement {
       );
     // The next opponent: this game's until it ends, then the following one.
     const upcoming: Attrs =
-      this._state(this._config.entity)?.state === "POST"
-        ? (a.next_game ?? {})
-        : a;
+      this._state(this._entity)?.state === "POST" ? (a.next_game ?? {}) : a;
     const next =
       upcoming.opponent_abbr &&
       upcoming.opponent_abbr !== me &&
@@ -2385,7 +2609,7 @@ export class EuroLeagueTrackerCard extends LitElement {
                 const liveMine =
                   mine &&
                   g.game_code === a.game_code &&
-                  this._state(this._config.entity)?.state === "IN";
+                  this._state(this._entity)?.state === "IN";
                 const shown = liveMine
                   ? {
                       ...g,
@@ -2477,16 +2701,23 @@ export class EuroLeagueTrackerCompactCard extends EuroLeagueTrackerCard {
   }
 
   getCardSize(): number {
-    return 1;
+    return this._config ? Math.max(1, this._teams().length) : 1;
   }
 
   getGridOptions(): Record<string, number | string> {
-    return { columns: 12, min_columns: 6, rows: 1, min_rows: 1 };
+    const rows = this._config ? Math.max(1, this._teams().length) : 1;
+    return { columns: 12, min_columns: 6, rows, min_rows: rows };
   }
 
   static getConfigForm() {
     const full = EuroLeagueTrackerCard.getConfigForm();
-    const keep = new Set(["entity", "theme", "team_color"]);
+    const keep = new Set([
+      "entity",
+      "second_entity",
+      "third_entity",
+      "theme",
+      "team_color",
+    ]);
     const flat: any[] = [];
     const walk = (items: any[]) =>
       items.forEach((i) =>

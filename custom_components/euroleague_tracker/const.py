@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from dataclasses import dataclass, field
 from datetime import timedelta
 from typing import Final
 
@@ -70,6 +71,43 @@ STATE_NOT_FOUND: Final = "NOT_FOUND"
 
 PLAYOFF_SPOTS: Final = 6
 PLAY_IN_SPOTS: Final = 10
+
+
+@dataclass(frozen=True)
+class Format:
+    """How a competition's season works: the table's lines and the playoff series."""
+
+    playoff_spots: int
+    play_in_spots: int | None
+    # The regular season is played in groups (the table has a groupName per team).
+    grouped: bool
+    # Postseason phase code -> best of how many games.
+    series: dict[str, int]
+    # Postseason phase code -> its name ("Quarterfinals").
+    phase_names: dict[str, str]
+    # Knockout phase code -> how many series it has (for rounds not on the schedule yet).
+    knockout_sizes: dict[str, int] = field(default_factory=dict)
+
+
+FORMATS: Final[dict[str, Format]] = {
+    # 20 clubs in one table: 1-6 to the playoffs, 7-10 to the play-in, best-of-five series, Final Four.
+    "E": Format(
+        PLAYOFF_SPOTS,
+        PLAY_IN_SPOTS,
+        False,
+        {"PO": 5},
+        {"PI": "Play-in", "PO": "Playoffs", "FF": "Final Four"},
+    ),
+    # 2026-27: 32 clubs in four groups of eight, the top four of each go through, every round best-of-three.
+    "U": Format(
+        4,
+        None,
+        True,
+        {"8F": 3, "4F": 3, "2F": 3, "FINAL": 3},
+        {"8F": "Eighthfinals", "4F": "Quarterfinals", "2F": "Semifinals", "FINAL": "Finals"},
+        {"8F": 8, "4F": 4, "2F": 2, "FINAL": 1},
+    ),
+}
 
 FRONTEND_URL_BASE: Final = "/euroleague_tracker"
 CARD_FILENAME: Final = "euroleague-tracker-card.js"

@@ -102,3 +102,25 @@ def test_translation_keys_follow_hassfest_rules():
 
     bad = [".".join(path) for path in keys(EN) if not pattern.match(path[-1])]
     assert not bad, bad
+
+
+def test_every_action_and_field_is_translated():
+    import yaml
+
+    services = yaml.safe_load((ROOT / "services.yaml").read_text(encoding="utf-8"))
+    assert set(EN["services"]) == set(services)
+    for name, spec in services.items():
+        assert EN["services"][name]["name"] and EN["services"][name]["description"]
+        assert set(EN["services"][name]["fields"]) == set(spec.get("fields", {}))
+    assert set(EN["selector"]["which"]["options"]) == {"upcoming", "played", "all"}
+    assert {"entry_not_found", "entry_not_loaded"} <= set(EN["exceptions"])
+
+
+def test_every_entity_and_action_has_an_icon():
+    icons = json.loads((ROOT / "icons.json").read_text(encoding="utf-8"))
+    for platform, names in EN["entity"].items():
+        assert set(icons["entity"][platform]) == set(names), platform
+        assert all(v["default"].startswith("mdi:") for v in icons["entity"][platform].values())
+    assert set(icons["services"]) == set(EN["services"])
+    assert icons["entity"]["sensor"]["team_score"]["default"] == "mdi:scoreboard"
+    assert icons["entity"]["binary_sensor"]["live"]["state"]["on"] == "mdi:broadcast"

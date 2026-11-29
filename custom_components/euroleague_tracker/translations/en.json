@@ -167,5 +167,68 @@
         "name": "Schedule"
       }
     }
+  },
+  "services": {
+    "get_schedule": {
+      "name": "Get schedule",
+      "description": "Returns the team's games this season: the upcoming ones, the results (newest first) or all of them.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Team",
+          "description": "The team (the integration entry) to ask about."
+        },
+        "which": {
+          "name": "Which games",
+          "description": "Upcoming games, played games (newest first) or the whole season."
+        },
+        "limit": {
+          "name": "Limit",
+          "description": "At most this many games."
+        }
+      }
+    },
+    "get_standings": {
+      "name": "Get standings",
+      "description": "Returns the league table, the team's position and the playoff race.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Team",
+          "description": "The team (the integration entry) to ask about."
+        }
+      }
+    },
+    "get_game": {
+      "name": "Get game",
+      "description": "Returns the team's current or next game: teams, score, quarter and clock, the top players and, during a game, timeouts, fouls and runs.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Team",
+          "description": "The team (the integration entry) to ask about."
+        }
+      }
+    }
+  },
+  "selector": {
+    "which": {
+      "options": {
+        "upcoming": "Upcoming",
+        "played": "Played",
+        "all": "All"
+      }
+    }
+  },
+  "exceptions": {
+    "entry_not_found": {
+      "message": "There is no EuroLeague Tracker team with the id {entry}."
+    },
+    "entry_not_loaded": {
+      "message": "{team} isn't loaded yet; try again in a moment."
+    },
+    "api_error": {
+      "message": "Couldn't get data from EuroLeague: {error}"
+    },
+    "api_refused": {
+      "message": "EuroLeague refused the request: {error}"
+    }
   }
 }

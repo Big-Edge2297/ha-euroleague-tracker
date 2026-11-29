@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from datetime import datetime
+from typing import Any
 
 from homeassistant.components.calendar import CalendarEntity, CalendarEvent
 from homeassistant.core import HomeAssistant
@@ -15,9 +16,13 @@ from .entity import EuroLeagueEntityMixin
 try:  # Home Assistant 2025.2+
     from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 except ImportError:  # 2025.1
-    from homeassistant.helpers.entity_platform import (
+    from homeassistant.helpers.entity_platform import (  # type: ignore[assignment]
         AddEntitiesCallback as AddConfigEntryEntitiesCallback,
     )
+
+
+# Every entity reads the coordinator; nothing polls on its own.
+PARALLEL_UPDATES = 0
 
 
 async def async_setup_entry(
@@ -28,7 +33,7 @@ async def async_setup_entry(
     async_add_entities([GamesCalendar(entry.runtime_data)])
 
 
-def _event(item: dict) -> CalendarEvent:
+def _event(item: dict[str, Any]) -> CalendarEvent:
     return CalendarEvent(
         start=item["start"],
         end=item["end"],
@@ -42,14 +47,12 @@ def _event(item: dict) -> CalendarEvent:
 class GamesCalendar(EuroLeagueEntityMixin, CoordinatorEntity[EuroLeagueCoordinator], CalendarEntity):
     """The season's games, played and to come, with results in the description."""
 
-    _attr_icon = "mdi:calendar-star"
-
     def __init__(self, coordinator: EuroLeagueCoordinator) -> None:
         super().__init__(coordinator)
         self._setup_identity(coordinator, "games")
 
     @property
-    def _items(self) -> list[dict]:
+    def _items(self) -> list[dict[str, Any]]:
         return self.coordinator.data.calendar if self.coordinator.data else []
 
     @property
