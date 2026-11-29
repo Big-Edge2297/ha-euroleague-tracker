@@ -188,3 +188,5 @@ async def test_game_day_reminder_sends_the_opponent_time_and_both_places(hass: H
     async_fire_time_changed(hass, dt_util.utcnow())
     await hass.async_block_till_done()
     assert len(sent) == 1
+    # Switch it off, so its daily time trigger doesn't outlive the test.
+    await hass.services.async_call("automation", "turn_off", {"entity_id": "all"}, blocking=True)
