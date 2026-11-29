@@ -1,5 +1,17 @@
 # Changelog
 
+## v0.7.3 (2026-11-29)
+
+### Round tab
+- The arrows go through the whole season, not only one round either side, so you can look ahead to upcoming rounds and back to round 1. The tab still opens on your team's round; when you're on another, tap the round's title to come back.
+
+### Stats
+- The Team tab's header says "After round 14", like the standings and the Vs tab, instead of "Per game · 14 GP".
+- The Players tab's header just says how many players are on the roster ("18 players").
+
+### Standings
+- On a phone, club names in the table no longer end in "…": "Last 5" shows as green and grey dots instead of W/L boxes, and the number columns are a little tighter.
+
 ## v0.7.2 (2026-11-29)
 
 ### Card editor

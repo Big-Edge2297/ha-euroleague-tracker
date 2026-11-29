@@ -414,7 +414,7 @@ test("stats · team: attack, defence and league average", async () => {
   // Scored is higher, so it sits on the right and its label grows to the right.
   assert.equal(allowed.getAttribute("text-anchor"), "end");
   assert.equal(scored.getAttribute("text-anchor"), "start");
-  assert.match(text($(el, ".head")), /Olympiacos · 2026-27 Per game · 14 GP/);
+  assert.match(text($(el, ".head")), /Olympiacos · 2026-27 After round 14/);
 });
 
 test("stats · team: every stat's league rank on a worst-to-best bar", async () => {
@@ -604,7 +604,7 @@ const rosterNames = (el: Card) =>
 
 test("stats · players: the roster, top 8 by PIR, with the player count in the corner", async () => {
   const el = await statsTab("Players");
-  assert.match(text($(el, ".head")), /18 players · per game/);
+  assert.match(text($(el, ".head")), /18 players$/);
   assert.deepEqual(rosterNames(el), [
     "Sasha Vezenkov",
     "Evan Fournier",
@@ -792,6 +792,40 @@ test("round: arrows step through rounds; fixtures show tip-off times", async () 
   }
   assert.match(text($(el, ".head")), /Round 13/);
   assert.equal(prev.disabled, true);
+  // Away from the team's round, the title takes you back to it.
+  ($(el, "button.round-title") as HTMLElement).click();
+  await el.updateComplete;
+  assert.match(text($(el, ".head")), /^Round 14 · results/);
+  assert.equal($(el, "button.round-title"), null);
+});
+
+test("round: the whole season, opening on the integration's current round", async () => {
+  const hass = makeHass("final");
+  const st = hass.states[IDS.standings];
+  const board = st.attributes.scoreboard;
+  const later = (n: number) => ({
+    round: n,
+    games: board.rounds[2].games.map((g: any) => ({ ...g, game_code: g.game_code + 10 * n })),
+  });
+  hass.states[IDS.standings] = {
+    ...st,
+    attributes: {
+      ...st.attributes,
+      scoreboard: { ...board, rounds: [...board.rounds, later(16), later(17)], current: 14 },
+    },
+  };
+  // A game sensor without a round: the board's current round decides.
+  hass.states[IDS.game] = {
+    ...hass.states[IDS.game],
+    attributes: { ...hass.states[IDS.game].attributes, round: null },
+  };
+  const el = await mount({ view: "round" }, hass);
+  assert.match(text($(el, ".head")), /^Round 14/);
+  for (let i = 0; i < 3; i++) {
+    ($$(el, ".nav")[1] as HTMLElement).click();
+    await el.updateComplete;
+  }
+  assert.match(text($(el, ".head")), /^Round 17/);
 });
 
 test("stats and standings find their sensors even when renamed", async () => {

@@ -421,6 +421,28 @@ export const styles = css`
   .srow .form {
     justify-content: flex-end;
   }
+  /* A phone: "Last 5" as dots and tighter number columns, so names fit. The
+     letters are still read out by screen readers (the form's label). */
+  @container (max-width: 480px) {
+    .srow {
+      /* Fixed widths: each row is its own grid, so the columns line up. */
+      grid-template-columns: 24px minmax(0, 1fr) 36px 38px 52px;
+      gap: 0 6px;
+      padding: 0 4px;
+    }
+    .srow .tn {
+      gap: 5px;
+    }
+    .srow .form {
+      gap: 3px;
+    }
+    .srow .chip.small {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      font-size: 0;
+    }
+  }
   .pos {
     width: 22px;
     height: 22px;
@@ -918,6 +940,17 @@ export const styles = css`
     align-items: center;
     gap: 8px;
     min-width: 0;
+  }
+  /* Away from the team's round, the title takes you back to it. */
+  button.round-title.back {
+    font: inherit;
+    color: inherit;
+    background: none;
+    border: 0;
+    padding: 0;
+    cursor: pointer;
+    text-decoration: underline dotted;
+    text-underline-offset: 3px;
   }
   .round-title {
     font-size: 15px;

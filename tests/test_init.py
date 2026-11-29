@@ -87,8 +87,11 @@ async def test_setup_pre_game(hass: HomeAssistant, aioclient_mock, freezer: Froz
     assert game.attributes["score_flow"] is None
 
     board = standings.attributes["scoreboard"]
-    assert [r["round"] for r in board["rounds"]] == [14, 15, 16]
-    assert len(board["rounds"][0]["games"]) == 10 and board["rounds"][0]["games"][0]["played"]
+    # The whole season, opening on the team's round.
+    assert [r["round"] for r in board["rounds"]][:1] == [1] and len(board["rounds"]) > 16
+    assert board["current"] == 15
+    r14 = next(r for r in board["rounds"] if r["round"] == 14)
+    assert len(r14["games"]) == 10 and r14["games"][0]["played"]
     assert board["crests"]["OLY"].startswith("https://")
 
     # Before tip-off the only live feed read is finished games' shot locations.

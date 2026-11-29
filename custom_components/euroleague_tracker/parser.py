@@ -1177,38 +1177,46 @@ def head_to_head(
     }
 
 
-def round_scoreboard(all_games: list[dict[str, Any]], rounds: list[int]) -> dict[str, Any]:
-    """Every game of the given rounds, for the card's Round tab."""
+def round_scoreboard(
+    all_games: list[dict[str, Any]],
+    rounds: list[int] | None = None,
+    current: int | None = None,
+) -> dict[str, Any]:
+    """Every game of the given rounds (all of the season's, by default) for the card's Round tab.
+
+    ``current`` is the round the card opens on.
+    """
     crests: dict[str, str] = {}
+    by_round: dict[int, list[dict[str, Any]]] = {}
+    for game in all_games:
+        number = game.get("round")
+        if not isinstance(number, int) or (rounds is not None and number not in rounds):
+            continue
+        local, road = game.get("local") or {}, game.get("road") or {}
+        lc, rc = club_of(local), club_of(road)
+        for club in (lc, rc):
+            crest = (club.get("images") or {}).get("crest")
+            if crest:
+                crests[clean_code(club.get("code"))] = crest
+        start = game_start(game)
+        played = bool(game.get("played"))
+        by_round.setdefault(number, []).append(
+            {
+                "game_code": game.get("gameCode"),
+                "date": start.isoformat() if start else None,
+                "home": clean_code(lc.get("code")),
+                "away": clean_code(rc.get("code")),
+                "home_score": to_int(local.get("score")) if played else None,
+                "away_score": to_int(road.get("score")) if played else None,
+                "played": played,
+            }
+        )
     out = []
-    for number in rounds:
-        games = []
-        for game in all_games:
-            if game.get("round") != number:
-                continue
-            local, road = game.get("local") or {}, game.get("road") or {}
-            lc, rc = club_of(local), club_of(road)
-            for club in (lc, rc):
-                crest = (club.get("images") or {}).get("crest")
-                if crest:
-                    crests[clean_code(club.get("code"))] = crest
-            start = game_start(game)
-            played = bool(game.get("played"))
-            games.append(
-                {
-                    "game_code": game.get("gameCode"),
-                    "date": start.isoformat() if start else None,
-                    "home": clean_code(lc.get("code")),
-                    "away": clean_code(rc.get("code")),
-                    "home_score": to_int(local.get("score")) if played else None,
-                    "away_score": to_int(road.get("score")) if played else None,
-                    "played": played,
-                }
-            )
-        if games:
-            games.sort(key=lambda g: (g["date"] or "", g["game_code"] or 0))
-            out.append({"round": number, "games": games})
-    return {"rounds": out, "crests": crests}
+    for number in sorted(by_round):
+        games = by_round[number]
+        games.sort(key=lambda g: (g["date"] or "", g["game_code"] or 0))
+        out.append({"round": number, "games": games})
+    return {"rounds": out, "crests": crests, "current": current}
 
 
 # ------------------------------------------------------ v0.4.0 postseason

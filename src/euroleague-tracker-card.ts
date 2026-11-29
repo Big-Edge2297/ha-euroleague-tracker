@@ -1811,11 +1811,12 @@ export class EuroLeagueTrackerCard extends LitElement {
           ? `${at.shot_zones.games} of ${at.shot_zones.total_games} games · ${at.shot_zones.attempts} shots`
           : `${at.shot_zones.games} games · ${at.shot_zones.attempts} shots`
         : this._statsTab === "players" && at.roster?.players?.length
-          ? `${at.roster.players.length} players · per game`
+          ? `${at.roster.players.length} players`
           : this._statsTab === "form" && row
             ? `${row.wins}-${row.losses} · ${row.position}${ordinalSuffix(row.position)}`
-            : // Two clubs side by side: the round, like the standings, not one side's games.
-              this._statsTab === "vs" && standings.round
+            : // Team and Vs: the round, like the standings.
+              (this._statsTab === "team" || this._statsTab === "vs") &&
+                standings.round
               ? `After round ${standings.round}`
               : pg.games_played
               ? `Per game · ${pg.games_played} GP`
@@ -2637,8 +2638,10 @@ export class EuroLeagueTrackerCard extends LitElement {
         The round's games aren't available yet.
       </div>`;
     const me = a.team_abbr ?? st.team_abbr;
+    // Opens on the team's round (the integration's choice), whatever the window.
     const fallback =
       rounds.find((r) => r.round === a.round) ??
+      rounds.find((r) => r.round === board.current) ??
       rounds[Math.floor(rounds.length / 2)];
     const current = rounds.find((r) => r.round === this._round) ?? fallback;
     const i = rounds.indexOf(current);
@@ -2685,9 +2688,19 @@ export class EuroLeagueTrackerCard extends LitElement {
     return html`
       <div class="head">
         <div class="round-nav">
-          ${arrow(-1)}<span class="round-title"
-            >Round ${current.round} · ${status}</span
-          >${arrow(1)}
+          ${arrow(-1)}${
+            current === fallback
+              ? html`<span class="round-title"
+                  >Round ${current.round} · ${status}</span
+                >`
+              : html`<button
+                  class="round-title back"
+                  title="Back to round ${fallback.round}"
+                  @click=${() => (this._round = null)}
+                >
+                  Round ${current.round} · ${status}
+                </button>`
+          }${arrow(1)}
         </div>
         <span class="pill"
           >${this._fmtRange(current.games.map((g: Attrs) => g.date).filter(Boolean))}</span

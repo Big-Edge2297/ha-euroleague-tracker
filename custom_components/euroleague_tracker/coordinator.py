@@ -326,7 +326,8 @@ class EuroLeagueCoordinator(DataUpdateCoordinator[TrackerData]):
             current_streak = parser.streak(played, self.team_code)
 
         centre = (game or {}).get("round") or standings_round
-        scoreboard = parser.round_scoreboard(all_games, [centre - 1, centre, centre + 1]) if centre else {}
+        # The whole season, so the Round tab can go back to round 1 and on to the last.
+        scoreboard = parser.round_scoreboard(all_games, current=centre) if all_games else {}
 
         traditional = await self._safe(api.team_traditional(season_code)) or {}
         # In a competition played in groups, the race and the lines are within the team's group.

@@ -443,6 +443,15 @@ def test_round_scoreboard():
     assert len(board["crests"]) == 20
 
 
+def test_round_scoreboard_has_the_whole_season_by_default():
+    games = load("games.json")["data"]
+    board = parser.round_scoreboard(games, current=15)
+    numbers = [r["round"] for r in board["rounds"]]
+    assert numbers == sorted({g["round"] for g in games if isinstance(g.get("round"), int)})
+    assert numbers[0] == 1 and numbers[-1] > 16
+    assert board["current"] == 15
+
+
 # ---------------------------------------------------------------- v0.6.0
 
 
