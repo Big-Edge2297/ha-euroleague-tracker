@@ -2145,8 +2145,8 @@ export class EuroLeagueTrackerCard extends LitElement {
         return lines.length
           ? html`<div class="sbox" role="table" aria-label=${title}>
               <div class="sbox-h">
-                <span class="t">${title}</span><span class="c">Value</span
-                ><span class="c">#</span>
+                <span class="t">${title}</span><span class="c v">Value</span
+                ><span class="c n">#</span>
               </div>
               ${lines}
             </div>`
@@ -2363,14 +2363,17 @@ export class EuroLeagueTrackerCard extends LitElement {
         <div class="k">${k}</div>
         <div class="v">${v}</div>
       </div>`;
-    // One strip of five numbers, no boxes.
+    // Each part in a box, like the Team tab's.
     parts.push(
-      html`<div class="fstrip">
-        ${cell("Streak", `${last.margin > 0 ? "W" : "L"}${streak}`)}
-        ${cell("Last 5", record(form.slice(-5)))}
-        ${cell("Last 10", record(form.slice(-10)))}
-        ${cell("Home", record(form.filter((g) => g.homeaway === "home")))}
-        ${cell("Away", record(form.filter((g) => g.homeaway !== "home")))}
+      html`<div class="sbox" role="group" aria-label="Form">
+        <div class="sbox-h row"><span class="t">Form</span></div>
+        <div class="fstrip">
+          ${cell("Streak", `${last.margin > 0 ? "W" : "L"}${streak}`)}
+          ${cell("Last 5", record(form.slice(-5)))}
+          ${cell("Last 10", record(form.slice(-10)))}
+          ${cell("Home", record(form.filter((g) => g.homeaway === "home")))}
+          ${cell("Away", record(form.filter((g) => g.homeaway !== "home")))}
+        </div>
       </div>`,
     );
     if (form.length) {
@@ -2387,12 +2390,10 @@ export class EuroLeagueTrackerCard extends LitElement {
       const H = mid + down * k + 16;
       const avg = form.reduce((s, g) => s + g.margin, 0) / form.length;
       parts.push(
-        html`<div>
-          <div class="head" style="margin-bottom:6px">
-            <span class="section-title" style="margin:0"
-              >Season form · point margin</span
-            >
-            <span style="font-size:13px"
+        html`<div class="sbox" role="group" aria-label="Point margin">
+          <div class="sbox-h row">
+            <span class="t">Point margin</span>
+            <span class="r"
               >Avg <b>${signed(Math.round(avg * 10) / 10)}</b></span
             >
           </div>
@@ -2475,10 +2476,10 @@ export class EuroLeagueTrackerCard extends LitElement {
     const path = points
       .map((h, i) => `${i ? "L" : "M"}${x(h.round).toFixed(1)} ${y(h.position).toFixed(1)}`)
       .join(" ");
-    return html`<div>
-      <div class="head" style="margin-bottom:6px">
-        <span class="section-title" style="margin:0">Position by round</span>
-        <span style="font-size:13px"
+    return html`<div class="sbox" role="group" aria-label="Position by round">
+      <div class="sbox-h row">
+        <span class="t">Position by round</span>
+        <span class="r"
           ><b>${now.position}${ordinalSuffix(now.position)}</b> after round
           ${now.round}</span
         >

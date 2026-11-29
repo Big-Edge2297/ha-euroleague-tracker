@@ -507,7 +507,7 @@ test("stats · form: season form, one bar per game", async () => {
     "+16",
     "+25",
   ]);
-  assert.match(cardText(el), /Season form · point margin Avg \+9\.1/);
+  assert.match(cardText(el), /Point margin Avg \+9\.1/);
   assert.match(text($(el, ".head")), /11-3 · 1st/);
 });
 
@@ -1915,4 +1915,28 @@ test("stats · vs: head to head with the picked club, above the boxes", async ()
   (el as any)._vsCode = "PAN";
   await el.updateComplete;
   assert.equal($$(el, ".vs .h2h-row").length, 0);
+});
+
+test("stats · form: each part in a box like the Team tab", async () => {
+  const el = await statsTab("Form");
+  assert.deepEqual(
+    $$(el, ".sbox").map((b) => b.getAttribute("aria-label")),
+    ["Form", "Point margin", "Position by round"],
+  );
+  assert.equal(text($$(el, ".sbox")[0].querySelector(".sbox-h")), "Form");
+});
+
+test("round: away from the team's round, the title still takes you back but looks the same", async () => {
+  const el = await mount({ view: "round" }, makeHass("final"));
+  ($$(el, ".nav")[1] as HTMLElement).click();
+  await el.updateComplete;
+  const back = $(el, "button.round-title")!;
+  assert.ok(back);
+  assert.equal(back.getAttribute("title"), "Back to round 14");
+});
+
+test("stats · team: the Value and # headers sit over their columns", async () => {
+  const el = await mount({ view: "stats" });
+  const h = $(el, ".sbox-h")!;
+  assert.ok(h.querySelector(".c.v") && h.querySelector(".c.n"));
 });

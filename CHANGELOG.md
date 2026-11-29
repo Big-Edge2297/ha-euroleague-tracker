@@ -1,5 +1,12 @@
 # Changelog
 
+## v0.8.1 (2026-11-29)
+
+### Fixes
+- Round tab: the round title no longer has a dotted underline when you're on another round; every round looks the same. Tapping the title still takes you back to your team's round.
+- Stats · Team: the "Value" header sits right above the numbers.
+- Stats · Form: the form numbers, the point margin and the position by round each sit in a box, like the Team tab.
+
 ## v0.8.0 (2026-11-29)
 
 ### Stats in boxes

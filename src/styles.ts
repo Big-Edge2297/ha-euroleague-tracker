@@ -882,7 +882,7 @@ export const styles = css`
     gap: 8px;
     min-width: 0;
   }
-  /* Away from the team's round, the title takes you back to it. */
+  /* Away from the team's round, the title takes you back to it (it looks the same). */
   button.round-title.back {
     font: inherit;
     color: inherit;
@@ -890,8 +890,6 @@ export const styles = css`
     border: 0;
     padding: 0;
     cursor: pointer;
-    text-decoration: underline dotted;
-    text-underline-offset: 3px;
   }
   .round-title {
     font-size: 15px;
@@ -1554,11 +1552,24 @@ export const styles = css`
     font-weight: 700;
     color: var(--elt-fg);
   }
-  .sbox-h .c:first-of-type {
+  .sbox-h .c.v {
     text-align: right;
   }
-  .sbox-h .c:last-child {
+  .sbox-h .c.n {
     text-align: center;
+  }
+  /* A box with a title and a note on the right (the Form tab). */
+  .sbox-h.row {
+    display: flex;
+    justify-content: space-between;
+    margin-bottom: 6px;
+  }
+  .sbox-h.row .r {
+    font-size: 13px;
+    color: var(--elt-fg);
+  }
+  .sbox > .foot {
+    margin-bottom: 4px;
   }
   .sbox-h.vs3 {
     grid-template-columns: 1fr auto 1fr;

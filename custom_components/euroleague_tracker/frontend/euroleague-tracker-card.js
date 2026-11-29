@@ -882,7 +882,7 @@ var rt=globalThis,it=rt.ShadowRoot&&(rt.ShadyCSS===void 0||rt.ShadyCSS.nativeSha
     gap: 8px;
     min-width: 0;
   }
-  /* Away from the team's round, the title takes you back to it. */
+  /* Away from the team's round, the title takes you back to it (it looks the same). */
   button.round-title.back {
     font: inherit;
     color: inherit;
@@ -890,8 +890,6 @@ var rt=globalThis,it=rt.ShadowRoot&&(rt.ShadyCSS===void 0||rt.ShadyCSS.nativeSha
     border: 0;
     padding: 0;
     cursor: pointer;
-    text-decoration: underline dotted;
-    text-underline-offset: 3px;
   }
   .round-title {
     font-size: 15px;
@@ -1554,11 +1552,24 @@ var rt=globalThis,it=rt.ShadowRoot&&(rt.ShadyCSS===void 0||rt.ShadyCSS.nativeSha
     font-weight: 700;
     color: var(--elt-fg);
   }
-  .sbox-h .c:first-of-type {
+  .sbox-h .c.v {
     text-align: right;
   }
-  .sbox-h .c:last-child {
+  .sbox-h .c.n {
     text-align: center;
+  }
+  /* A box with a title and a note on the right (the Form tab). */
+  .sbox-h.row {
+    display: flex;
+    justify-content: space-between;
+    margin-bottom: 6px;
+  }
+  .sbox-h.row .r {
+    font-size: 13px;
+    color: var(--elt-fg);
+  }
+  .sbox > .foot {
+    margin-bottom: 4px;
   }
   .sbox-h.vs3 {
     grid-template-columns: 1fr auto 1fr;
@@ -2456,8 +2467,8 @@ var rt=globalThis,it=rt.ShadowRoot&&(rt.ShadyCSS===void 0||rt.ShadyCSS.nativeSha
               >${d?p`<span class="rk ${d<=3?"top":""}">${d}</span>`:p`<span></span>`}
             </div>`});return m.length?p`<div class="sbox" role="table" aria-label=${l}>
               <div class="sbox-h">
-                <span class="t">${l}</span><span class="c">Value</span
-                ><span class="c">#</span>
+                <span class="t">${l}</span><span class="c v">Value</span
+                ><span class="c n">#</span>
               </div>
               ${m}
             </div>`:f});if(!Object.keys(t).length)return p`<div class="empty-state">
@@ -2552,18 +2563,19 @@ var rt=globalThis,it=rt.ShadowRoot&&(rt.ShadyCSS===void 0||rt.ShadyCSS.nativeSha
         </div>`}_statsForm(e,t=[]){let s=e.form??[];if(!s.length)return p`<div class="empty-state">No games played yet.</div>`;let r=[],a=h=>`${h.filter(u=>u.margin>0).length}-${h.filter(u=>u.margin<0).length}`,i=s.at(-1),l=0;for(let h of[...s].reverse()){if(h.margin>0!=i.margin>0)break;l+=1}let o=(h,u)=>p`<div class="fs">
         <div class="k">${h}</div>
         <div class="v">${u}</div>
-      </div>`;if(r.push(p`<div class="fstrip">
-        ${o("Streak",`${i.margin>0?"W":"L"}${l}`)}
-        ${o("Last 5",a(s.slice(-5)))}
-        ${o("Last 10",a(s.slice(-10)))}
-        ${o("Home",a(s.filter(h=>h.homeaway==="home")))}
-        ${o("Away",a(s.filter(h=>h.homeaway!=="home")))}
-      </div>`),s.length){let h=Math.min(s.length,De),u=400/h,d=u*s.length,$=s.length-h,b=Math.max(5,...s.map(y=>y.margin)),x=Math.max(5,...s.map(y=>-y.margin)),g=110/(b+x),k=16+b*g,S=k+x*g+16,w=s.reduce((y,v)=>y+v.margin,0)/s.length;r.push(p`<div>
-          <div class="head" style="margin-bottom:6px">
-            <span class="section-title" style="margin:0"
-              >Season form · point margin</span
-            >
-            <span style="font-size:13px"
+      </div>`;if(r.push(p`<div class="sbox" role="group" aria-label="Form">
+        <div class="sbox-h row"><span class="t">Form</span></div>
+        <div class="fstrip">
+          ${o("Streak",`${i.margin>0?"W":"L"}${l}`)}
+          ${o("Last 5",a(s.slice(-5)))}
+          ${o("Last 10",a(s.slice(-10)))}
+          ${o("Home",a(s.filter(h=>h.homeaway==="home")))}
+          ${o("Away",a(s.filter(h=>h.homeaway!=="home")))}
+        </div>
+      </div>`),s.length){let h=Math.min(s.length,De),u=400/h,d=u*s.length,$=s.length-h,b=Math.max(5,...s.map(y=>y.margin)),x=Math.max(5,...s.map(y=>-y.margin)),g=110/(b+x),k=16+b*g,S=k+x*g+16,w=s.reduce((y,v)=>y+v.margin,0)/s.length;r.push(p`<div class="sbox" role="group" aria-label="Point margin">
+          <div class="sbox-h row">
+            <span class="t">Point margin</span>
+            <span class="r"
               >Avg <b>${L(Math.round(w*10)/10)}</b></span
             >
           </div>
@@ -2595,10 +2607,10 @@ var rt=globalThis,it=rt.ShadowRoot&&(rt.ShadyCSS===void 0||rt.ShadyCSS.nativeSha
             ${$?p`<span class="earlier">‹ ${$} earlier · swipe</span>`:f}
           </div>
         </div>`)}let m=this._positionChart(e.position_history??[],t,e.team_abbr);return m&&r.push(m),r}_positionChart(e,t,s){let r=e.filter(_=>typeof _.position=="number");if(r.length<2)return null;let a=t.find(_=>_.code===s)?.group,i=a?t.filter(_=>_.group===a):t,l=Math.max(i.length,...r.map(_=>_.position),2),o=i.filter(_=>_.zone==="playoffs").length,m=o+i.filter(_=>_.zone==="play_in").length,h=r[0].round,u=r.at(-1).round,d=400,$=150,b=26,x=34,g=10,k=22,S=_=>b+(u===h?0:(_-h)/(u-h)*(d-b-x)),w=_=>g+(_-1)/(l-1)*($-g-k),y=_=>_>0&&_<l?P`<line class="grid" x1=${b} x2=${d-x} y1=${w(_+.5).toFixed(1)} y2=${w(_+.5).toFixed(1)}></line>
-          <text class="axis" x=${b-8} y=${(w(_)+4).toFixed(1)} text-anchor="end">${_}</text>`:f,v=r.at(-1),A=Math.min(...r.map(_=>_.position)),z=r.map((_,R)=>`${R?"L":"M"}${S(_.round).toFixed(1)} ${w(_.position).toFixed(1)}`).join(" ");return p`<div>
-      <div class="head" style="margin-bottom:6px">
-        <span class="section-title" style="margin:0">Position by round</span>
-        <span style="font-size:13px"
+          <text class="axis" x=${b-8} y=${(w(_)+4).toFixed(1)} text-anchor="end">${_}</text>`:f,v=r.at(-1),A=Math.min(...r.map(_=>_.position)),z=r.map((_,R)=>`${R?"L":"M"}${S(_.round).toFixed(1)} ${w(_.position).toFixed(1)}`).join(" ");return p`<div class="sbox" role="group" aria-label="Position by round">
+      <div class="sbox-h row">
+        <span class="t">Position by round</span>
+        <span class="r"
           ><b>${v.position}${T(v.position)}</b> after round
           ${v.round}</span
         >
