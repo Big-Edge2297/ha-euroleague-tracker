@@ -15,7 +15,7 @@ import {
   titleCase,
 } from "./format";
 import { styles } from "./styles";
-import { themeVars, type ThemeName } from "./theme";
+import { clubAccent, themeVars, type ThemeName } from "./theme";
 
 // The integration loads the card as ".../euroleague-tracker-card.js?v=<version>".
 const CARD_VERSION = (() => {
@@ -26,6 +26,38 @@ const CARD_VERSION = (() => {
   }
 })();
 const ATTRIBUTION_PREFIX = "Data provided by the EuroLeague API";
+const DOMAIN = "euroleague_tracker";
+
+/** What a card gets when an option isn't set; the editor shows the same. */
+const CARD_DEFAULTS = {
+  view: "tabs",
+  theme: "auto",
+  play_by_play_rows: 4,
+  show_shot_chart: true,
+  show_round_tab: true,
+  animations: true,
+} as const;
+
+/** The integration's game sensors: one per followed team. */
+export function gameSensors(hass: any): any[] {
+  return Object.values(hass?.states ?? {}).filter((st: any) => {
+    const id: string = st?.entity_id ?? "";
+    if (!id.startsWith("sensor.")) return false;
+    const reg = hass.entities?.[id];
+    if (reg?.platform) {
+      return reg.platform === DOMAIN && reg.translation_key === "game";
+    }
+    const a = st.attributes ?? {};
+    return (
+      String(a.attribution ?? "").startsWith(ATTRIBUTION_PREFIX) &&
+      "game_code" in a
+    );
+  });
+}
+
+/** "EUROLEAGUE" or "EUROCUP": which competition a game sensor's team plays in. */
+const leagueOf = (st: any): string =>
+  String(st?.attributes?.league ?? st?.attributes?.competition ?? "").toUpperCase();
 
 type View = "tabs" | "game" | "standings" | "stats" | "round" | "compact";
 type Tab = "game" | "standings" | "stats" | "round";
@@ -53,7 +85,7 @@ interface CardConfig {
 type Attrs = Record<string, any>;
 
 const LABELS: Record<string, string> = {
-  entity: "Team (game sensor)",
+  entity: "Team",
   second_entity: "Second team (optional)",
   third_entity: "Third team (optional)",
   view: "What to show",
@@ -80,7 +112,7 @@ const STAT_LABELS: Record<string, string> = {
   fg3_pct: "3P%",
   ft_pct: "FT%",
   fta: "FT attempted",
-  fouls: "Fouls",
+  fouls: "Fouls committed",
   fouls_drawn: "Fouls drawn",
 };
 
@@ -163,14 +195,7 @@ export class EuroLeagueTrackerCard extends LitElement {
         "Choose the game sensor created by EuroLeague Tracker (entity).",
       );
     }
-    this._config = {
-      view: "tabs",
-      theme: "auto",
-      play_by_play_rows: 4,
-      show_shot_chart: true,
-      show_round_tab: true,
-      ...config,
-    };
+    this._config = { ...CARD_DEFAULTS, ...config };
     if (this._config.view && this._config.view !== "tabs")
       this._tab = this._config.view as Tab;
   }
@@ -187,38 +212,80 @@ export class EuroLeagueTrackerCard extends LitElement {
     return { columns: 12, min_columns: 6, rows: "auto" };
   }
 
-  static getConfigForm() {
+  /**
+   * The editor's fields. With hass, the team pickers list only teams, by name,
+   * and the second and third team only the main team's competition.
+   */
+  static formSchema(hass?: any, config: Partial<CardConfig> = {}) {
     const select = (options: [string, string][]) => ({
       select: {
         mode: "dropdown",
         options: options.map(([value, label]) => ({ value, label })),
       },
     });
+    const anySensor = { entity: { domain: "sensor", integration: DOMAIN } };
+    const teams = hass ? gameSensors(hass) : [];
+    const byId = new Map(teams.map((st) => [st.entity_id, st]));
+    const main = byId.get(config.entity ?? "");
+    const leagues = new Set(teams.map(leagueOf));
+    const label = (st: any) => {
+      const a = st.attributes ?? {};
+      const name = a.team_name ?? a.friendly_name ?? st.entity_id;
+      // Both competitions followed: say which, so the main picker is clear.
+      return leagues.size > 1 && a.competition ? `${name} · ${a.competition}` : name;
+    };
+    const teamPicker = (field: "entity" | "second_entity" | "third_entity") => {
+      if (!teams.length) return anySensor;
+      let pool = teams;
+      if (field !== "entity") {
+        const other = field === "second_entity" ? config.third_entity : config.second_entity;
+        pool = teams.filter(
+          (st) =>
+            st.entity_id !== config.entity &&
+            st.entity_id !== other &&
+            (!main || leagueOf(st) === leagueOf(main)),
+        );
+      }
+      const options = pool
+        .map((st) => ({ value: st.entity_id as string, label: label(st) as string }))
+        .sort((x, y) => x.label.localeCompare(y.label));
+      // Keep a value set in YAML visible (so it can be cleared), even if it doesn't fit.
+      const current = (config as any)[field];
+      if (current && !options.some((o) => o.value === current)) {
+        const st = hass.states[current];
+        options.push({
+          value: current,
+          label: st ? `${label(st)} (another competition)` : current,
+        });
+      }
+      return { select: { mode: "dropdown", options } };
+    };
+    // Only the main team's own standings or stats sensor (when HA says which is which).
+    const ownSensor = (key: "standings" | "stats") => {
+      const reg = hass?.entities;
+      if (!reg) return anySensor;
+      const device = reg[config.entity ?? ""]?.device_id;
+      const ids = Object.values(reg)
+        .filter(
+          (e: any) =>
+            e.platform === DOMAIN &&
+            e.translation_key === key &&
+            (!device || e.device_id === device),
+        )
+        .map((e: any) => e.entity_id);
+      return ids.length
+        ? { entity: { domain: "sensor", include_entities: ids } }
+        : anySensor;
+    };
     return {
       schema: [
-        {
-          name: "entity",
-          required: true,
-          selector: {
-            entity: { domain: "sensor", integration: "euroleague_tracker" },
-          },
-        },
+        { name: "entity", required: true, selector: teamPicker("entity") },
         {
           type: "grid",
           name: "",
           schema: [
-            {
-              name: "second_entity",
-              selector: {
-                entity: { domain: "sensor", integration: "euroleague_tracker" },
-              },
-            },
-            {
-              name: "third_entity",
-              selector: {
-                entity: { domain: "sensor", integration: "euroleague_tracker" },
-              },
-            },
+            { name: "second_entity", selector: teamPicker("second_entity") },
+            { name: "third_entity", selector: teamPicker("third_entity") },
           ],
         },
         {
@@ -270,33 +337,27 @@ export class EuroLeagueTrackerCard extends LitElement {
             { name: "animations", selector: { boolean: {} } },
           ],
         },
-        {
-          name: "standings_entity",
-          selector: {
-            entity: { domain: "sensor", integration: "euroleague_tracker" },
-          },
-        },
-        {
-          name: "stats_entity",
-          selector: {
-            entity: { domain: "sensor", integration: "euroleague_tracker" },
-          },
-        },
+        { name: "standings_entity", selector: ownSensor("standings") },
+        { name: "stats_entity", selector: ownSensor("stats") },
       ],
       computeLabel: (s: { name: string }) => LABELS[s.name] ?? s.name,
     };
   }
 
+  static getConfigElement(): HTMLElement {
+    return document.createElement("euroleague-tracker-card-editor");
+  }
+
   static getStubConfig(hass: any): Partial<CardConfig> {
-    const entity = Object.keys(hass?.states ?? {}).find((id) => {
-      const a = hass.states[id].attributes ?? {};
-      return (
-        id.startsWith("sensor.") &&
-        String(a.attribution ?? "").startsWith(ATTRIBUTION_PREFIX) &&
-        "game_code" in a
-      );
-    });
-    return { entity: entity ?? "", view: "tabs", theme: "auto" };
+    const entity = gameSensors(hass)[0]?.entity_id;
+    return {
+      entity: entity ?? "",
+      view: "tabs",
+      theme: "auto",
+      show_shot_chart: true,
+      show_round_tab: true,
+      animations: true,
+    };
   }
 
   protected willUpdate(changed: PropertyValues): void {
@@ -402,18 +463,9 @@ export class EuroLeagueTrackerCard extends LitElement {
     return this._defaultTeam(teams);
   }
 
-  private _defaultTeam(teams: string[]): string {
-    if (teams.length < 2) return this._config.entity;
-    const live = teams.find((id) => this._state(id)?.state === "IN");
-    if (live) return live;
-    const upcoming = teams
-      .map((id) => ({ id, s: this._state(id) }))
-      .filter((t) => t.s?.state === "PRE" && t.s.attributes?.date)
-      .sort(
-        (x, y) =>
-          Date.parse(x.s.attributes.date) - Date.parse(y.s.attributes.date),
-      );
-    return upcoming[0]?.id ?? this._config.entity;
+  /** Always the main team: the chips show which other team is live or plays next. */
+  private _defaultTeam(_teams: string[]): string {
+    return this._config.entity;
   }
 
   private _findSibling(suffix: string, marker: string): string | undefined {
@@ -1762,7 +1814,10 @@ export class EuroLeagueTrackerCard extends LitElement {
           ? `${at.roster.players.length} players · per game`
           : this._statsTab === "form" && row
             ? `${row.wins}-${row.losses} · ${row.position}${ordinalSuffix(row.position)}`
-            : pg.games_played
+            : // Two clubs side by side: the round, like the standings, not one side's games.
+              this._statsTab === "vs" && standings.round
+              ? `After round ${standings.round}`
+              : pg.games_played
               ? `Per game · ${pg.games_played} GP`
               : "";
     const tabs: [StatsTab, string][] = [
@@ -1867,9 +1922,10 @@ export class EuroLeagueTrackerCard extends LitElement {
       const show = digits ?? ((v: number) => fmt(key, v));
       const lBetter = lower.has(key) ? l < r : l > r;
       const rBetter = lower.has(key) ? r < l : r > l;
-      const rk = (n: number | null) =>
+      // Top-3 ranks: the main team's in the accent, the other club's in its own colour.
+      const rk = (n: number | null, side: "l" | "r") =>
         n
-          ? html`<span class="vr ${n <= 3 ? "top" : ""}"
+          ? html`<span class="vr ${n <= 3 ? `top ${side}` : ""}"
               >${n}${ordinalSuffix(n)}</span
             >`
           : html`<span></span>`;
@@ -1877,8 +1933,8 @@ export class EuroLeagueTrackerCard extends LitElement {
         lBetter,
         rBetter,
         tpl: html`<span class="vv ${lBetter ? "b" : ""}">${show(l)}</span
-          >${rk(rank(me, key))}<span class="vk">${label}</span
-          >${rk(rank(opp, key))}<span class="vv ${rBetter ? "b" : ""}"
+          >${rk(rank(me, key), "l")}<span class="vk">${label}</span
+          >${rk(rank(opp, key), "r")}<span class="vv ${rBetter ? "b" : ""}"
             >${show(r)}</span
           >`,
       };
@@ -1921,7 +1977,15 @@ export class EuroLeagueTrackerCard extends LitElement {
           >${name(code)}</span
         >${when ? html`<span class="when">${when}</span>` : nothing}
       </button>`;
-    return html`<div class="vs">
+    const oppColor = clubAccent(
+      (this._config.theme ?? "auto") as ThemeName,
+      table.colors?.[opp],
+      this.hass?.themes?.darkMode,
+    );
+    return html`<div
+      class="vs"
+      style=${oppColor ? `--elt-vs-other:${oppColor}` : ""}
+    >
       <div class="vs-teams">
         <div class="vs-side">
           ${this._crest(info(me)?.crest, me)}
@@ -2739,8 +2803,14 @@ export class EuroLeagueTrackerCompactCard extends EuroLeagueTrackerCard {
     return { columns: 12, min_columns: 6, rows, min_rows: rows };
   }
 
-  static getConfigForm() {
-    const full = EuroLeagueTrackerCard.getConfigForm();
+  static getConfigElement(): HTMLElement {
+    const el = document.createElement("euroleague-tracker-card-editor") as any;
+    el.compact = true;
+    return el;
+  }
+
+  static formSchema(hass?: any, config: Partial<CardConfig> = {}) {
+    const full = EuroLeagueTrackerCard.formSchema(hass, config);
     const keep = new Set([
       "entity",
       "second_entity",
@@ -2761,6 +2831,89 @@ export class EuroLeagueTrackerCompactCard extends EuroLeagueTrackerCard {
     const { entity, theme } = EuroLeagueTrackerCard.getStubConfig(hass);
     return { entity, theme };
   }
+}
+
+/** The visual editor: Home Assistant's own form, with team pickers built from your teams. */
+export class EuroLeagueTrackerCardEditor extends LitElement {
+  static properties = {
+    hass: { attribute: false },
+    _config: { state: true },
+  };
+
+  hass: any;
+  compact = false;
+  protected _config?: CardConfig;
+
+  setConfig(config: CardConfig): void {
+    this._config = config;
+  }
+
+  connectedCallback(): void {
+    super.connectedCallback();
+    // ha-form is loaded lazily by Home Assistant; opening a built-in card's
+    // editor once makes sure it is defined before ours renders.
+    if (!customElements.get("ha-form")) {
+      (window as any)
+        .loadCardHelpers?.()
+        .then((h: any) => h.createCardElement({ type: "entities", entities: [] }))
+        .then((c: any) => c?.constructor?.getConfigElement?.())
+        .then(() => this.requestUpdate())
+        .catch(() => undefined);
+    }
+  }
+
+  protected render() {
+    if (!this.hass || !this._config) return nothing;
+    const Card = this.compact ? EuroLeagueTrackerCompactCard : EuroLeagueTrackerCard;
+    const form = Card.formSchema(this.hass, this._config);
+    return html`<ha-form
+      .hass=${this.hass}
+      .data=${{
+        // Show the defaults as set; the compact card only has a theme of them.
+        ...(this.compact ? { theme: CARD_DEFAULTS.theme } : CARD_DEFAULTS),
+        ...this._config,
+      }}
+      .schema=${form.schema}
+      .computeLabel=${form.computeLabel}
+      @value-changed=${this._changed}
+    ></ha-form>`;
+  }
+
+  private _changed(ev: CustomEvent): void {
+    ev.stopPropagation();
+    const config: Record<string, any> = { ...ev.detail.value };
+    const states = this.hass?.states ?? {};
+    const main = states[config.entity];
+    for (const key of ["second_entity", "third_entity"]) {
+      const st = states[config[key]];
+      // Not set, the main team again, or (after the main team changed) the other competition.
+      if (
+        !config[key] ||
+        config[key] === config.entity ||
+        (main && st && leagueOf(st) !== leagueOf(main))
+      ) {
+        delete config[key];
+      }
+    }
+    if (config.third_entity && config.third_entity === config.second_entity) {
+      delete config.third_entity;
+    }
+    for (const key of ["standings_entity", "stats_entity", "team_color"]) {
+      if (!config[key]) delete config[key];
+    }
+    this._config = config as CardConfig;
+    this.dispatchEvent(
+      new CustomEvent("config-changed", {
+        detail: { config },
+        bubbles: true,
+        composed: true,
+      }),
+    );
+  }
+}
+
+if (!customElements.get("euroleague-tracker-card-editor")) {
+  customElements.define("euroleague-tracker-card-editor", EuroLeagueTrackerCardEditor);
 }
 
 if (!customElements.get("euroleague-tracker-compact-card")) {

@@ -2781,7 +2781,29 @@
      "turnovers",
      "fouls",
      "allowed"
-    ]
+    ],
+    "colors": {
+     "OLY": "#C62828",
+     "PAM": "#E5641E",
+     "PAN": "#007A33",
+     "ULK": "#13245E",
+     "DUB": "#0B2545",
+     "MAD": "#3D2B7A",
+     "RED": "#C8102E",
+     "BAR": "#A50044",
+     "PAR": "#1C1C1C",
+     "ZAL": "#006A44",
+     "PRS": "#101820",
+     "HTA": "#C8102E",
+     "IST": "#002D72",
+     "VIR": "#222222",
+     "BES": "#1A1A1A",
+     "MIL": "#D50032",
+     "MUN": "#DC052D",
+     "TEL": "#F2C200",
+     "ASV": "#00843D",
+     "BAS": "#003C82"
+    }
    },
    "roster": {
     "players": [

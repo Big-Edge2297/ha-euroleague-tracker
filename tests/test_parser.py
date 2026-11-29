@@ -472,6 +472,8 @@ def test_league_table_has_every_club_and_points_from_the_schedule():
     # Only clubs the stats table has get the full set; the card ranks with whatever is there.
     assert "scored" not in table["clubs"]["BAR"]
     assert set(table["lower_is_better"]) == {"turnovers", "fouls", "allowed"}
+    # Each club's own colour, for the other side of the Vs tab.
+    assert table["colors"]["PAN"] == "#007A33" and table["colors"]["OLY"] == "#C62828"
     assert parser.league_table({}, []) == {}
 
 

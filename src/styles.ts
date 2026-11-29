@@ -722,7 +722,8 @@ export const styles = css`
   }
   .rankbars {
     display: grid;
-    grid-template-columns: 88px 42px minmax(0, 1fr) 36px;
+    /* The label column fits the longest label ("Fouls committed") on one line. */
+    grid-template-columns: max-content 42px minmax(0, 1fr) 36px;
     gap: 8px 10px;
     align-items: center;
     font-size: 14px;
@@ -730,6 +731,7 @@ export const styles = css`
   }
   .rankbars .k {
     color: var(--elt-fg2);
+    white-space: nowrap;
   }
   .rankbars .v {
     font-weight: 700;
@@ -1396,16 +1398,21 @@ export const styles = css`
     padding: 6px 10px;
     text-align: left;
   }
+  /* The other club: no box, the ▾ says it can be changed. */
   button.vs-side {
     font: inherit;
     color: inherit;
     width: 100%;
     justify-content: flex-end;
     text-align: right;
-    background: var(--elt-surface);
-    border: 1px solid var(--elt-divider);
+    background: none;
+    border: 0;
     border-radius: 10px;
     cursor: pointer;
+  }
+  button.vs-side:focus-visible {
+    outline: 2px solid var(--elt-accent);
+    outline-offset: 2px;
   }
   .vs .plate {
     width: 40px;
@@ -1582,6 +1589,10 @@ export const styles = css`
   .vs-grid .vr.top {
     color: var(--elt-accent);
     font-weight: 700;
+  }
+  /* The other club in its own colour; without one, bold in the text colour. */
+  .vs-grid .vr.top.r {
+    color: var(--elt-vs-other, var(--elt-fg));
   }
   .roster {
     display: flex;

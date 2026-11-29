@@ -1,6 +1,6 @@
-var rt=globalThis,it=rt.ShadowRoot&&(rt.ShadyCSS===void 0||rt.ShadyCSS.nativeShadow)&&"adoptedStyleSheets"in Document.prototype&&"replace"in CSSStyleSheet.prototype,pt=Symbol(),Rt=new WeakMap,Z=class{constructor(n,e,t){if(this._$cssResult$=!0,t!==pt)throw Error("CSSResult is not constructable. Use `unsafeCSS` or `css` instead.");this.cssText=n,this.t=e}get styleSheet(){let n=this.o,e=this.t;if(it&&n===void 0){let t=e!==void 0&&e.length===1;t&&(n=Rt.get(e)),n===void 0&&((this.o=n=new CSSStyleSheet).replaceSync(this.cssText),t&&Rt.set(e,n))}return n}toString(){return this.cssText}},Mt=d=>new Z(typeof d=="string"?d:d+"",void 0,pt),dt=(d,...n)=>{let e=d.length===1?d[0]:n.reduce((t,s,a)=>t+(r=>{if(r._$cssResult$===!0)return r.cssText;if(typeof r=="number")return r;throw Error("Value passed to 'css' function must be a 'css' function result: "+r+". Use 'unsafeCSS' to pass non-literal values, but take care to ensure page security.")})(s)+d[a+1],d[0]);return new Z(e,d,pt)},Lt=(d,n)=>{if(it)d.adoptedStyleSheets=n.map(e=>e instanceof CSSStyleSheet?e:e.styleSheet);else for(let e of n){let t=document.createElement("style"),s=rt.litNonce;s!==void 0&&t.setAttribute("nonce",s),t.textContent=e.cssText,d.appendChild(t)}},ht=it?d=>d:d=>d instanceof CSSStyleSheet?(n=>{let e="";for(let t of n.cssRules)e+=t.cssText;return Mt(e)})(d):d;var{is:ce,defineProperty:pe,getOwnPropertyDescriptor:de,getOwnPropertyNames:he,getOwnPropertySymbols:me,getPrototypeOf:ue}=Object,ot=globalThis,Ot=ot.trustedTypes,ge=Ot?Ot.emptyScript:"",fe=ot.reactiveElementPolyfillSupport,K=(d,n)=>d,mt={toAttribute(d,n){switch(n){case Boolean:d=d?ge:null;break;case Object:case Array:d=d==null?d:JSON.stringify(d)}return d},fromAttribute(d,n){let e=d;switch(n){case Boolean:e=d!==null;break;case Number:e=d===null?null:Number(d);break;case Object:case Array:try{e=JSON.parse(d)}catch{e=null}}return e}},It=(d,n)=>!ce(d,n),Nt={attribute:!0,type:String,converter:mt,reflect:!1,useDefault:!1,hasChanged:It};Symbol.metadata??=Symbol("metadata"),ot.litPropertyMetadata??=new WeakMap;var P=class extends HTMLElement{static addInitializer(n){this._$Ei(),(this.l??=[]).push(n)}static get observedAttributes(){return this.finalize(),this._$Eh&&[...this._$Eh.keys()]}static createProperty(n,e=Nt){if(e.state&&(e.attribute=!1),this._$Ei(),this.prototype.hasOwnProperty(n)&&((e=Object.create(e)).wrapped=!0),this.elementProperties.set(n,e),!e.noAccessor){let t=Symbol(),s=this.getPropertyDescriptor(n,t,e);s!==void 0&&pe(this.prototype,n,s)}}static getPropertyDescriptor(n,e,t){let{get:s,set:a}=de(this.prototype,n)??{get(){return this[e]},set(r){this[e]=r}};return{get:s,set(r){let o=s?.call(this);a?.call(this,r),this.requestUpdate(n,o,t)},configurable:!0,enumerable:!0}}static getPropertyOptions(n){return this.elementProperties.get(n)??Nt}static _$Ei(){if(this.hasOwnProperty(K("elementProperties")))return;let n=ue(this);n.finalize(),n.l!==void 0&&(this.l=[...n.l]),this.elementProperties=new Map(n.elementProperties)}static finalize(){if(this.hasOwnProperty(K("finalized")))return;if(this.finalized=!0,this._$Ei(),this.hasOwnProperty(K("properties"))){let e=this.properties,t=[...he(e),...me(e)];for(let s of t)this.createProperty(s,e[s])}let n=this[Symbol.metadata];if(n!==null){let e=litPropertyMetadata.get(n);if(e!==void 0)for(let[t,s]of e)this.elementProperties.set(t,s)}this._$Eh=new Map;for(let[e,t]of this.elementProperties){let s=this._$Eu(e,t);s!==void 0&&this._$Eh.set(s,e)}this.elementStyles=this.finalizeStyles(this.styles)}static finalizeStyles(n){let e=[];if(Array.isArray(n)){let t=new Set(n.flat(1/0).reverse());for(let s of t)e.unshift(ht(s))}else n!==void 0&&e.push(ht(n));return e}static _$Eu(n,e){let t=e.attribute;return t===!1?void 0:typeof t=="string"?t:typeof n=="string"?n.toLowerCase():void 0}constructor(){super(),this._$Ep=void 0,this.isUpdatePending=!1,this.hasUpdated=!1,this._$Em=null,this._$Ev()}_$Ev(){this._$ES=new Promise(n=>this.enableUpdating=n),this._$AL=new Map,this._$E_(),this.requestUpdate(),this.constructor.l?.forEach(n=>n(this))}addController(n){(this._$EO??=new Set).add(n),this.renderRoot!==void 0&&this.isConnected&&n.hostConnected?.()}removeController(n){this._$EO?.delete(n)}_$E_(){let n=new Map,e=this.constructor.elementProperties;for(let t of e.keys())this.hasOwnProperty(t)&&(n.set(t,this[t]),delete this[t]);n.size>0&&(this._$Ep=n)}createRenderRoot(){let n=this.shadowRoot??this.attachShadow(this.constructor.shadowRootOptions);return Lt(n,this.constructor.elementStyles),n}connectedCallback(){this.renderRoot??=this.createRenderRoot(),this.enableUpdating(!0),this._$EO?.forEach(n=>n.hostConnected?.())}enableUpdating(n){}disconnectedCallback(){this._$EO?.forEach(n=>n.hostDisconnected?.())}attributeChangedCallback(n,e,t){this._$AK(n,t)}_$ET(n,e){let t=this.constructor.elementProperties.get(n),s=this.constructor._$Eu(n,t);if(s!==void 0&&t.reflect===!0){let a=(t.converter?.toAttribute!==void 0?t.converter:mt).toAttribute(e,t.type);this._$Em=n,a==null?this.removeAttribute(s):this.setAttribute(s,a),this._$Em=null}}_$AK(n,e){let t=this.constructor,s=t._$Eh.get(n);if(s!==void 0&&this._$Em!==s){let a=t.getPropertyOptions(s),r=typeof a.converter=="function"?{fromAttribute:a.converter}:a.converter?.fromAttribute!==void 0?a.converter:mt;this._$Em=s;let o=r.fromAttribute(e,a.type);this[s]=o??this._$Ej?.get(s)??o,this._$Em=null}}requestUpdate(n,e,t,s=!1,a){if(n!==void 0){let r=this.constructor;if(s===!1&&(a=this[n]),t??=r.getPropertyOptions(n),!((t.hasChanged??It)(a,e)||t.useDefault&&t.reflect&&a===this._$Ej?.get(n)&&!this.hasAttribute(r._$Eu(n,t))))return;this.C(n,e,t)}this.isUpdatePending===!1&&(this._$ES=this._$EP())}C(n,e,{useDefault:t,reflect:s,wrapped:a},r){t&&!(this._$Ej??=new Map).has(n)&&(this._$Ej.set(n,r??e??this[n]),a!==!0||r!==void 0)||(this._$AL.has(n)||(this.hasUpdated||t||(e=void 0),this._$AL.set(n,e)),s===!0&&this._$Em!==n&&(this._$Eq??=new Set).add(n))}async _$EP(){this.isUpdatePending=!0;try{await this._$ES}catch(e){Promise.reject(e)}let n=this.scheduleUpdate();return n!=null&&await n,!this.isUpdatePending}scheduleUpdate(){return this.performUpdate()}performUpdate(){if(!this.isUpdatePending)return;if(!this.hasUpdated){if(this.renderRoot??=this.createRenderRoot(),this._$Ep){for(let[s,a]of this._$Ep)this[s]=a;this._$Ep=void 0}let t=this.constructor.elementProperties;if(t.size>0)for(let[s,a]of t){let{wrapped:r}=a,o=this[s];r!==!0||this._$AL.has(s)||o===void 0||this.C(s,void 0,a,o)}}let n=!1,e=this._$AL;try{n=this.shouldUpdate(e),n?(this.willUpdate(e),this._$EO?.forEach(t=>t.hostUpdate?.()),this.update(e)):this._$EM()}catch(t){throw n=!1,this._$EM(),t}n&&this._$AE(e)}willUpdate(n){}_$AE(n){this._$EO?.forEach(e=>e.hostUpdated?.()),this.hasUpdated||(this.hasUpdated=!0,this.firstUpdated(n)),this.updated(n)}_$EM(){this._$AL=new Map,this.isUpdatePending=!1}get updateComplete(){return this.getUpdateComplete()}getUpdateComplete(){return this._$ES}shouldUpdate(n){return!0}update(n){this._$Eq&&=this._$Eq.forEach(e=>this._$ET(e,this[e])),this._$EM()}updated(n){}firstUpdated(n){}};P.elementStyles=[],P.shadowRootOptions={mode:"open"},P[K("elementProperties")]=new Map,P[K("finalized")]=new Map,fe?.({ReactiveElement:P}),(ot.reactiveElementVersions??=[]).push("2.1.2");var xt=globalThis,jt=d=>d,lt=xt.trustedTypes,Dt=lt?lt.createPolicy("lit-html",{createHTML:d=>d}):void 0,qt="$lit$",R=`lit$${Math.random().toFixed(9).slice(2)}$`,Gt="?"+R,be=`<${Gt}>`,j=document,Y=()=>j.createComment(""),J=d=>d===null||typeof d!="object"&&typeof d!="function",_t=Array.isArray,ve=d=>_t(d)||typeof d?.[Symbol.iterator]=="function",ut=`[ 	
-\f\r]`,Q=/<(?:(!--|\/[^a-zA-Z])|(\/?[a-zA-Z][^>\s]*)|(\/?$))/g,Bt=/-->/g,Ut=/>/g,N=RegExp(`>|${ut}(?:([^\\s"'>=/]+)(${ut}*=${ut}*(?:[^ 	
-\f\r"'\`<>=]|("|')|))|$)`,"g"),Ht=/'/g,Wt=/"/g,Zt=/^(?:script|style|textarea|title)$/i,yt=d=>(n,...e)=>({_$litType$:d,strings:n,values:e}),c=yt(1),B=yt(2),Pe=yt(3),D=Symbol.for("lit-noChange"),g=Symbol.for("lit-nothing"),Vt=new WeakMap,I=j.createTreeWalker(j,129);function Kt(d,n){if(!_t(d)||!d.hasOwnProperty("raw"))throw Error("invalid template strings array");return Dt!==void 0?Dt.createHTML(n):n}var $e=(d,n)=>{let e=d.length-1,t=[],s,a=n===2?"<svg>":n===3?"<math>":"",r=Q;for(let o=0;o<e;o++){let l=d[o],i,p,h=-1,u=0;for(;u<l.length&&(r.lastIndex=u,p=r.exec(l),p!==null);)u=r.lastIndex,r===Q?p[1]==="!--"?r=Bt:p[1]!==void 0?r=Ut:p[2]!==void 0?(Zt.test(p[2])&&(s=RegExp("</"+p[2],"g")),r=N):p[3]!==void 0&&(r=N):r===N?p[0]===">"?(r=s??Q,h=-1):p[1]===void 0?h=-2:(h=r.lastIndex-p[2].length,i=p[1],r=p[3]===void 0?N:p[3]==='"'?Wt:Ht):r===Wt||r===Ht?r=N:r===Bt||r===Ut?r=Q:(r=N,s=void 0);let m=r===N&&d[o+1].startsWith("/>")?" ":"";a+=r===Q?l+be:h>=0?(t.push(i),l.slice(0,h)+qt+l.slice(h)+R+m):l+R+(h===-2?o:m)}return[Kt(d,a+(d[e]||"<?>")+(n===2?"</svg>":n===3?"</math>":"")),t]},X=class d{constructor({strings:n,_$litType$:e},t){let s;this.parts=[];let a=0,r=0,o=n.length-1,l=this.parts,[i,p]=$e(n,e);if(this.el=d.createElement(i,t),I.currentNode=this.el.content,e===2||e===3){let h=this.el.content.firstChild;h.replaceWith(...h.childNodes)}for(;(s=I.nextNode())!==null&&l.length<o;){if(s.nodeType===1){if(s.hasAttributes())for(let h of s.getAttributeNames())if(h.endsWith(qt)){let u=p[r++],m=s.getAttribute(h).split(R),$=/([.?@])?(.*)/.exec(u);l.push({type:1,index:a,name:$[2],strings:m,ctor:$[1]==="."?ft:$[1]==="?"?bt:$[1]==="@"?vt:W}),s.removeAttribute(h)}else h.startsWith(R)&&(l.push({type:6,index:a}),s.removeAttribute(h));if(Zt.test(s.tagName)){let h=s.textContent.split(R),u=h.length-1;if(u>0){s.textContent=lt?lt.emptyScript:"";for(let m=0;m<u;m++)s.append(h[m],Y()),I.nextNode(),l.push({type:2,index:++a});s.append(h[u],Y())}}}else if(s.nodeType===8)if(s.data===Gt)l.push({type:2,index:a});else{let h=-1;for(;(h=s.data.indexOf(R,h+1))!==-1;)l.push({type:7,index:a}),h+=R.length-1}a++}}static createElement(n,e){let t=j.createElement("template");return t.innerHTML=n,t}};function H(d,n,e=d,t){if(n===D)return n;let s=t!==void 0?e._$Co?.[t]:e._$Cl,a=J(n)?void 0:n._$litDirective$;return s?.constructor!==a&&(s?._$AO?.(!1),a===void 0?s=void 0:(s=new a(d),s._$AT(d,e,t)),t!==void 0?(e._$Co??=[])[t]=s:e._$Cl=s),s!==void 0&&(n=H(d,s._$AS(d,n.values),s,t)),n}var gt=class{constructor(n,e){this._$AV=[],this._$AN=void 0,this._$AD=n,this._$AM=e}get parentNode(){return this._$AM.parentNode}get _$AU(){return this._$AM._$AU}u(n){let{el:{content:e},parts:t}=this._$AD,s=(n?.creationScope??j).importNode(e,!0);I.currentNode=s;let a=I.nextNode(),r=0,o=0,l=t[0];for(;l!==void 0;){if(r===l.index){let i;l.type===2?i=new tt(a,a.nextSibling,this,n):l.type===1?i=new l.ctor(a,l.name,l.strings,this,n):l.type===6&&(i=new $t(a,this,n)),this._$AV.push(i),l=t[++o]}r!==l?.index&&(a=I.nextNode(),r++)}return I.currentNode=j,s}p(n){let e=0;for(let t of this._$AV)t!==void 0&&(t.strings!==void 0?(t._$AI(n,t,e),e+=t.strings.length-2):t._$AI(n[e])),e++}},tt=class d{get _$AU(){return this._$AM?._$AU??this._$Cv}constructor(n,e,t,s){this.type=2,this._$AH=g,this._$AN=void 0,this._$AA=n,this._$AB=e,this._$AM=t,this.options=s,this._$Cv=s?.isConnected??!0}get parentNode(){let n=this._$AA.parentNode,e=this._$AM;return e!==void 0&&n?.nodeType===11&&(n=e.parentNode),n}get startNode(){return this._$AA}get endNode(){return this._$AB}_$AI(n,e=this){n=H(this,n,e),J(n)?n===g||n==null||n===""?(this._$AH!==g&&this._$AR(),this._$AH=g):n!==this._$AH&&n!==D&&this._(n):n._$litType$!==void 0?this.$(n):n.nodeType!==void 0?this.T(n):ve(n)?this.k(n):this._(n)}O(n){return this._$AA.parentNode.insertBefore(n,this._$AB)}T(n){this._$AH!==n&&(this._$AR(),this._$AH=this.O(n))}_(n){this._$AH!==g&&J(this._$AH)?this._$AA.nextSibling.data=n:this.T(j.createTextNode(n)),this._$AH=n}$(n){let{values:e,_$litType$:t}=n,s=typeof t=="number"?this._$AC(n):(t.el===void 0&&(t.el=X.createElement(Kt(t.h,t.h[0]),this.options)),t);if(this._$AH?._$AD===s)this._$AH.p(e);else{let a=new gt(s,this),r=a.u(this.options);a.p(e),this.T(r),this._$AH=a}}_$AC(n){let e=Vt.get(n.strings);return e===void 0&&Vt.set(n.strings,e=new X(n)),e}k(n){_t(this._$AH)||(this._$AH=[],this._$AR());let e=this._$AH,t,s=0;for(let a of n)s===e.length?e.push(t=new d(this.O(Y()),this.O(Y()),this,this.options)):t=e[s],t._$AI(a),s++;s<e.length&&(this._$AR(t&&t._$AB.nextSibling,s),e.length=s)}_$AR(n=this._$AA.nextSibling,e){for(this._$AP?.(!1,!0,e);n!==this._$AB;){let t=jt(n).nextSibling;jt(n).remove(),n=t}}setConnected(n){this._$AM===void 0&&(this._$Cv=n,this._$AP?.(n))}},W=class{get tagName(){return this.element.tagName}get _$AU(){return this._$AM._$AU}constructor(n,e,t,s,a){this.type=1,this._$AH=g,this._$AN=void 0,this.element=n,this.name=e,this._$AM=s,this.options=a,t.length>2||t[0]!==""||t[1]!==""?(this._$AH=Array(t.length-1).fill(new String),this.strings=t):this._$AH=g}_$AI(n,e=this,t,s){let a=this.strings,r=!1;if(a===void 0)n=H(this,n,e,0),r=!J(n)||n!==this._$AH&&n!==D,r&&(this._$AH=n);else{let o=n,l,i;for(n=a[0],l=0;l<a.length-1;l++)i=H(this,o[t+l],e,l),i===D&&(i=this._$AH[l]),r||=!J(i)||i!==this._$AH[l],i===g?n=g:n!==g&&(n+=(i??"")+a[l+1]),this._$AH[l]=i}r&&!s&&this.j(n)}j(n){n===g?this.element.removeAttribute(this.name):this.element.setAttribute(this.name,n??"")}},ft=class extends W{constructor(){super(...arguments),this.type=3}j(n){this.element[this.name]=n===g?void 0:n}},bt=class extends W{constructor(){super(...arguments),this.type=4}j(n){this.element.toggleAttribute(this.name,!!n&&n!==g)}},vt=class extends W{constructor(n,e,t,s,a){super(n,e,t,s,a),this.type=5}_$AI(n,e=this){if((n=H(this,n,e,0)??g)===D)return;let t=this._$AH,s=n===g&&t!==g||n.capture!==t.capture||n.once!==t.once||n.passive!==t.passive,a=n!==g&&(t===g||s);s&&this.element.removeEventListener(this.name,this,t),a&&this.element.addEventListener(this.name,this,n),this._$AH=n}handleEvent(n){typeof this._$AH=="function"?this._$AH.call(this.options?.host??this.element,n):this._$AH.handleEvent(n)}},$t=class{constructor(n,e,t){this.element=n,this.type=6,this._$AN=void 0,this._$AM=e,this.options=t}get _$AU(){return this._$AM._$AU}_$AI(n){H(this,n)}};var xe=xt.litHtmlPolyfillSupport;xe?.(X,tt),(xt.litHtmlVersions??=[]).push("3.3.3");var Qt=(d,n,e)=>{let t=e?.renderBefore??n,s=t._$litPart$;if(s===void 0){let a=e?.renderBefore??null;t._$litPart$=s=new tt(n.insertBefore(Y(),a),a,void 0,e??{})}return s._$AI(d),s};var wt=globalThis,M=class extends P{constructor(){super(...arguments),this.renderOptions={host:this},this._$Do=void 0}createRenderRoot(){let n=super.createRenderRoot();return this.renderOptions.renderBefore??=n.firstChild,n}update(n){let e=this.render();this.hasUpdated||(this.renderOptions.isConnected=this.isConnected),super.update(n),this._$Do=Qt(e,this.renderRoot,this.renderOptions)}connectedCallback(){super.connectedCallback(),this._$Do?.setConnected(!0)}disconnectedCallback(){super.disconnectedCallback(),this._$Do?.setConnected(!1)}render(){return D}};M._$litElement$=!0,M.finalized=!0,wt.litElementHydrateSupport?.({LitElement:M});var _e=wt.litElementPolyfillSupport;_e?.({LitElement:M});(wt.litElementVersions??=[]).push("4.2.2");function T(d){return d%100>=11&&d%100<=13?"th":{1:"st",2:"nd",3:"rd"}[d%10]??"th"}function kt(d){let n=/^[A-Z](\d{4})$/.exec(d??"");if(!n)return d??"";let e=Number(n[1]);return`${e}-${String((e+1)%100).padStart(2,"0")}`}function et(d){return d!==d.toUpperCase()?d:d.toLowerCase().replace(/(^|[\s\-/(])(\p{L})/gu,(n,e,t)=>e+t.toUpperCase())}function E(d){return typeof d!="number"?"\u2013":d>0?`+${d}`:`${d}`.replace("-","\u2212")}function Yt(d,n){let[e,t,s]=new Intl.DateTimeFormat("en-CA",{year:"numeric",month:"2-digit",day:"2-digit",timeZone:n}).format(d).split("-").map(Number);return Date.UTC(e,t-1,s)/864e5}function Jt(d,n,e){let t=new Date(d),s=(t.getTime()-n.getTime())/1e3;if(Number.isNaN(s)||s<0)return"";if(s<90)return"in a minute";if(s<3600)return`in ${Math.round(s/60)} minutes`;if(s<12*3600){let r=Math.round(s/3600);return r===1?"in an hour":`in ${r} hours`}let a=Yt(t,e)-Yt(n,e);return a<=0?"today":a===1?"tomorrow":`in ${a} days`}var Xt=dt`
+var it=globalThis,ot=it.ShadowRoot&&(it.ShadyCSS===void 0||it.ShadyCSS.nativeShadow)&&"adoptedStyleSheets"in Document.prototype&&"replace"in CSSStyleSheet.prototype,ft=Symbol(),Dt=new WeakMap,Z=class{constructor(n,e,t){if(this._$cssResult$=!0,t!==ft)throw Error("CSSResult is not constructable. Use `unsafeCSS` or `css` instead.");this.cssText=n,this.t=e}get styleSheet(){let n=this.o,e=this.t;if(ot&&n===void 0){let t=e!==void 0&&e.length===1;t&&(n=Dt.get(e)),n===void 0&&((this.o=n=new CSSStyleSheet).replaceSync(this.cssText),t&&Dt.set(e,n))}return n}toString(){return this.cssText}},Ut=d=>new Z(typeof d=="string"?d:d+"",void 0,ft),bt=(d,...n)=>{let e=d.length===1?d[0]:n.reduce((t,s,a)=>t+(r=>{if(r._$cssResult$===!0)return r.cssText;if(typeof r=="number")return r;throw Error("Value passed to 'css' function must be a 'css' function result: "+r+". Use 'unsafeCSS' to pass non-literal values, but take care to ensure page security.")})(s)+d[a+1],d[0]);return new Z(e,d,ft)},Bt=(d,n)=>{if(ot)d.adoptedStyleSheets=n.map(e=>e instanceof CSSStyleSheet?e:e.styleSheet);else for(let e of n){let t=document.createElement("style"),s=it.litNonce;s!==void 0&&t.setAttribute("nonce",s),t.textContent=e.cssText,d.appendChild(t)}},vt=ot?d=>d:d=>d instanceof CSSStyleSheet?(n=>{let e="";for(let t of n.cssRules)e+=t.cssText;return Ut(e)})(d):d;var{is:be,defineProperty:ve,getOwnPropertyDescriptor:$e,getOwnPropertyNames:xe,getOwnPropertySymbols:_e,getPrototypeOf:ye}=Object,lt=globalThis,Ht=lt.trustedTypes,we=Ht?Ht.emptyScript:"",ke=lt.reactiveElementPolyfillSupport,K=(d,n)=>d,$t={toAttribute(d,n){switch(n){case Boolean:d=d?we:null;break;case Object:case Array:d=d==null?d:JSON.stringify(d)}return d},fromAttribute(d,n){let e=d;switch(n){case Boolean:e=d!==null;break;case Number:e=d===null?null:Number(d);break;case Object:case Array:try{e=JSON.parse(d)}catch{e=null}}return e}},Vt=(d,n)=>!be(d,n),Wt={attribute:!0,type:String,converter:$t,reflect:!1,useDefault:!1,hasChanged:Vt};Symbol.metadata??=Symbol("metadata"),lt.litPropertyMetadata??=new WeakMap;var P=class extends HTMLElement{static addInitializer(n){this._$Ei(),(this.l??=[]).push(n)}static get observedAttributes(){return this.finalize(),this._$Eh&&[...this._$Eh.keys()]}static createProperty(n,e=Wt){if(e.state&&(e.attribute=!1),this._$Ei(),this.prototype.hasOwnProperty(n)&&((e=Object.create(e)).wrapped=!0),this.elementProperties.set(n,e),!e.noAccessor){let t=Symbol(),s=this.getPropertyDescriptor(n,t,e);s!==void 0&&ve(this.prototype,n,s)}}static getPropertyDescriptor(n,e,t){let{get:s,set:a}=$e(this.prototype,n)??{get(){return this[e]},set(r){this[e]=r}};return{get:s,set(r){let o=s?.call(this);a?.call(this,r),this.requestUpdate(n,o,t)},configurable:!0,enumerable:!0}}static getPropertyOptions(n){return this.elementProperties.get(n)??Wt}static _$Ei(){if(this.hasOwnProperty(K("elementProperties")))return;let n=ye(this);n.finalize(),n.l!==void 0&&(this.l=[...n.l]),this.elementProperties=new Map(n.elementProperties)}static finalize(){if(this.hasOwnProperty(K("finalized")))return;if(this.finalized=!0,this._$Ei(),this.hasOwnProperty(K("properties"))){let e=this.properties,t=[...xe(e),..._e(e)];for(let s of t)this.createProperty(s,e[s])}let n=this[Symbol.metadata];if(n!==null){let e=litPropertyMetadata.get(n);if(e!==void 0)for(let[t,s]of e)this.elementProperties.set(t,s)}this._$Eh=new Map;for(let[e,t]of this.elementProperties){let s=this._$Eu(e,t);s!==void 0&&this._$Eh.set(s,e)}this.elementStyles=this.finalizeStyles(this.styles)}static finalizeStyles(n){let e=[];if(Array.isArray(n)){let t=new Set(n.flat(1/0).reverse());for(let s of t)e.unshift(vt(s))}else n!==void 0&&e.push(vt(n));return e}static _$Eu(n,e){let t=e.attribute;return t===!1?void 0:typeof t=="string"?t:typeof n=="string"?n.toLowerCase():void 0}constructor(){super(),this._$Ep=void 0,this.isUpdatePending=!1,this.hasUpdated=!1,this._$Em=null,this._$Ev()}_$Ev(){this._$ES=new Promise(n=>this.enableUpdating=n),this._$AL=new Map,this._$E_(),this.requestUpdate(),this.constructor.l?.forEach(n=>n(this))}addController(n){(this._$EO??=new Set).add(n),this.renderRoot!==void 0&&this.isConnected&&n.hostConnected?.()}removeController(n){this._$EO?.delete(n)}_$E_(){let n=new Map,e=this.constructor.elementProperties;for(let t of e.keys())this.hasOwnProperty(t)&&(n.set(t,this[t]),delete this[t]);n.size>0&&(this._$Ep=n)}createRenderRoot(){let n=this.shadowRoot??this.attachShadow(this.constructor.shadowRootOptions);return Bt(n,this.constructor.elementStyles),n}connectedCallback(){this.renderRoot??=this.createRenderRoot(),this.enableUpdating(!0),this._$EO?.forEach(n=>n.hostConnected?.())}enableUpdating(n){}disconnectedCallback(){this._$EO?.forEach(n=>n.hostDisconnected?.())}attributeChangedCallback(n,e,t){this._$AK(n,t)}_$ET(n,e){let t=this.constructor.elementProperties.get(n),s=this.constructor._$Eu(n,t);if(s!==void 0&&t.reflect===!0){let a=(t.converter?.toAttribute!==void 0?t.converter:$t).toAttribute(e,t.type);this._$Em=n,a==null?this.removeAttribute(s):this.setAttribute(s,a),this._$Em=null}}_$AK(n,e){let t=this.constructor,s=t._$Eh.get(n);if(s!==void 0&&this._$Em!==s){let a=t.getPropertyOptions(s),r=typeof a.converter=="function"?{fromAttribute:a.converter}:a.converter?.fromAttribute!==void 0?a.converter:$t;this._$Em=s;let o=r.fromAttribute(e,a.type);this[s]=o??this._$Ej?.get(s)??o,this._$Em=null}}requestUpdate(n,e,t,s=!1,a){if(n!==void 0){let r=this.constructor;if(s===!1&&(a=this[n]),t??=r.getPropertyOptions(n),!((t.hasChanged??Vt)(a,e)||t.useDefault&&t.reflect&&a===this._$Ej?.get(n)&&!this.hasAttribute(r._$Eu(n,t))))return;this.C(n,e,t)}this.isUpdatePending===!1&&(this._$ES=this._$EP())}C(n,e,{useDefault:t,reflect:s,wrapped:a},r){t&&!(this._$Ej??=new Map).has(n)&&(this._$Ej.set(n,r??e??this[n]),a!==!0||r!==void 0)||(this._$AL.has(n)||(this.hasUpdated||t||(e=void 0),this._$AL.set(n,e)),s===!0&&this._$Em!==n&&(this._$Eq??=new Set).add(n))}async _$EP(){this.isUpdatePending=!0;try{await this._$ES}catch(e){Promise.reject(e)}let n=this.scheduleUpdate();return n!=null&&await n,!this.isUpdatePending}scheduleUpdate(){return this.performUpdate()}performUpdate(){if(!this.isUpdatePending)return;if(!this.hasUpdated){if(this.renderRoot??=this.createRenderRoot(),this._$Ep){for(let[s,a]of this._$Ep)this[s]=a;this._$Ep=void 0}let t=this.constructor.elementProperties;if(t.size>0)for(let[s,a]of t){let{wrapped:r}=a,o=this[s];r!==!0||this._$AL.has(s)||o===void 0||this.C(s,void 0,a,o)}}let n=!1,e=this._$AL;try{n=this.shouldUpdate(e),n?(this.willUpdate(e),this._$EO?.forEach(t=>t.hostUpdate?.()),this.update(e)):this._$EM()}catch(t){throw n=!1,this._$EM(),t}n&&this._$AE(e)}willUpdate(n){}_$AE(n){this._$EO?.forEach(e=>e.hostUpdated?.()),this.hasUpdated||(this.hasUpdated=!0,this.firstUpdated(n)),this.updated(n)}_$EM(){this._$AL=new Map,this.isUpdatePending=!1}get updateComplete(){return this.getUpdateComplete()}getUpdateComplete(){return this._$ES}shouldUpdate(n){return!0}update(n){this._$Eq&&=this._$Eq.forEach(e=>this._$ET(e,this[e])),this._$EM()}updated(n){}firstUpdated(n){}};P.elementStyles=[],P.shadowRootOptions={mode:"open"},P[K("elementProperties")]=new Map,P[K("finalized")]=new Map,ke?.({ReactiveElement:P}),(lt.reactiveElementVersions??=[]).push("2.1.2");var St=globalThis,qt=d=>d,ct=St.trustedTypes,Gt=ct?ct.createPolicy("lit-html",{createHTML:d=>d}):void 0,Xt="$lit$",L=`lit$${Math.random().toFixed(9).slice(2)}$`,te="?"+L,Ae=`<${te}>`,j=document,Y=()=>j.createComment(""),J=d=>d===null||typeof d!="object"&&typeof d!="function",zt=Array.isArray,Se=d=>zt(d)||typeof d?.[Symbol.iterator]=="function",xt=`[ 	
+\f\r]`,Q=/<(?:(!--|\/[^a-zA-Z])|(\/?[a-zA-Z][^>\s]*)|(\/?$))/g,Zt=/-->/g,Kt=/>/g,N=RegExp(`>|${xt}(?:([^\\s"'>=/]+)(${xt}*=${xt}*(?:[^ 	
+\f\r"'\`<>=]|("|')|))|$)`,"g"),Qt=/'/g,Yt=/"/g,ee=/^(?:script|style|textarea|title)$/i,Tt=d=>(n,...e)=>({_$litType$:d,strings:n,values:e}),c=Tt(1),U=Tt(2),je=Tt(3),D=Symbol.for("lit-noChange"),g=Symbol.for("lit-nothing"),Jt=new WeakMap,I=j.createTreeWalker(j,129);function se(d,n){if(!zt(d)||!d.hasOwnProperty("raw"))throw Error("invalid template strings array");return Gt!==void 0?Gt.createHTML(n):n}var ze=(d,n)=>{let e=d.length-1,t=[],s,a=n===2?"<svg>":n===3?"<math>":"",r=Q;for(let o=0;o<e;o++){let l=d[o],i,p,m=-1,u=0;for(;u<l.length&&(r.lastIndex=u,p=r.exec(l),p!==null);)u=r.lastIndex,r===Q?p[1]==="!--"?r=Zt:p[1]!==void 0?r=Kt:p[2]!==void 0?(ee.test(p[2])&&(s=RegExp("</"+p[2],"g")),r=N):p[3]!==void 0&&(r=N):r===N?p[0]===">"?(r=s??Q,m=-1):p[1]===void 0?m=-2:(m=r.lastIndex-p[2].length,i=p[1],r=p[3]===void 0?N:p[3]==='"'?Yt:Qt):r===Yt||r===Qt?r=N:r===Zt||r===Kt?r=Q:(r=N,s=void 0);let h=r===N&&d[o+1].startsWith("/>")?" ":"";a+=r===Q?l+Ae:m>=0?(t.push(i),l.slice(0,m)+Xt+l.slice(m)+L+h):l+L+(m===-2?o:h)}return[se(d,a+(d[e]||"<?>")+(n===2?"</svg>":n===3?"</math>":"")),t]},X=class d{constructor({strings:n,_$litType$:e},t){let s;this.parts=[];let a=0,r=0,o=n.length-1,l=this.parts,[i,p]=ze(n,e);if(this.el=d.createElement(i,t),I.currentNode=this.el.content,e===2||e===3){let m=this.el.content.firstChild;m.replaceWith(...m.childNodes)}for(;(s=I.nextNode())!==null&&l.length<o;){if(s.nodeType===1){if(s.hasAttributes())for(let m of s.getAttributeNames())if(m.endsWith(Xt)){let u=p[r++],h=s.getAttribute(m).split(L),v=/([.?@])?(.*)/.exec(u);l.push({type:1,index:a,name:v[2],strings:h,ctor:v[1]==="."?yt:v[1]==="?"?wt:v[1]==="@"?kt:W}),s.removeAttribute(m)}else m.startsWith(L)&&(l.push({type:6,index:a}),s.removeAttribute(m));if(ee.test(s.tagName)){let m=s.textContent.split(L),u=m.length-1;if(u>0){s.textContent=ct?ct.emptyScript:"";for(let h=0;h<u;h++)s.append(m[h],Y()),I.nextNode(),l.push({type:2,index:++a});s.append(m[u],Y())}}}else if(s.nodeType===8)if(s.data===te)l.push({type:2,index:a});else{let m=-1;for(;(m=s.data.indexOf(L,m+1))!==-1;)l.push({type:7,index:a}),m+=L.length-1}a++}}static createElement(n,e){let t=j.createElement("template");return t.innerHTML=n,t}};function H(d,n,e=d,t){if(n===D)return n;let s=t!==void 0?e._$Co?.[t]:e._$Cl,a=J(n)?void 0:n._$litDirective$;return s?.constructor!==a&&(s?._$AO?.(!1),a===void 0?s=void 0:(s=new a(d),s._$AT(d,e,t)),t!==void 0?(e._$Co??=[])[t]=s:e._$Cl=s),s!==void 0&&(n=H(d,s._$AS(d,n.values),s,t)),n}var _t=class{constructor(n,e){this._$AV=[],this._$AN=void 0,this._$AD=n,this._$AM=e}get parentNode(){return this._$AM.parentNode}get _$AU(){return this._$AM._$AU}u(n){let{el:{content:e},parts:t}=this._$AD,s=(n?.creationScope??j).importNode(e,!0);I.currentNode=s;let a=I.nextNode(),r=0,o=0,l=t[0];for(;l!==void 0;){if(r===l.index){let i;l.type===2?i=new tt(a,a.nextSibling,this,n):l.type===1?i=new l.ctor(a,l.name,l.strings,this,n):l.type===6&&(i=new At(a,this,n)),this._$AV.push(i),l=t[++o]}r!==l?.index&&(a=I.nextNode(),r++)}return I.currentNode=j,s}p(n){let e=0;for(let t of this._$AV)t!==void 0&&(t.strings!==void 0?(t._$AI(n,t,e),e+=t.strings.length-2):t._$AI(n[e])),e++}},tt=class d{get _$AU(){return this._$AM?._$AU??this._$Cv}constructor(n,e,t,s){this.type=2,this._$AH=g,this._$AN=void 0,this._$AA=n,this._$AB=e,this._$AM=t,this.options=s,this._$Cv=s?.isConnected??!0}get parentNode(){let n=this._$AA.parentNode,e=this._$AM;return e!==void 0&&n?.nodeType===11&&(n=e.parentNode),n}get startNode(){return this._$AA}get endNode(){return this._$AB}_$AI(n,e=this){n=H(this,n,e),J(n)?n===g||n==null||n===""?(this._$AH!==g&&this._$AR(),this._$AH=g):n!==this._$AH&&n!==D&&this._(n):n._$litType$!==void 0?this.$(n):n.nodeType!==void 0?this.T(n):Se(n)?this.k(n):this._(n)}O(n){return this._$AA.parentNode.insertBefore(n,this._$AB)}T(n){this._$AH!==n&&(this._$AR(),this._$AH=this.O(n))}_(n){this._$AH!==g&&J(this._$AH)?this._$AA.nextSibling.data=n:this.T(j.createTextNode(n)),this._$AH=n}$(n){let{values:e,_$litType$:t}=n,s=typeof t=="number"?this._$AC(n):(t.el===void 0&&(t.el=X.createElement(se(t.h,t.h[0]),this.options)),t);if(this._$AH?._$AD===s)this._$AH.p(e);else{let a=new _t(s,this),r=a.u(this.options);a.p(e),this.T(r),this._$AH=a}}_$AC(n){let e=Jt.get(n.strings);return e===void 0&&Jt.set(n.strings,e=new X(n)),e}k(n){zt(this._$AH)||(this._$AH=[],this._$AR());let e=this._$AH,t,s=0;for(let a of n)s===e.length?e.push(t=new d(this.O(Y()),this.O(Y()),this,this.options)):t=e[s],t._$AI(a),s++;s<e.length&&(this._$AR(t&&t._$AB.nextSibling,s),e.length=s)}_$AR(n=this._$AA.nextSibling,e){for(this._$AP?.(!1,!0,e);n!==this._$AB;){let t=qt(n).nextSibling;qt(n).remove(),n=t}}setConnected(n){this._$AM===void 0&&(this._$Cv=n,this._$AP?.(n))}},W=class{get tagName(){return this.element.tagName}get _$AU(){return this._$AM._$AU}constructor(n,e,t,s,a){this.type=1,this._$AH=g,this._$AN=void 0,this.element=n,this.name=e,this._$AM=s,this.options=a,t.length>2||t[0]!==""||t[1]!==""?(this._$AH=Array(t.length-1).fill(new String),this.strings=t):this._$AH=g}_$AI(n,e=this,t,s){let a=this.strings,r=!1;if(a===void 0)n=H(this,n,e,0),r=!J(n)||n!==this._$AH&&n!==D,r&&(this._$AH=n);else{let o=n,l,i;for(n=a[0],l=0;l<a.length-1;l++)i=H(this,o[t+l],e,l),i===D&&(i=this._$AH[l]),r||=!J(i)||i!==this._$AH[l],i===g?n=g:n!==g&&(n+=(i??"")+a[l+1]),this._$AH[l]=i}r&&!s&&this.j(n)}j(n){n===g?this.element.removeAttribute(this.name):this.element.setAttribute(this.name,n??"")}},yt=class extends W{constructor(){super(...arguments),this.type=3}j(n){this.element[this.name]=n===g?void 0:n}},wt=class extends W{constructor(){super(...arguments),this.type=4}j(n){this.element.toggleAttribute(this.name,!!n&&n!==g)}},kt=class extends W{constructor(n,e,t,s,a){super(n,e,t,s,a),this.type=5}_$AI(n,e=this){if((n=H(this,n,e,0)??g)===D)return;let t=this._$AH,s=n===g&&t!==g||n.capture!==t.capture||n.once!==t.once||n.passive!==t.passive,a=n!==g&&(t===g||s);s&&this.element.removeEventListener(this.name,this,t),a&&this.element.addEventListener(this.name,this,n),this._$AH=n}handleEvent(n){typeof this._$AH=="function"?this._$AH.call(this.options?.host??this.element,n):this._$AH.handleEvent(n)}},At=class{constructor(n,e,t){this.element=n,this.type=6,this._$AN=void 0,this._$AM=e,this.options=t}get _$AU(){return this._$AM._$AU}_$AI(n){H(this,n)}};var Te=St.litHtmlPolyfillSupport;Te?.(X,tt),(St.litHtmlVersions??=[]).push("3.3.3");var ne=(d,n,e)=>{let t=e?.renderBefore??n,s=t._$litPart$;if(s===void 0){let a=e?.renderBefore??null;t._$litPart$=s=new tt(n.insertBefore(Y(),a),a,void 0,e??{})}return s._$AI(d),s};var Et=globalThis,F=class extends P{constructor(){super(...arguments),this.renderOptions={host:this},this._$Do=void 0}createRenderRoot(){let n=super.createRenderRoot();return this.renderOptions.renderBefore??=n.firstChild,n}update(n){let e=this.render();this.hasUpdated||(this.renderOptions.isConnected=this.isConnected),super.update(n),this._$Do=ne(e,this.renderRoot,this.renderOptions)}connectedCallback(){super.connectedCallback(),this._$Do?.setConnected(!0)}disconnectedCallback(){super.disconnectedCallback(),this._$Do?.setConnected(!1)}render(){return D}};F._$litElement$=!0,F.finalized=!0,Et.litElementHydrateSupport?.({LitElement:F});var Ee=Et.litElementPolyfillSupport;Ee?.({LitElement:F});(Et.litElementVersions??=[]).push("4.2.2");function T(d){return d%100>=11&&d%100<=13?"th":{1:"st",2:"nd",3:"rd"}[d%10]??"th"}function Ct(d){let n=/^[A-Z](\d{4})$/.exec(d??"");if(!n)return d??"";let e=Number(n[1]);return`${e}-${String((e+1)%100).padStart(2,"0")}`}function et(d){return d!==d.toUpperCase()?d:d.toLowerCase().replace(/(^|[\s\-/(])(\p{L})/gu,(n,e,t)=>e+t.toUpperCase())}function E(d){return typeof d!="number"?"\u2013":d>0?`+${d}`:`${d}`.replace("-","\u2212")}function ae(d,n){let[e,t,s]=new Intl.DateTimeFormat("en-CA",{year:"numeric",month:"2-digit",day:"2-digit",timeZone:n}).format(d).split("-").map(Number);return Date.UTC(e,t-1,s)/864e5}function re(d,n,e){let t=new Date(d),s=(t.getTime()-n.getTime())/1e3;if(Number.isNaN(s)||s<0)return"";if(s<90)return"in a minute";if(s<3600)return`in ${Math.round(s/60)} minutes`;if(s<12*3600){let r=Math.round(s/3600);return r===1?"in an hour":`in ${r} hours`}let a=ae(t,e)-ae(n,e);return a<=0?"today":a===1?"tomorrow":`in ${a} days`}var ie=bt`
   :host {
     display: block;
     container-type: inline-size;
@@ -722,7 +722,8 @@ var rt=globalThis,it=rt.ShadowRoot&&(rt.ShadyCSS===void 0||rt.ShadyCSS.nativeSha
   }
   .rankbars {
     display: grid;
-    grid-template-columns: 88px 42px minmax(0, 1fr) 36px;
+    /* The label column fits the longest label ("Fouls committed") on one line. */
+    grid-template-columns: max-content 42px minmax(0, 1fr) 36px;
     gap: 8px 10px;
     align-items: center;
     font-size: 14px;
@@ -730,6 +731,7 @@ var rt=globalThis,it=rt.ShadowRoot&&(rt.ShadyCSS===void 0||rt.ShadyCSS.nativeSha
   }
   .rankbars .k {
     color: var(--elt-fg2);
+    white-space: nowrap;
   }
   .rankbars .v {
     font-weight: 700;
@@ -1396,16 +1398,21 @@ var rt=globalThis,it=rt.ShadowRoot&&(rt.ShadyCSS===void 0||rt.ShadyCSS.nativeSha
     padding: 6px 10px;
     text-align: left;
   }
+  /* The other club: no box, the ▾ says it can be changed. */
   button.vs-side {
     font: inherit;
     color: inherit;
     width: 100%;
     justify-content: flex-end;
     text-align: right;
-    background: var(--elt-surface);
-    border: 1px solid var(--elt-divider);
+    background: none;
+    border: 0;
     border-radius: 10px;
     cursor: pointer;
+  }
+  button.vs-side:focus-visible {
+    outline: 2px solid var(--elt-accent);
+    outline-offset: 2px;
   }
   .vs .plate {
     width: 40px;
@@ -1582,6 +1589,10 @@ var rt=globalThis,it=rt.ShadowRoot&&(rt.ShadyCSS===void 0||rt.ShadyCSS.nativeSha
   .vs-grid .vr.top {
     color: var(--elt-accent);
     font-weight: 700;
+  }
+  /* The other club in its own colour; without one, bold in the text colour. */
+  .vs-grid .vr.top.r {
+    color: var(--elt-vs-other, var(--elt-fg));
   }
   .roster {
     display: flex;
@@ -1809,7 +1820,7 @@ var rt=globalThis,it=rt.ShadowRoot&&(rt.ShadyCSS===void 0||rt.ShadyCSS.nativeSha
     padding: 12px;
     font-size: 14px;
   }
-`;function st(d){let n=/^#?([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(d.trim());if(!n)return null;let e=n[1];e.length===3&&(e=e.split("").map(s=>s+s).join(""));let t=parseInt(e,16);return[t>>16&255,t>>8&255,t&255]}function St(d){let n=st(d);if(!n)return .2;let[e,t,s]=n.map(a=>{let r=a/255;return r<=.03928?r/12.92:((r+.055)/1.055)**2.4});return .2126*e+.7152*t+.0722*s}function ct(d){let n=St(d),e=1.05/(n+.05),t=(n+.05)/.0625;return e>=t?"#FFFFFF":"#111111"}function V(d,n){let e=st(d)??[128,128,128];return`rgba(${e[0]}, ${e[1]}, ${e[2]}, ${n})`}function se(d,n,e){let t=st(d)??[128,128,128],s=st(n)??[128,128,128];return`#${t.map((r,o)=>Math.round(r+(s[o]-r)*e)).map(r=>r.toString(16).padStart(2,"0")).join("")}`}function ye(d,n){return(Math.max(d,n)+.05)/(Math.min(d,n)+.05)}function At(d,n){if(!st(d))return d;let e=n<.5,t=e?"#FFFFFF":"#000000",s=St(d),a=(e?s<.05:s>.7)?4.5:3;for(let r=0;r<=20;r++){let o=r?se(d,t,r*.05):d;if(ye(St(o),n)>=a)return o.toUpperCase()}return t}var te=.012,ee=1;function ne(d,n,e){let t={"--elt-crest-plate":"rgba(255, 255, 255, 0.92)","--elt-win-bg":"#2E7D32","--elt-win-fg":"#FFFFFF","--elt-zone-playoffs":"#3F63A8","--elt-zone-playin":"#93681C","--elt-zone-fg":"#FFFFFF"};switch(d){case"dark":{let s=At(n,te);return{...t,"--elt-bg":"#1C1C1C","--elt-fg":"#E8E8E8","--elt-fg2":"#A8A8A8","--elt-muted":"#6E6E6E","--elt-surface":"#262626","--elt-divider":"#333333","--elt-loss-bg":"#424242","--elt-loss-fg":"#E0E0E0","--elt-bar-other":"#5A5A5A","--elt-other":"#5B8DEF","--elt-surface-solid":"#262626","--elt-accent":s,"--elt-accent-fg":ct(s)}}case"light":{let s=At(n,ee);return{...t,"--elt-crest-plate":"transparent","--elt-bg":"#FFFFFF","--elt-fg":"#1F1F1F","--elt-fg2":"#5C5C5C","--elt-muted":"#8A8A8A","--elt-surface":"#F2F2F2","--elt-divider":"#E3E3E3","--elt-loss-bg":"#DDDDDD","--elt-loss-fg":"#333333","--elt-bar-other":"#C7C7C7","--elt-other":"#2F6BD9","--elt-surface-solid":"#F2F2F2","--elt-accent":s,"--elt-accent-fg":ct(s)}}case"team":{let s=ct(n);return{...t,"--elt-bg":n,"--elt-fg":s,"--elt-fg2":V(s,.8),"--elt-muted":V(s,.55),"--elt-surface":V(s,.12),"--elt-divider":V(s,.22),"--elt-loss-bg":V(s,.22),"--elt-loss-fg":s,"--elt-win-bg":s,"--elt-win-fg":n,"--elt-bar-other":V(s,.3),"--elt-other":s==="#FFFFFF"?"rgba(0, 0, 0, 0.38)":"rgba(255, 255, 255, 0.55)","--elt-surface-solid":se(n,s,.12),"--elt-accent":s,"--elt-accent-fg":n}}default:{let s=e===void 0?n:At(n,e?te:ee);return{...t,"--elt-bg":"var(--ha-card-background, var(--card-background-color, #fff))","--elt-fg":"var(--primary-text-color, #212121)","--elt-fg2":"var(--secondary-text-color, #727272)","--elt-muted":"var(--disabled-text-color, #9e9e9e)","--elt-surface":"color-mix(in srgb, var(--primary-text-color, #212121) 7%, transparent)","--elt-divider":"var(--divider-color, rgba(0,0,0,.12))","--elt-loss-bg":"color-mix(in srgb, var(--primary-text-color, #212121) 20%, transparent)","--elt-loss-fg":"var(--primary-text-color, #212121)","--elt-bar-other":"color-mix(in srgb, var(--primary-text-color, #212121) 30%, transparent)","--elt-other":"var(--info-color, #2F6BD9)","--elt-surface-solid":"color-mix(in srgb, var(--primary-text-color, #212121) 7%, var(--ha-card-background, var(--card-background-color, #fff)))","--elt-accent":s,"--elt-accent-fg":ct(s)}}}}var we=(()=>{try{return new URL(import.meta.url).searchParams.get("v")??"dev"}catch{return"dev"}})(),ke="Data provided by the EuroLeague API",ae=["PI","PO","FF"],Ae={entity:"Team (game sensor)",second_entity:"Second team (optional)",third_entity:"Third team (optional)",view:"What to show",theme:"Theme",team_color:"Team colour (hex, optional)",play_by_play_rows:"Play-by-play rows",standings_rows:"Standings rows",standings_entity:"Standings sensor (optional, found automatically)",stats_entity:"Stats sensor (optional, found automatically)",show_shot_chart:"Show the shot chart after a game",show_round_tab:"Show the Round tab",animations:"Animate baskets and wins"},q={points:"Points",rebounds:"Rebounds",assists:"Assists",steals:"Steals",turnovers:"Turnovers",blocks:"Blocks",pir:"PIR",fg2_pct:"2P%",fg3_pct:"3P%",ft_pct:"FT%",fta:"FT attempted",fouls:"Fouls",fouls_drawn:"Fouls drawn"},re=8,ie=[["points","PTS"],["rebounds","REB"],["assists","AST"],["pir","PIR"]],Se=10,oe=[["rim","At the rim"],["paint","Paint"],["mid_range","Mid-range"],["corner_three","Corner three"],["above_break_three","Above-break three"]],le=d=>d.split(/\s+/).filter(Boolean).map(n=>n[0]).slice(0,2).join("").toUpperCase(),L=class extends M{constructor(){super(...arguments);this._tab="game";this._statsTab="team";this._standingsTab="bracket";this._pulse=null;this._confetti=!1;this._round=null;this._broken=new Set;this._vsCode=null;this._vsOpen=!1;this._rosterSort="pir";this._rosterAll=!1;this._team=null;this._onFormScroll=e=>{let t=e.currentTarget;t.classList.toggle("more",t.scrollLeft>2)};this._moreInfo=()=>this._moreInfoFor(this._entity)}setConfig(e){if(!e||!e.entity)throw new Error("Choose the game sensor created by EuroLeague Tracker (entity).");this._config={view:"tabs",theme:"auto",play_by_play_rows:4,show_shot_chart:!0,show_round_tab:!0,...e},this._config.view&&this._config.view!=="tabs"&&(this._tab=this._config.view)}getCardSize(){return this._tab==="standings"||this._tab==="stats"?12:this._tab==="round"?9:8}getGridOptions(){return{columns:12,min_columns:6,rows:"auto"}}static getConfigForm(){let e=t=>({select:{mode:"dropdown",options:t.map(([s,a])=>({value:s,label:a}))}});return{schema:[{name:"entity",required:!0,selector:{entity:{domain:"sensor",integration:"euroleague_tracker"}}},{type:"grid",name:"",schema:[{name:"second_entity",selector:{entity:{domain:"sensor",integration:"euroleague_tracker"}}},{name:"third_entity",selector:{entity:{domain:"sensor",integration:"euroleague_tracker"}}}]},{type:"grid",name:"",schema:[{name:"view",selector:e([["tabs","Tabs: game, standings, stats, round"],["game","Game only"],["standings","Standings only"],["stats","Stats only"],["round","Round scoreboard only"]])},{name:"theme",selector:e([["auto","Follow Home Assistant theme"],["dark","Dark"],["light","Light"],["team","Team colours"]])}]},{name:"team_color",selector:{text:{}}},{type:"grid",name:"",schema:[{name:"play_by_play_rows",selector:{number:{min:0,max:10,mode:"box"}}},{name:"standings_rows",selector:{number:{min:4,max:20,mode:"box"}}}]},{type:"grid",name:"",schema:[{name:"show_shot_chart",selector:{boolean:{}}},{name:"show_round_tab",selector:{boolean:{}}},{name:"animations",selector:{boolean:{}}}]},{name:"standings_entity",selector:{entity:{domain:"sensor",integration:"euroleague_tracker"}}},{name:"stats_entity",selector:{entity:{domain:"sensor",integration:"euroleague_tracker"}}}],computeLabel:t=>Ae[t.name]??t.name}}static getStubConfig(e){return{entity:Object.keys(e?.states??{}).find(s=>{let a=e.states[s].attributes??{};return s.startsWith("sensor.")&&String(a.attribution??"").startsWith(ke)&&"game_code"in a})??"",view:"tabs",theme:"auto"}}willUpdate(e){let t=e.get("hass");if(!t||!this.hass||!this._config)return;let s=t.states?.[this._entity],a=this.hass.states[this._entity];if(!s||!a||s===a||!this._animate())return;let r=s.attributes??{},o=a.attributes??{};if(r.game_code!==o.game_code)return;let l=(o.team_score??0)-(r.team_score??0);a.state==="IN"&&l>0&&l<=3&&(this._pulse=l,clearTimeout(this._pulseTimer),this._pulseTimer=setTimeout(()=>this._pulse=null,1200)),s.state==="IN"&&a.state==="POST"&&o.team_winner===!0&&(this._confetti=!0,clearTimeout(this._confettiTimer),this._confettiTimer=setTimeout(()=>this._confetti=!1,2400))}_animate(){return this._config.animations===!1?!1:!(typeof window.matchMedia=="function"&&window.matchMedia("(prefers-reduced-motion: reduce)").matches)}updated(e){if(super.updated?.(e),e.has("_statsTab")||e.has("_tab")||e.has("_config")){let t=this.renderRoot?.querySelector?.(".fscroll");t&&(t.scrollLeft=t.scrollWidth)}}disconnectedCallback(){super.disconnectedCallback(),clearTimeout(this._tick),clearTimeout(this._pulseTimer),clearTimeout(this._confettiTimer)}shouldUpdate(e){if(!e.has("hass")||e.size>1)return!0;let t=e.get("hass");return t?[...this._teams(),this._standingsId(),this._statsId()].some(s=>s&&t.states[s]!==this.hass.states[s]):!0}_state(e){return e?this.hass?.states?.[e]:void 0}_teams(){let e=[this._config.entity,this._config.second_entity,this._config.third_entity],t=[];for(let s of e)s&&!t.includes(s)&&(s===this._config.entity||this._state(s))&&t.push(s);return t}get _entity(){let e=this._teams();return this._team&&e.includes(this._team)?this._team:this._defaultTeam(e)}_defaultTeam(e){if(e.length<2)return this._config.entity;let t=e.find(a=>this._state(a)?.state==="IN");return t||(e.map(a=>({id:a,s:this._state(a)})).filter(a=>a.s?.state==="PRE"&&a.s.attributes?.date).sort((a,r)=>Date.parse(a.s.attributes.date)-Date.parse(r.s.attributes.date))[0]?.id??this._config.entity)}_findSibling(e,t){let a=`${this._entity.replace(/_game$/,"")}${e}`;if(this._state(a))return a;let r=this._state(this._entity)?.attributes?.team_abbr;return Object.keys(this.hass?.states??{}).find(o=>{let l=this.hass.states[o].attributes??{};return o.startsWith("sensor.")&&t in l&&l.team_abbr===r&&l.competition!==void 0})}_standingsId(){return(this._entity===this._config.entity?this._config.standings_entity:void 0)||this._findSibling("_standings_position","table")}_statsId(){return(this._entity===this._config.entity?this._config.stats_entity:void 0)||this._findSibling("_season_stats","per_game")}_teamColor(e){let t=this._config.team_color||e.team_color||e.team_colors?.[0];return/^#[0-9a-f]{3,8}$/i.test(String(t??""))?t:"#C62828"}_locale(){let e=this.hass?.locale?.language||this.hass?.language||"en",t=this.hass?.locale?.time_zone==="local"?void 0:this.hass?.config?.time_zone,s=this.hass?.locale?.time_format;return{lang:e,tz:t,hour12:s==="12"?!0:s==="24"?!1:void 0}}_kickoffIn(e){if(!e.date)return e.kickoff_in??"";let t=new Date,s=Date.parse(e.date)-t.getTime();return clearTimeout(this._tick),s>0&&s<36e5&&this.isConnected&&(this._tick=window.setTimeout(()=>this.requestUpdate(),6e4)),Jt(e.date,t,this._locale().tz)||(e.kickoff_in??"")}_fmtDay(e){let{lang:t,tz:s}=this._locale();return new Intl.DateTimeFormat(t,{weekday:"short",day:"numeric",month:"short",timeZone:s}).format(new Date(e))}_fmtTime(e){let{lang:t,tz:s,hour12:a}=this._locale();return new Intl.DateTimeFormat(t,{hour:"numeric",minute:"2-digit",timeZone:s,hour12:a}).format(new Date(e))}_crest(e,t,s="crest"){return!e||this._broken.has(e)?c`<div class="crest-fallback" role="img" aria-label=${t}>
+`;function st(d){let n=/^#?([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(d.trim());if(!n)return null;let e=n[1];e.length===3&&(e=e.split("").map(s=>s+s).join(""));let t=parseInt(e,16);return[t>>16&255,t>>8&255,t&255]}function Pt(d){let n=st(d);if(!n)return .2;let[e,t,s]=n.map(a=>{let r=a/255;return r<=.03928?r/12.92:((r+.055)/1.055)**2.4});return .2126*e+.7152*t+.0722*s}function pt(d){let n=Pt(d),e=1.05/(n+.05),t=(n+.05)/.0625;return e>=t?"#FFFFFF":"#111111"}function V(d,n){let e=st(d)??[128,128,128];return`rgba(${e[0]}, ${e[1]}, ${e[2]}, ${n})`}function oe(d,n,e){let t=st(d)??[128,128,128],s=st(n)??[128,128,128];return`#${t.map((r,o)=>Math.round(r+(s[o]-r)*e)).map(r=>r.toString(16).padStart(2,"0")).join("")}`}function Ce(d,n){return(Math.max(d,n)+.05)/(Math.min(d,n)+.05)}function dt(d,n,e=3){if(!st(d))return d;let t=n<.5,s=t?"#FFFFFF":"#000000",a=Pt(d),r=Math.max(e,(t?a<.05:a>.7)?4.5:3);for(let o=0;o<=20;o++){let l=o?oe(d,s,o*.05):d;if(Ce(Pt(l),n)>=r)return l.toUpperCase()}return s}var ht=.012,mt=1;function le(d,n,e){let t={"--elt-crest-plate":"rgba(255, 255, 255, 0.92)","--elt-win-bg":"#2E7D32","--elt-win-fg":"#FFFFFF","--elt-zone-playoffs":"#3F63A8","--elt-zone-playin":"#93681C","--elt-zone-fg":"#FFFFFF"};switch(d){case"dark":{let s=dt(n,ht);return{...t,"--elt-bg":"#1C1C1C","--elt-fg":"#E8E8E8","--elt-fg2":"#A8A8A8","--elt-muted":"#6E6E6E","--elt-surface":"#262626","--elt-divider":"#333333","--elt-loss-bg":"#424242","--elt-loss-fg":"#E0E0E0","--elt-bar-other":"#5A5A5A","--elt-other":"#5B8DEF","--elt-surface-solid":"#262626","--elt-accent":s,"--elt-accent-fg":pt(s)}}case"light":{let s=dt(n,mt);return{...t,"--elt-crest-plate":"transparent","--elt-bg":"#FFFFFF","--elt-fg":"#1F1F1F","--elt-fg2":"#5C5C5C","--elt-muted":"#8A8A8A","--elt-surface":"#F2F2F2","--elt-divider":"#E3E3E3","--elt-loss-bg":"#DDDDDD","--elt-loss-fg":"#333333","--elt-bar-other":"#C7C7C7","--elt-other":"#2F6BD9","--elt-surface-solid":"#F2F2F2","--elt-accent":s,"--elt-accent-fg":pt(s)}}case"team":{let s=pt(n);return{...t,"--elt-bg":n,"--elt-fg":s,"--elt-fg2":V(s,.8),"--elt-muted":V(s,.55),"--elt-surface":V(s,.12),"--elt-divider":V(s,.22),"--elt-loss-bg":V(s,.22),"--elt-loss-fg":s,"--elt-win-bg":s,"--elt-win-fg":n,"--elt-bar-other":V(s,.3),"--elt-other":s==="#FFFFFF"?"rgba(0, 0, 0, 0.38)":"rgba(255, 255, 255, 0.55)","--elt-surface-solid":oe(n,s,.12),"--elt-accent":s,"--elt-accent-fg":n}}default:{let s=e===void 0?n:dt(n,e?ht:mt);return{...t,"--elt-bg":"var(--ha-card-background, var(--card-background-color, #fff))","--elt-fg":"var(--primary-text-color, #212121)","--elt-fg2":"var(--secondary-text-color, #727272)","--elt-muted":"var(--disabled-text-color, #9e9e9e)","--elt-surface":"color-mix(in srgb, var(--primary-text-color, #212121) 7%, transparent)","--elt-divider":"var(--divider-color, rgba(0,0,0,.12))","--elt-loss-bg":"color-mix(in srgb, var(--primary-text-color, #212121) 20%, transparent)","--elt-loss-fg":"var(--primary-text-color, #212121)","--elt-bar-other":"color-mix(in srgb, var(--primary-text-color, #212121) 30%, transparent)","--elt-other":"var(--info-color, #2F6BD9)","--elt-surface-solid":"color-mix(in srgb, var(--primary-text-color, #212121) 7%, var(--ha-card-background, var(--card-background-color, #fff)))","--elt-accent":s,"--elt-accent-fg":pt(s)}}}}function ce(d,n,e){if(!n||d==="team")return;let t=s=>dt(n,s,4.5);return d==="dark"?t(ht):d==="light"?t(mt):e===void 0?n:t(e?ht:mt)}var Pe=(()=>{try{return new URL(import.meta.url).searchParams.get("v")??"dev"}catch{return"dev"}})(),Fe="Data provided by the EuroLeague API",Ft="euroleague_tracker",Rt={view:"tabs",theme:"auto",play_by_play_rows:4,show_shot_chart:!0,show_round_tab:!0,animations:!0};function pe(d){return Object.values(d?.states??{}).filter(n=>{let e=n?.entity_id??"";if(!e.startsWith("sensor."))return!1;let t=d.entities?.[e];if(t?.platform)return t.platform===Ft&&t.translation_key==="game";let s=n.attributes??{};return String(s.attribution??"").startsWith(Fe)&&"game_code"in s})}var nt=d=>String(d?.attributes?.league??d?.attributes?.competition??"").toUpperCase(),de=["PI","PO","FF"],Re={entity:"Team",second_entity:"Second team (optional)",third_entity:"Third team (optional)",view:"What to show",theme:"Theme",team_color:"Team colour (hex, optional)",play_by_play_rows:"Play-by-play rows",standings_rows:"Standings rows",standings_entity:"Standings sensor (optional, found automatically)",stats_entity:"Stats sensor (optional, found automatically)",show_shot_chart:"Show the shot chart after a game",show_round_tab:"Show the Round tab",animations:"Animate baskets and wins"},q={points:"Points",rebounds:"Rebounds",assists:"Assists",steals:"Steals",turnovers:"Turnovers",blocks:"Blocks",pir:"PIR",fg2_pct:"2P%",fg3_pct:"3P%",ft_pct:"FT%",fta:"FT attempted",fouls:"Fouls committed",fouls_drawn:"Fouls drawn"},he=8,me=[["points","PTS"],["rebounds","REB"],["assists","AST"],["pir","PIR"]],Me=10,ue=[["rim","At the rim"],["paint","Paint"],["mid_range","Mid-range"],["corner_three","Corner three"],["above_break_three","Above-break three"]],ge=d=>d.split(/\s+/).filter(Boolean).map(n=>n[0]).slice(0,2).join("").toUpperCase(),R=class extends F{constructor(){super(...arguments);this._tab="game";this._statsTab="team";this._standingsTab="bracket";this._pulse=null;this._confetti=!1;this._round=null;this._broken=new Set;this._vsCode=null;this._vsOpen=!1;this._rosterSort="pir";this._rosterAll=!1;this._team=null;this._onFormScroll=e=>{let t=e.currentTarget;t.classList.toggle("more",t.scrollLeft>2)};this._moreInfo=()=>this._moreInfoFor(this._entity)}setConfig(e){if(!e||!e.entity)throw new Error("Choose the game sensor created by EuroLeague Tracker (entity).");this._config={...Rt,...e},this._config.view&&this._config.view!=="tabs"&&(this._tab=this._config.view)}getCardSize(){return this._tab==="standings"||this._tab==="stats"?12:this._tab==="round"?9:8}getGridOptions(){return{columns:12,min_columns:6,rows:"auto"}}static formSchema(e,t={}){let s=h=>({select:{mode:"dropdown",options:h.map(([v,b])=>({value:v,label:b}))}}),a={entity:{domain:"sensor",integration:Ft}},r=e?pe(e):[],l=new Map(r.map(h=>[h.entity_id,h])).get(t.entity??""),i=new Set(r.map(nt)),p=h=>{let v=h.attributes??{},b=v.team_name??v.friendly_name??h.entity_id;return i.size>1&&v.competition?`${b} \xB7 ${v.competition}`:b},m=h=>{if(!r.length)return a;let v=r;if(h!=="entity"){let f=h==="second_entity"?t.third_entity:t.second_entity;v=r.filter(w=>w.entity_id!==t.entity&&w.entity_id!==f&&(!l||nt(w)===nt(l)))}let b=v.map(f=>({value:f.entity_id,label:p(f)})).sort((f,w)=>f.label.localeCompare(w.label)),$=t[h];if($&&!b.some(f=>f.value===$)){let f=e.states[$];b.push({value:$,label:f?`${p(f)} (another competition)`:$})}return{select:{mode:"dropdown",options:b}}},u=h=>{let v=e?.entities;if(!v)return a;let b=v[t.entity??""]?.device_id,$=Object.values(v).filter(f=>f.platform===Ft&&f.translation_key===h&&(!b||f.device_id===b)).map(f=>f.entity_id);return $.length?{entity:{domain:"sensor",include_entities:$}}:a};return{schema:[{name:"entity",required:!0,selector:m("entity")},{type:"grid",name:"",schema:[{name:"second_entity",selector:m("second_entity")},{name:"third_entity",selector:m("third_entity")}]},{type:"grid",name:"",schema:[{name:"view",selector:s([["tabs","Tabs: game, standings, stats, round"],["game","Game only"],["standings","Standings only"],["stats","Stats only"],["round","Round scoreboard only"]])},{name:"theme",selector:s([["auto","Follow Home Assistant theme"],["dark","Dark"],["light","Light"],["team","Team colours"]])}]},{name:"team_color",selector:{text:{}}},{type:"grid",name:"",schema:[{name:"play_by_play_rows",selector:{number:{min:0,max:10,mode:"box"}}},{name:"standings_rows",selector:{number:{min:4,max:20,mode:"box"}}}]},{type:"grid",name:"",schema:[{name:"show_shot_chart",selector:{boolean:{}}},{name:"show_round_tab",selector:{boolean:{}}},{name:"animations",selector:{boolean:{}}}]},{name:"standings_entity",selector:u("standings")},{name:"stats_entity",selector:u("stats")}],computeLabel:h=>Re[h.name]??h.name}}static getConfigElement(){return document.createElement("euroleague-tracker-card-editor")}static getStubConfig(e){return{entity:pe(e)[0]?.entity_id??"",view:"tabs",theme:"auto",show_shot_chart:!0,show_round_tab:!0,animations:!0}}willUpdate(e){let t=e.get("hass");if(!t||!this.hass||!this._config)return;let s=t.states?.[this._entity],a=this.hass.states[this._entity];if(!s||!a||s===a||!this._animate())return;let r=s.attributes??{},o=a.attributes??{};if(r.game_code!==o.game_code)return;let l=(o.team_score??0)-(r.team_score??0);a.state==="IN"&&l>0&&l<=3&&(this._pulse=l,clearTimeout(this._pulseTimer),this._pulseTimer=setTimeout(()=>this._pulse=null,1200)),s.state==="IN"&&a.state==="POST"&&o.team_winner===!0&&(this._confetti=!0,clearTimeout(this._confettiTimer),this._confettiTimer=setTimeout(()=>this._confetti=!1,2400))}_animate(){return this._config.animations===!1?!1:!(typeof window.matchMedia=="function"&&window.matchMedia("(prefers-reduced-motion: reduce)").matches)}updated(e){if(super.updated?.(e),e.has("_statsTab")||e.has("_tab")||e.has("_config")){let t=this.renderRoot?.querySelector?.(".fscroll");t&&(t.scrollLeft=t.scrollWidth)}}disconnectedCallback(){super.disconnectedCallback(),clearTimeout(this._tick),clearTimeout(this._pulseTimer),clearTimeout(this._confettiTimer)}shouldUpdate(e){if(!e.has("hass")||e.size>1)return!0;let t=e.get("hass");return t?[...this._teams(),this._standingsId(),this._statsId()].some(s=>s&&t.states[s]!==this.hass.states[s]):!0}_state(e){return e?this.hass?.states?.[e]:void 0}_teams(){let e=[this._config.entity,this._config.second_entity,this._config.third_entity],t=[];for(let s of e)s&&!t.includes(s)&&(s===this._config.entity||this._state(s))&&t.push(s);return t}get _entity(){let e=this._teams();return this._team&&e.includes(this._team)?this._team:this._defaultTeam(e)}_defaultTeam(e){return this._config.entity}_findSibling(e,t){let a=`${this._entity.replace(/_game$/,"")}${e}`;if(this._state(a))return a;let r=this._state(this._entity)?.attributes?.team_abbr;return Object.keys(this.hass?.states??{}).find(o=>{let l=this.hass.states[o].attributes??{};return o.startsWith("sensor.")&&t in l&&l.team_abbr===r&&l.competition!==void 0})}_standingsId(){return(this._entity===this._config.entity?this._config.standings_entity:void 0)||this._findSibling("_standings_position","table")}_statsId(){return(this._entity===this._config.entity?this._config.stats_entity:void 0)||this._findSibling("_season_stats","per_game")}_teamColor(e){let t=this._config.team_color||e.team_color||e.team_colors?.[0];return/^#[0-9a-f]{3,8}$/i.test(String(t??""))?t:"#C62828"}_locale(){let e=this.hass?.locale?.language||this.hass?.language||"en",t=this.hass?.locale?.time_zone==="local"?void 0:this.hass?.config?.time_zone,s=this.hass?.locale?.time_format;return{lang:e,tz:t,hour12:s==="12"?!0:s==="24"?!1:void 0}}_kickoffIn(e){if(!e.date)return e.kickoff_in??"";let t=new Date,s=Date.parse(e.date)-t.getTime();return clearTimeout(this._tick),s>0&&s<36e5&&this.isConnected&&(this._tick=window.setTimeout(()=>this.requestUpdate(),6e4)),re(e.date,t,this._locale().tz)||(e.kickoff_in??"")}_fmtDay(e){let{lang:t,tz:s}=this._locale();return new Intl.DateTimeFormat(t,{weekday:"short",day:"numeric",month:"short",timeZone:s}).format(new Date(e))}_fmtTime(e){let{lang:t,tz:s,hour12:a}=this._locale();return new Intl.DateTimeFormat(t,{hour:"numeric",minute:"2-digit",timeZone:s,hour12:a}).format(new Date(e))}_crest(e,t,s="crest"){return!e||this._broken.has(e)?c`<div class="crest-fallback" role="img" aria-label=${t}>
         ${t}
       </div>`:c`<span class="plate ${s?"":"small"}"
       ><img
@@ -1826,14 +1837,14 @@ var rt=globalThis,it=rt.ShadowRoot&&(rt.ShadyCSS===void 0||rt.ShadyCSS.nativeSha
       ${e.map(s=>c`<span class="chip ${s} ${t?"small":""}">${s}</span>`)}
     </span>`:g}render(){if(!this._config||!this.hass)return g;let e=this._state(this._entity);if(!e)return c`<ha-card
         ><div class="warning">Entity not found: ${this._entity}</div></ha-card
-      >`;let t=e.attributes??{},s=this._config.theme??"auto",a=ne(s,this._teamColor(t),this.hass?.themes?.darkMode),r=Object.entries(a).map(([i,p])=>`${i}:${p}`).join(";"),o=this._config.view==="tabs"?this._tab:this._config.view??"game",l=this._teams();return this._config.view==="compact"&&l.length>1?c`<ha-card style=${r} class="compact-card multi"
-        >${this._compactOrder(l).map(i=>{let p=this._state(i);if(!p)return g;let h=()=>this._moreInfoFor(i);return c`<div
+      >`;let t=e.attributes??{},s=this._config.theme??"auto",a=le(s,this._teamColor(t),this.hass?.themes?.darkMode),r=Object.entries(a).map(([i,p])=>`${i}:${p}`).join(";"),o=this._config.view==="tabs"?this._tab:this._config.view??"game",l=this._teams();return this._config.view==="compact"&&l.length>1?c`<ha-card style=${r} class="compact-card multi"
+        >${this._compactOrder(l).map(i=>{let p=this._state(i);if(!p)return g;let m=()=>this._moreInfoFor(i);return c`<div
             class="compact-row"
             tabindex="0"
             role="button"
             aria-label=${`${p.attributes?.team_name??"Game"}: more details`}
-            @click=${h}
-            @keydown=${u=>(u.key==="Enter"||u.key===" ")&&h()}
+            @click=${m}
+            @keydown=${u=>(u.key==="Enter"||u.key===" ")&&m()}
           >
             ${this._renderCompact(p.state,p.attributes??{})}
           </div>`})}</ha-card
@@ -1896,7 +1907,7 @@ var rt=globalThis,it=rt.ShadowRoot&&(rt.ShadyCSS===void 0||rt.ShadyCSS.nativeSha
       >`}else r=c`<span class="pill countdown">${this._kickoffIn(t)}</span>`;return c`
       <div class="head">
         <span class="eyebrow"
-          >${ae.includes(t.phase_code)&&a?a:`${s}${a?` \xB7 ${a}`:""}`}</span
+          >${de.includes(t.phase_code)&&a?a:`${s}${a?` \xB7 ${a}`:""}`}</span
         >
         ${r}
       </div>
@@ -1910,39 +1921,39 @@ var rt=globalThis,it=rt.ShadowRoot&&(rt.ShadyCSS===void 0||rt.ShadyCSS.nativeSha
       ${e==="POST"&&this._config.show_shot_chart!==!1?this._renderShots(t):g}
       ${e==="POST"?this._renderOfficials(t):g}
       ${this._renderFoot(e,t)}
-    `}_side(e,t){return{code:e[`${t}_abbr`],name:e[`${t}_name`],logo:e[`${t}_logo`],record:e[`${t}_record`],position:e[`${t}_position`],homeaway:e[`${t}_homeaway`],score:e[`${t}_score`],seed:e[`${t}_seed`]}}_renderMatchup(e,t){let s=this._side(t,"team"),a=this._side(t,"opponent"),[r,o]=s.homeaway==="away"?[a,s]:[s,a],l=h=>{if(h.seed&&ae.includes(t.phase_code)){let u=`${h.seed}${T(h.seed)} seed`;return t.neutral_site?u:[u,h.homeaway==="home"?"Home":"Away"].join(" \xB7 ")}return e==="PRE"?[h.position?`${h.position}${T(h.position)}`:null,h.record].filter(Boolean).join(" \xB7 "):[h.record,h.homeaway==="home"?"Home":"Away"].filter(Boolean).join(" \xB7 ")},i=h=>c`<div class="team">
-        ${this._crest(h.logo,h.code)}
-        <div class="team-name" title=${h.name}>${h.name}</div>
-        <div class="team-sub">${l(h)}</div>
+    `}_side(e,t){return{code:e[`${t}_abbr`],name:e[`${t}_name`],logo:e[`${t}_logo`],record:e[`${t}_record`],position:e[`${t}_position`],homeaway:e[`${t}_homeaway`],score:e[`${t}_score`],seed:e[`${t}_seed`]}}_renderMatchup(e,t){let s=this._side(t,"team"),a=this._side(t,"opponent"),[r,o]=s.homeaway==="away"?[a,s]:[s,a],l=m=>{if(m.seed&&de.includes(t.phase_code)){let u=`${m.seed}${T(m.seed)} seed`;return t.neutral_site?u:[u,m.homeaway==="home"?"Home":"Away"].join(" \xB7 ")}return e==="PRE"?[m.position?`${m.position}${T(m.position)}`:null,m.record].filter(Boolean).join(" \xB7 "):[m.record,m.homeaway==="home"?"Home":"Away"].filter(Boolean).join(" \xB7 ")},i=m=>c`<div class="team">
+        ${this._crest(m.logo,m.code)}
+        <div class="team-name" title=${m.name}>${m.name}</div>
+        <div class="team-sub">${l(m)}</div>
       </div>`,p;if(e==="PRE"&&t.date)p=c`<div class="when">
         <span class="day">${this._fmtDay(t.date)}</span>
         <span class="time">${this._fmtTime(t.date)}</span>
-      </div>`;else{let h=r.score??0,u=o.score??0,m=r===s?"left":"right",$=f=>this._pulse&&f===m?"pop":"";p=c`<div
+      </div>`;else{let m=r.score??0,u=o.score??0,h=r===s?"left":"right",v=b=>this._pulse&&b===h?"pop":"";p=c`<div
         class="score"
-        aria-label=${`${r.name} ${h}, ${o.name} ${u}`}
+        aria-label=${`${r.name} ${m}, ${o.name} ${u}`}
       >
-        <span class="${h<u?"trailing":""} ${$("left")}">${h}</span
+        <span class="${m<u?"trailing":""} ${v("left")}">${m}</span
         ><span class="sep">–</span
-        ><span class="${u<h?"trailing":""} ${$("right")}">${u}</span>
-        ${this._pulse?c`<span class="plus ${m}" aria-hidden="true">+${this._pulse}</span>`:g}
+        ><span class="${u<m?"trailing":""} ${v("right")}">${u}</span>
+        ${this._pulse?c`<span class="plus ${h}" aria-hidden="true">+${this._pulse}</span>`:g}
       </div>`}return c`<div class="matchup">
       ${i(r)}${p}${i(o)}
-    </div>`}_renderQuarters(e,t){let s=t.quarter_scores;if(!s?.team?.length&&!s?.opponent?.length)return g;let a=Math.max(4,s.team?.length??0,s.opponent?.length??0),r=Array.from({length:a},(u,m)=>m<4?`Q${m+1}`:a>5?`OT${m-3}`:"OT"),o=e==="IN"?(t.quarter??0)-1:-1,l=this._side(t,"team"),i=this._side(t,"opponent"),p=l.homeaway==="away"?[[i,s.opponent],[l,s.team]]:[[l,s.team],[i,s.opponent]],h=`grid-template-columns: 1.3fr repeat(${a}, minmax(0, 1fr))`;return c`<div class="panel quarters" style=${h}>
+    </div>`}_renderQuarters(e,t){let s=t.quarter_scores;if(!s?.team?.length&&!s?.opponent?.length)return g;let a=Math.max(4,s.team?.length??0,s.opponent?.length??0),r=Array.from({length:a},(u,h)=>h<4?`Q${h+1}`:a>5?`OT${h-3}`:"OT"),o=e==="IN"?(t.quarter??0)-1:-1,l=this._side(t,"team"),i=this._side(t,"opponent"),p=l.homeaway==="away"?[[i,s.opponent],[l,s.team]]:[[l,s.team],[i,s.opponent]],m=`grid-template-columns: 1.3fr repeat(${a}, minmax(0, 1fr))`;return c`<div class="panel quarters" style=${m}>
       <span></span>
-      ${r.map((u,m)=>c`<span class="label ${m===o?"current":""}">${u}</span>`)}
-      ${p.map(([u,m])=>c`<span class="name">${u.code}</span> ${r.map(($,f)=>m?.[f]===void 0||m?.[f]===null?c`<span class="empty">–</span>`:c`<span class=${f===o?"current":""}
-                    >${m[f]}</span
+      ${r.map((u,h)=>c`<span class="label ${h===o?"current":""}">${u}</span>`)}
+      ${p.map(([u,h])=>c`<span class="name">${u.code}</span> ${r.map((v,b)=>h?.[b]===void 0||h?.[b]===null?c`<span class="empty">–</span>`:c`<span class=${b===o?"current":""}
+                    >${h[b]}</span
                   >`)}`)}
-    </div>`}_renderPreCompare(e){let t=this._state(this._standingsId())?.attributes?.table??[],s=y=>t.find(k=>k.code===y)??{},a=this._side(e,"team"),r=this._side(e,"opponent"),[o,l]=a.homeaway==="away"?[r,a]:[a,r],i=s(o.code),p=s(l.code),h=i.last5??(o===a?e.team_form:e.opponent_form),u=p.last5??(l===a?e.team_form:e.opponent_form);if(!h&&!t.length)return g;let m=(y,k)=>y==null||k==null||y===k?["",""]:y>k?["lead","trail"]:["trail","lead"],$=y=>{let k=/^(\d+)-(\d+)$/.exec(y??"");if(!k)return null;let w=Number(k[1])+Number(k[2]);return w?Number(k[1])/w:null},f=y=>(Array.isArray(y)?y:String(y??"").split("")).filter(k=>k==="W").length,x=m(h?f(h):null,u?f(u):null),b=m($(i.home_record),$(p.away_record)),A=m($(i.last10),$(p.last10)),_=m(i.point_diff??null,p.point_diff??null);return c`<div class="panel compare">
-      <span class=${x[0]}>${this._form(h)}</span
+    </div>`}_renderPreCompare(e){let t=this._state(this._standingsId())?.attributes?.table??[],s=y=>t.find(A=>A.code===y)??{},a=this._side(e,"team"),r=this._side(e,"opponent"),[o,l]=a.homeaway==="away"?[r,a]:[a,r],i=s(o.code),p=s(l.code),m=i.last5??(o===a?e.team_form:e.opponent_form),u=p.last5??(l===a?e.team_form:e.opponent_form);if(!m&&!t.length)return g;let h=(y,A)=>y==null||A==null||y===A?["",""]:y>A?["lead","trail"]:["trail","lead"],v=y=>{let A=/^(\d+)-(\d+)$/.exec(y??"");if(!A)return null;let k=Number(A[1])+Number(A[2]);return k?Number(A[1])/k:null},b=y=>(Array.isArray(y)?y:String(y??"").split("")).filter(A=>A==="W").length,$=h(m?b(m):null,u?b(u):null),f=h(v(i.home_record),v(p.away_record)),w=h(v(i.last10),v(p.last10)),_=h(i.point_diff??null,p.point_diff??null);return c`<div class="panel compare">
+      <span class=${$[0]}>${this._form(m)}</span
       ><span class="mid">Last 5</span
-      ><span class="r ${x[1]}">${this._form(u)}</span>
-      ${t.length?c`<span class=${b[0]}>${i.home_record??"\u2013"}</span
+      ><span class="r ${$[1]}">${this._form(u)}</span>
+      ${t.length?c`<span class=${f[0]}>${i.home_record??"\u2013"}</span
               ><span class="mid">Home / Away</span
-              ><span class="r ${b[1]}">${p.away_record??"\u2013"}</span>
-              <span class=${A[0]}>${i.last10??"\u2013"}</span
+              ><span class="r ${f[1]}">${p.away_record??"\u2013"}</span>
+              <span class=${w[0]}>${i.last10??"\u2013"}</span
               ><span class="mid">Last 10</span
-              ><span class="r ${A[1]}">${p.last10??"\u2013"}</span>
+              ><span class="r ${w[1]}">${p.last10??"\u2013"}</span>
               <span class=${_[0]}>${E(i.point_diff)}</span
               ><span class="mid">Point diff</span
               ><span class="r ${_[1]}">${E(p.point_diff)}</span>`:g}
@@ -1977,7 +1988,7 @@ var rt=globalThis,it=rt.ShadowRoot&&(rt.ShadyCSS===void 0||rt.ShadyCSS.nativeSha
     </div>`}_renderBars(e){let t=e.game_stats?.team,s=e.game_stats?.opponent;if(!t||!s)return g;let r=[["2P%",t.fg2_pct,s.fg2_pct,`${t.fg2} vs ${s.fg2}`,1],["3P%",t.fg3_pct,s.fg3_pct,`${t.fg3} vs ${s.fg3}`,1],["FT%",t.ft_pct,s.ft_pct,`${t.ft} vs ${s.ft}`,1],["Rebounds",t.rebounds,s.rebounds,"",0],["Assists",t.assists,s.assists,"",0],["Turnovers",t.turnovers,s.turnovers,"",0]].filter(([,o,l])=>typeof o=="number"&&typeof l=="number");return r.length?c`<div>
       <div class="section-title">${e.team_abbr} vs ${e.opponent_abbr}</div>
       <div class="bars">
-        ${r.map(([o,l,i,p,h])=>{let u=l+i>0?100*l/(l+i):50;return c`<span class="l">${l.toFixed(h)}</span>
+        ${r.map(([o,l,i,p,m])=>{let u=l+i>0?100*l/(l+i):50;return c`<span class="l">${l.toFixed(m)}</span>
             <div title=${p}>
               <div class="bar-label">${o}</div>
               <div class="bar">
@@ -1985,40 +1996,40 @@ var rt=globalThis,it=rt.ShadowRoot&&(rt.ShadyCSS===void 0||rt.ShadyCSS.nativeSha
                 ><span class="them"></span>
               </div>
             </div>
-            <span>${i.toFixed(h)}</span>`})}
+            <span>${i.toFixed(m)}</span>`})}
       </div>
     </div>`:g}_renderFoot(e,t){let s=[];return t.neutral_site&&s.push("Neutral venue"),t.venue&&s.push(et(t.venue)),e!=="PRE"&&t.attendance&&s.push(`${Number(t.attendance).toLocaleString(this._locale().lang)} fans`),e==="PRE"&&t.capacity&&s.push(`${Number(t.capacity).toLocaleString(this._locale().lang)} seats`),e==="IN"&&(t.team_fouls??null)!==null&&s.push(`Fouls ${t.team_fouls}\u2013${t.opponent_fouls}`),e==="POST"&&t.next_game?.date&&s.push(`Next: ${t.next_game.homeaway==="home"?"vs":"@"} ${t.next_game.opponent_abbr}, ${this._fmtDay(t.next_game.date)}`),s.length?c`<div class="foot">${s.join(" \xB7 ")}</div>`:g}_moreInfoFor(e){this.dispatchEvent(new CustomEvent("hass-more-info",{detail:{entityId:e},bubbles:!0,composed:!0}))}_renderCompact(e,t){if(e==="NOT_FOUND"||!t.team_abbr)return c`<div class="compact">
         <div class="cm">
           <span class="cs">${t.api_message??"No game found."}</span>
         </div>
-      </div>`;let s=this._side(t,"team"),a=this._side(t,"opponent"),[r,o]=s.homeaway==="away"?[a,s]:[s,a],l=m=>m.logo&&!this._broken.has(m.logo)?c`<img
+      </div>`;let s=this._side(t,"team"),a=this._side(t,"opponent"),[r,o]=s.homeaway==="away"?[a,s]:[s,a],l=h=>h.logo&&!this._broken.has(h.logo)?c`<img
             class="c-crest"
-            src=${m.logo}
+            src=${h.logo}
             alt=""
             referrerpolicy="no-referrer"
-            @error=${()=>this._broken=new Set([...this._broken,m.logo])}
-          />`:c`<span class="c-crest fallback">${m.code}</span>`,i,p,h,u=t.round_name??(t.round?`Round ${t.round}`:"");if(e==="PRE")i=c`<span class="cmain">${r.code} vs ${o.code}</span>`,p=[t.date?`${this._fmtDay(t.date)} \xB7 ${this._fmtTime(t.date)}`:"",u].filter(Boolean).join(" \xB7 "),h=c`<span class="pill countdown">${this._kickoffIn(t)}</span>`;else{let m=r.score??0,$=o.score??0;if(i=c`<span class="cmain score-line"
-        >${r.code} <b class=${m<$?"trailing":""}>${m}</b> –
-        <b class=${$<m?"trailing":""}>${$}</b> ${o.code}</span
-      >`,e==="IN")p=t.last_play??u,h=c`<span class="pill live"
+            @error=${()=>this._broken=new Set([...this._broken,h.logo])}
+          />`:c`<span class="c-crest fallback">${h.code}</span>`,i,p,m,u=t.round_name??(t.round?`Round ${t.round}`:"");if(e==="PRE")i=c`<span class="cmain">${r.code} vs ${o.code}</span>`,p=[t.date?`${this._fmtDay(t.date)} \xB7 ${this._fmtTime(t.date)}`:"",u].filter(Boolean).join(" \xB7 "),m=c`<span class="pill countdown">${this._kickoffIn(t)}</span>`;else{let h=r.score??0,v=o.score??0;if(i=c`<span class="cmain score-line"
+        >${r.code} <b class=${h<v?"trailing":""}>${h}</b> –
+        <b class=${v<h?"trailing":""}>${v}</b> ${o.code}</span
+      >`,e==="IN")p=t.last_play??u,m=c`<span class="pill live"
           ><span class="dot"></span>${t.clock??"LIVE"}</span
-        >`;else{let f=t.team_winner===!0;p=t.series?.status??(t.next_game?.date?`Next: ${t.next_game.homeaway==="home"?"vs":"@"} ${t.next_game.opponent_abbr}, ${this._fmtDay(t.next_game.date)}`:u),t.series?.status&&(p=`${u} \xB7 ${p}`),h=c`<span class="pill ${f?"win":"loss"}"
-          >Final · ${f?"W":"L"}</span
+        >`;else{let b=t.team_winner===!0;p=t.series?.status??(t.next_game?.date?`Next: ${t.next_game.homeaway==="home"?"vs":"@"} ${t.next_game.opponent_abbr}, ${this._fmtDay(t.next_game.date)}`:u),t.series?.status&&(p=`${u} \xB7 ${p}`),m=c`<span class="pill ${b?"win":"loss"}"
+          >Final · ${b?"W":"L"}</span
         >`}}return c`<div class="compact">
       <div class="crests">${l(r)}${l(o)}</div>
       <div class="cm">${i}<span class="cs">${p}</span></div>
-      ${h}
-    </div>`}_renderSituation(e){let t=e.timeouts_left??null,s=e.quarter_fouls??null;if(!t&&!s)return g;let a=this._side(e,"team"),[r,o]=a.homeaway==="away"?["opponent","team"]:["team","opponent"],l=Number(e.quarter)||0,i=l>=5?1:l>=3?3:2,p=(m,$)=>{let f=t?.[m]??0;return c`<span
-        class="tdots ${$}"
+      ${m}
+    </div>`}_renderSituation(e){let t=e.timeouts_left??null,s=e.quarter_fouls??null;if(!t&&!s)return g;let a=this._side(e,"team"),[r,o]=a.homeaway==="away"?["opponent","team"]:["team","opponent"],l=Number(e.quarter)||0,i=l>=5?1:l>=3?3:2,p=(h,v)=>{let b=t?.[h]??0;return c`<span
+        class="tdots ${v}"
         role="img"
-        aria-label=${`${f} of ${i} timeouts left`}
-        >${Array.from({length:i},(x,b)=>c`<span class="tdot ${b<f?"on":""}"></span>`)}</span
-      >`},h=m=>e.bonus===m||e.bonus==="both"?c`<span class="bonus">BONUS</span>`:g,u=l>=5?"OT":l?`Q${l}`:"";return c`<div class="panel situation">
+        aria-label=${`${b} of ${i} timeouts left`}
+        >${Array.from({length:i},($,f)=>c`<span class="tdot ${f<b?"on":""}"></span>`)}</span
+      >`},m=h=>e.bonus===h||e.bonus==="both"?c`<span class="bonus">BONUS</span>`:g,u=l>=5?"OT":l?`Q${l}`:"";return c`<div class="panel situation">
       ${t?c`${p(r,"start")}<span class="mid">Timeouts left</span
               >${p(o,"end")}`:g}
-      ${s?c`<span class="fl"><b>${s[r]??0}</b>${h(r)}</span
+      ${s?c`<span class="fl"><b>${s[r]??0}</b>${m(r)}</span
               ><span class="mid">Team fouls${u?` \xB7 ${u}`:""}</span
-              ><span class="fl end">${h(o)}<b>${s[o]??0}</b></span>`:g}
+              ><span class="fl end">${m(o)}<b>${s[o]??0}</b></span>`:g}
     </div>`}_renderOfficials(e){let t=e.coaches,s=e.referees??[];if(!t&&!s.length)return g;let r=this._side(e,"team").homeaway==="away"?["opponent","team"]:["team","opponent"],o=t?r.map(l=>t[l]).filter(Boolean):[];return c`<div class="officials">
       ${o.length?c`<span class="k">Coaches</span><span>${o.join(" \xB7 ")}</span>`:g}
       ${s.length?c`<span class="k">Referees</span><span>${s.join(", ")}</span>`:g}
@@ -2050,9 +2061,9 @@ var rt=globalThis,it=rt.ShadowRoot&&(rt.ShadyCSS===void 0||rt.ShadyCSS.nativeSha
             >
           </div>`})}
       </div>
-    </div>`}_renderRoad(e){let t=this._state(this._standingsId())?.attributes??{},s=t.bracket??null,a=t.table??[];if(!s)return g;let r=this._side(e,"team"),o=this._side(e,"opponent"),[l,i]=r.homeaway==="away"?[o,r]:[r,o],p=(x,b)=>{if(!b?.played)return"\u2013";let A=b.home===x,_=A?b.away:b.home,[y,k]=A?[b.home_score,b.away_score]:[b.away_score,b.home_score];return`${y>k?"W":"L"} ${y}-${k} ${_}`},h=x=>s.final_four?.semifinals?.find(b=>b.home===x||b.away===x),u=x=>{let b=(s.playoffs??[]).find(y=>y.top?.code===x||y.bottom?.code===x);if(!b)return"\u2013";let[A,_]=b.top.code===x?[b.top,b.bottom]:[b.bottom,b.top];return`${A.wins}-${_?.wins??0} ${_?.code??""}`},m=x=>{let b=a.find(A=>A.code===x);return b?`${b.wins}-${b.losses}`:"\u2013"},f=[.../Championship/.test(e.round_name??"")?[["Semifinal",p(l.code,h(l.code)),p(i.code,h(i.code))]]:[],["Playoffs",u(l.code),u(i.code)],["Regular season",m(l.code),m(i.code)]];return c`<div class="panel compare">
-      ${f.map(([x,b,A])=>c`<span>${b}</span><span class="mid">${x}</span><span class="r">${A}</span>`)}
-    </div>`}_renderBracket(e){let t=e.bracket;if(t.knockout?.length)return this._renderKnockout(e);let s=e.team_abbr,a=t.seeds??{},r=(i,p,h,u)=>c`<div class="bside ${h?"w":"dim"}">
+    </div>`}_renderRoad(e){let t=this._state(this._standingsId())?.attributes??{},s=t.bracket??null,a=t.table??[];if(!s)return g;let r=this._side(e,"team"),o=this._side(e,"opponent"),[l,i]=r.homeaway==="away"?[o,r]:[r,o],p=($,f)=>{if(!f?.played)return"\u2013";let w=f.home===$,_=w?f.away:f.home,[y,A]=w?[f.home_score,f.away_score]:[f.away_score,f.home_score];return`${y>A?"W":"L"} ${y}-${A} ${_}`},m=$=>s.final_four?.semifinals?.find(f=>f.home===$||f.away===$),u=$=>{let f=(s.playoffs??[]).find(y=>y.top?.code===$||y.bottom?.code===$);if(!f)return"\u2013";let[w,_]=f.top.code===$?[f.top,f.bottom]:[f.bottom,f.top];return`${w.wins}-${_?.wins??0} ${_?.code??""}`},h=$=>{let f=a.find(w=>w.code===$);return f?`${f.wins}-${f.losses}`:"\u2013"},b=[.../Championship/.test(e.round_name??"")?[["Semifinal",p(l.code,m(l.code)),p(i.code,m(i.code))]]:[],["Playoffs",u(l.code),u(i.code)],["Regular season",h(l.code),h(i.code)]];return c`<div class="panel compare">
+      ${b.map(([$,f,w])=>c`<span>${f}</span><span class="mid">${$}</span><span class="r">${w}</span>`)}
+    </div>`}_renderBracket(e){let t=e.bracket;if(t.knockout?.length)return this._renderKnockout(e);let s=e.team_abbr,a=t.seeds??{},r=(i,p,m,u)=>c`<div class="bside ${m?"w":"dim"}">
         <span class="seed">${u??a[i]??""}</span
         >${this._mini(i,e)}<span class="c">${i}</span
         ><span class="s">${p??""}</span>
@@ -2072,8 +2083,8 @@ var rt=globalThis,it=rt.ShadowRoot&&(rt.ShadyCSS===void 0||rt.ShadyCSS.nativeSha
                 Playoffs · best of ${t.playoffs[0].best_of??5}
               </div>
               <div class="bgrid">
-                ${t.playoffs.map(i=>{let p=i.top?.code===s||i.bottom?.code===s,h=i.winner?`${i.winner} win ${Math.max(i.top.wins,i.bottom?.wins??0)}-${Math.min(i.top.wins,i.bottom?.wins??0)}`:i.top.wins===(i.bottom?.wins??0)?`Tied ${i.top.wins}-${i.top.wins}`:`${i.top.wins>(i.bottom?.wins??0)?i.top.code:i.bottom.code} lead ${Math.max(i.top.wins,i.bottom?.wins??0)}-${Math.min(i.top.wins,i.bottom?.wins??0)}`;return c`<div class="bbox ${p?"me":""}">
-                    <div class="bl">Playoff ${i.group} · ${h}</div>
+                ${t.playoffs.map(i=>{let p=i.top?.code===s||i.bottom?.code===s,m=i.winner?`${i.winner} win ${Math.max(i.top.wins,i.bottom?.wins??0)}-${Math.min(i.top.wins,i.bottom?.wins??0)}`:i.top.wins===(i.bottom?.wins??0)?`Tied ${i.top.wins}-${i.top.wins}`:`${i.top.wins>(i.bottom?.wins??0)?i.top.code:i.bottom.code} lead ${Math.max(i.top.wins,i.bottom?.wins??0)}-${Math.min(i.top.wins,i.bottom?.wins??0)}`;return c`<div class="bbox ${p?"me":""}">
+                    <div class="bl">Playoff ${i.group} · ${m}</div>
                     ${r(i.top.code,i.top.wins,i.winner===i.top.code,i.top.seed)}
                     ${i.bottom?r(i.bottom.code,i.bottom.wins,i.winner===i.bottom.code,i.bottom.seed):g}
                   </div>`})}
@@ -2095,8 +2106,8 @@ var rt=globalThis,it=rt.ShadowRoot&&(rt.ShadyCSS===void 0||rt.ShadyCSS.nativeSha
           class="c"
           >${o.code}</span
         ><span class="s">${o.wins}</span>
-      </div>`,r=o=>{let l=o.top.wins,i=o.bottom?.wins??0;return o.winner?`${o.winner} win ${Math.max(l,i)}-${Math.min(l,i)}`:l===i?l?`Tied ${l}-${i}`:`Best of ${o.best_of}`:`${l>i?o.top.code:o.bottom.code} lead ${Math.max(l,i)}-${Math.min(l,i)}`};return c`${s.map(o=>{let l=Math.max(0,(o.size??0)-o.series.length),i=[...o.series.map((p,h)=>{let u=p.top?.code===t||p.bottom?.code===t;return c`<div class="bbox ${u?"me":""}">
-            <div class="bl">${o.size>1?`${h+1} \xB7 `:""}${r(p)}</div>
+      </div>`,r=o=>{let l=o.top.wins,i=o.bottom?.wins??0;return o.winner?`${o.winner} win ${Math.max(l,i)}-${Math.min(l,i)}`:l===i?l?`Tied ${l}-${i}`:`Best of ${o.best_of}`:`${l>i?o.top.code:o.bottom.code} lead ${Math.max(l,i)}-${Math.min(l,i)}`};return c`${s.map(o=>{let l=Math.max(0,(o.size??0)-o.series.length),i=[...o.series.map((p,m)=>{let u=p.top?.code===t||p.bottom?.code===t;return c`<div class="bbox ${u?"me":""}">
+            <div class="bl">${o.size>1?`${m+1} \xB7 `:""}${r(p)}</div>
             ${a(p.top,p.winner===p.top.code)}
             ${p.bottom?a(p.bottom,p.winner===p.bottom.code):g}
           </div>`}),...Array.from({length:l},()=>c`<div class="bbox tbd">
@@ -2117,7 +2128,7 @@ var rt=globalThis,it=rt.ShadowRoot&&(rt.ShadyCSS===void 0||rt.ShadyCSS.nativeSha
       <div class="head">
         <span class="eyebrow"
           >${s.competition??"EuroLeague"}
-          ${r?`${kt(s.season)} \xB7 postseason`:s.group?`Group ${s.group}`:"standings"}</span
+          ${r?`${Ct(s.season)} \xB7 postseason`:s.group?`Group ${s.group}`:"standings"}</span
         >
         ${l?c`<span class="pill live">Champion ${l}</span>`:c`<span class="pill"
                 >${s.round?`After round ${s.round}`:""}</span
@@ -2133,9 +2144,9 @@ var rt=globalThis,it=rt.ShadowRoot&&(rt.ShadyCSS===void 0||rt.ShadyCSS.nativeSha
                   </button>`)}
             </div>`:g}
       ${o?this._renderBracket({...s,team_abbr:e.team_abbr??s.team_abbr}):this._renderTable(e,s,a)}
-    `}_renderTable(e,t,s){let a=e.team_abbr??t.team_abbr,r=t.group??null,o=r?s.filter(m=>m.group===r):s,l=t.lines?.playoffs??6,i=t.lines?t.lines.play_in??null:10,p=o,h=this._config.standings_rows;if(h&&h<o.length){let m=Math.max(0,o.findIndex(f=>f.code===a)),$=Math.min(Math.max(0,m-Math.floor(h/2)),o.length-h);p=o.slice($,$+h)}let u=(m,$)=>!p[$+1]||m.position!==l&&m.position!==i?g:c`<div class="cutline" role="presentation">
+    `}_renderTable(e,t,s){let a=e.team_abbr??t.team_abbr,r=t.group??null,o=r?s.filter(h=>h.group===r):s,l=t.lines?.playoffs??6,i=t.lines?t.lines.play_in??null:10,p=o,m=this._config.standings_rows;if(m&&m<o.length){let h=Math.max(0,o.findIndex(b=>b.code===a)),v=Math.min(Math.max(0,h-Math.floor(m/2)),o.length-m);p=o.slice(v,v+m)}let u=(h,v)=>!p[v+1]||h.position!==l&&h.position!==i?g:c`<div class="cutline" role="presentation">
         <span></span
-        >${m.position===l?"Playoff line":"Play-in line"}<span
+        >${h.position===l?"Playoff line":"Play-in line"}<span
         ></span>
       </div>`;return c`
       <div class="standings" role="table">
@@ -2143,18 +2154,18 @@ var rt=globalThis,it=rt.ShadowRoot&&(rt.ShadyCSS===void 0||rt.ShadyCSS.nativeSha
           <span>#</span><span>Team</span><span class="num">W-L</span
           ><span class="num">+/−</span><span class="num">Last 5</span>
         </div>
-        ${p.map((m,$)=>c`<div class="srow ${m.code===a?"me":""}" role="row">
-                <span class="pos ${m.zone??""}">${m.position}</span>
+        ${p.map((h,v)=>c`<div class="srow ${h.code===a?"me":""}" role="row">
+                <span class="pos ${h.zone??""}">${h.position}</span>
                 <span class="tn"
-                  >${m.crest&&!this._broken.has(m.crest)?this._crest(m.crest,m.code,""):g}<span
-                    >${m.name}</span
+                  >${h.crest&&!this._broken.has(h.crest)?this._crest(h.crest,h.code,""):g}<span
+                    >${h.name}</span
                   ></span
                 >
-                <span class="num">${m.wins}-${m.losses}</span>
-                <span class="num">${E(m.point_diff)}</span>
-                ${this._form(m.last5,!0)}
+                <span class="num">${h.wins}-${h.losses}</span>
+                <span class="num">${E(h.point_diff)}</span>
+                ${this._form(h.last5,!0)}
               </div>
-              ${u(m,$)}`)}
+              ${u(h,v)}`)}
       </div>
       <div class="legend">
         <span
@@ -2186,7 +2197,7 @@ var rt=globalThis,it=rt.ShadowRoot&&(rt.ShadyCSS===void 0||rt.ShadyCSS.nativeSha
       <div class="foot" style="margin-top:6px">
         Average margin ${E(t.average_margin)}
       </div>
-    </div>`}_fmtDate(e){let{lang:t,tz:s}=this._locale();return new Intl.DateTimeFormat(t,{day:"numeric",month:"short",year:"numeric",timeZone:s}).format(new Date(e))}_renderFlow(e,t){let s=t.score_flow,a=s?.team??[],r=s?.opponent??[];if(a.length<2)return g;let o=a.map((w,z)=>w-(r[z]??0)),l=Math.max(40,o.length-1),i=400,p=140,h=Math.max(5,...o),u=Math.max(5,...o.map(w=>-w)),m=8+(p-16)*h/(h+u),$=(p-16)/(h+u),f=w=>(w/l*i).toFixed(1),x=w=>(m-w*$).toFixed(1),b=o.map((w,z)=>`${f(z)},${x(w)}`).join(" "),A=`M 0,${m.toFixed(1)} L ${o.map((w,z)=>`${f(z)},${x(w)}`).join(" L ")} L ${f(o.length-1)},${m.toFixed(1)} Z`,_=[10,20,30,...l>40?[40]:[]],y=`flow-${t.game_code??"x"}`,k=`Score flow: largest ${t.team_abbr} lead ${s.largest_lead??0}, largest ${t.opponent_abbr} lead ${s.largest_deficit??0}`;return c`<div>
+    </div>`}_fmtDate(e){let{lang:t,tz:s}=this._locale();return new Intl.DateTimeFormat(t,{day:"numeric",month:"short",year:"numeric",timeZone:s}).format(new Date(e))}_renderFlow(e,t){let s=t.score_flow,a=s?.team??[],r=s?.opponent??[];if(a.length<2)return g;let o=a.map((k,z)=>k-(r[z]??0)),l=Math.max(40,o.length-1),i=400,p=140,m=Math.max(5,...o),u=Math.max(5,...o.map(k=>-k)),h=8+(p-16)*m/(m+u),v=(p-16)/(m+u),b=k=>(k/l*i).toFixed(1),$=k=>(h-k*v).toFixed(1),f=o.map((k,z)=>`${b(z)},${$(k)}`).join(" "),w=`M 0,${h.toFixed(1)} L ${o.map((k,z)=>`${b(z)},${$(k)}`).join(" L ")} L ${b(o.length-1)},${h.toFixed(1)} Z`,_=[10,20,30,...l>40?[40]:[]],y=`flow-${t.game_code??"x"}`,A=`Score flow: largest ${t.team_abbr} lead ${s.largest_lead??0}, largest ${t.opponent_abbr} lead ${s.largest_deficit??0}`;return c`<div>
       <div class="head" style="margin-bottom:6px">
         <span class="section-title" style="margin:0">Score flow</span>
         <span class="legend">
@@ -2204,22 +2215,22 @@ var rt=globalThis,it=rt.ShadowRoot&&(rt.ShadyCSS===void 0||rt.ShadyCSS.nativeSha
         class="chart"
         viewBox="0 0 ${i} ${p+14}"
         role="img"
-        aria-label=${k}
+        aria-label=${A}
       >
         <defs>
           <clipPath id="${y}-up">
-            <rect x="0" y="0" width=${i} height=${m}></rect>
+            <rect x="0" y="0" width=${i} height=${h}></rect>
           </clipPath>
           <clipPath id="${y}-dn">
-            <rect x="0" y=${m} width=${i} height=${p}></rect>
+            <rect x="0" y=${h} width=${i} height=${p}></rect>
           </clipPath>
         </defs>
-        ${_.map(w=>B`<line class="grid" x1=${f(w)} y1="4" x2=${f(w)} y2=${p-4}></line>`)}
-        <path d=${A} class="area-up" clip-path="url(#${y}-up)"></path>
-        <path d=${A} class="area-down" clip-path="url(#${y}-dn)"></path>
-        <line class="zero" x1="0" y1=${m} x2=${i} y2=${m}></line>
-        <polyline class="flow" points=${b}></polyline>
-        ${[1,2,3,4].map(w=>B`<text class="axis" x=${f(w*10-5)} y=${p+12} text-anchor="middle">Q${w}</text>`)}
+        ${_.map(k=>U`<line class="grid" x1=${b(k)} y1="4" x2=${b(k)} y2=${p-4}></line>`)}
+        <path d=${w} class="area-up" clip-path="url(#${y}-up)"></path>
+        <path d=${w} class="area-down" clip-path="url(#${y}-dn)"></path>
+        <line class="zero" x1="0" y1=${h} x2=${i} y2=${h}></line>
+        <polyline class="flow" points=${f}></polyline>
+        ${[1,2,3,4].map(k=>U`<text class="axis" x=${b(k*10-5)} y=${p+12} text-anchor="middle">Q${k}</text>`)}
       </svg>
       <div class="facts">
         <div class="tile small">
@@ -2239,48 +2250,51 @@ var rt=globalThis,it=rt.ShadowRoot&&(rt.ShadyCSS===void 0||rt.ShadyCSS.nativeSha
           <div class="v">${E(o[o.length-1])}</div>
         </div>
       </div>
-    </div>`}_renderStats(e){let s=this._state(this._statsId())?.attributes??{},a=s.per_game??{},r=this._state(this._standingsId())?.attributes??{},o=(r.table??[]).find(p=>p.code===(e.team_abbr??s.team_abbr)),l=this._statsTab==="shots"&&s.shot_zones?s.shot_zones.total_games>s.shot_zones.games?`${s.shot_zones.games} of ${s.shot_zones.total_games} games \xB7 ${s.shot_zones.attempts} shots`:`${s.shot_zones.games} games \xB7 ${s.shot_zones.attempts} shots`:this._statsTab==="players"&&s.roster?.players?.length?`${s.roster.players.length} players \xB7 per game`:this._statsTab==="form"&&o?`${o.wins}-${o.losses} \xB7 ${o.position}${T(o.position)}`:a.games_played?`Per game \xB7 ${a.games_played} GP`:"",i=[["team","Team"],["form","Form"],["players","Players"],["shots","Shots"],["vs","Vs"]];return c`
+    </div>`}_renderStats(e){let s=this._state(this._statsId())?.attributes??{},a=s.per_game??{},r=this._state(this._standingsId())?.attributes??{},o=(r.table??[]).find(p=>p.code===(e.team_abbr??s.team_abbr)),l=this._statsTab==="shots"&&s.shot_zones?s.shot_zones.total_games>s.shot_zones.games?`${s.shot_zones.games} of ${s.shot_zones.total_games} games \xB7 ${s.shot_zones.attempts} shots`:`${s.shot_zones.games} games \xB7 ${s.shot_zones.attempts} shots`:this._statsTab==="players"&&s.roster?.players?.length?`${s.roster.players.length} players \xB7 per game`:this._statsTab==="form"&&o?`${o.wins}-${o.losses} \xB7 ${o.position}${T(o.position)}`:this._statsTab==="vs"&&r.round?`After round ${r.round}`:a.games_played?`Per game \xB7 ${a.games_played} GP`:"",i=[["team","Team"],["form","Form"],["players","Players"],["shots","Shots"],["vs","Vs"]];return c`
       <div class="head">
         <span class="eyebrow"
-          >${e.team_name??""} · ${kt(s.season)}</span
+          >${e.team_name??""} · ${Ct(s.season)}</span
         >
         <span class="pill">${l}</span>
       </div>
       <div class="subtabs" role="tablist">
-        ${i.map(([p,h])=>c`<button
+        ${i.map(([p,m])=>c`<button
               role="tab"
               aria-selected=${this._statsTab===p?"true":"false"}
               @click=${()=>this._statsTab=p}
             >
-              ${h}
+              ${m}
             </button>`)}
       </div>
       ${this._statsTab==="form"?this._statsForm(s):this._statsTab==="vs"?this._statsVs(s,e,r.table??[]):this._statsTab==="players"?this._statsPlayers(s):this._statsTab==="shots"?this._statsShots(s):this._statsTeam(s)}
     `}_statsVs(e,t,s){let a=e.league_table??{},r=a.clubs??{},o=t.team_abbr??e.team_abbr;if(!o||!r[o]||Object.keys(r).length<2)return c`<div class="empty-state">
         The league table isn't available yet.
-      </div>`;let l=new Set(a.lower_is_better??[]),i=v=>s.find(S=>S.code===v),p=Object.keys(r).filter(v=>v!==o).sort((v,S)=>(i(v)?.position??99)-(i(S)?.position??99)||v.localeCompare(S)),h=this._state(this._entity)?.state==="POST"?t.next_game??{}:t,u=h.opponent_abbr&&h.opponent_abbr!==o&&r[h.opponent_abbr]?h.opponent_abbr:null,m=this._vsCode&&this._vsCode!==o&&r[this._vsCode]?this._vsCode:u??p[0],$=v=>i(v)?.name??v,f=v=>{let S=i(v);return S?`${S.position}${T(S.position)} \xB7 ${S.wins}-${S.losses}`:""},x=(v,S)=>{let F=r[v]?.[S];return typeof F!="number"?null:Object.values(r).filter(C=>typeof C[S]=="number"&&(l.has(S)?C[S]<F:C[S]>F)).length+1},b=(v,S)=>v==="pir"?String(Math.round(S)):S.toFixed(1),A=(v,S,F)=>{let O=r[o][v],C=r[m][v];if(typeof O!="number"||typeof C!="number")return null;let Et=F??(U=>b(v,U)),Ct=l.has(v)?O<C:O>C,Pt=l.has(v)?C<O:C>O,Ft=U=>U?c`<span class="vr ${U<=3?"top":""}"
-              >${U}${T(U)}</span
-            >`:c`<span></span>`;return{lBetter:Ct,rBetter:Pt,tpl:c`<span class="vv ${Ct?"b":""}">${Et(O)}</span
-          >${Ft(x(o,v))}<span class="vk">${S}</span
-          >${Ft(x(m,v))}<span class="vv ${Pt?"b":""}"
-            >${Et(C)}</span
-          >`}},_=[A("scored","Scored"),A("allowed","Allowed")].filter(Boolean),y=v=>typeof r[v].scored=="number"&&typeof r[v].allowed=="number"?Math.round((r[v].scored-r[v].allowed)*10)/10:null,k=y(o),w=y(m),z=Object.entries(q).map(([v,S])=>A(v,S)).filter(Boolean),nt=z.filter(v=>v.lBetter).length,G=z.filter(v=>v.rBetter).length,at=v=>{this._vsCode=v,this._vsOpen=!1},Tt=(v,S,F="")=>c`<button
+      </div>`;let l=new Set(a.lower_is_better??[]),i=x=>s.find(S=>S.code===x),p=Object.keys(r).filter(x=>x!==o).sort((x,S)=>(i(x)?.position??99)-(i(S)?.position??99)||x.localeCompare(S)),m=this._state(this._entity)?.state==="POST"?t.next_game??{}:t,u=m.opponent_abbr&&m.opponent_abbr!==o&&r[m.opponent_abbr]?m.opponent_abbr:null,h=this._vsCode&&this._vsCode!==o&&r[this._vsCode]?this._vsCode:u??p[0],v=x=>i(x)?.name??x,b=x=>{let S=i(x);return S?`${S.position}${T(S.position)} \xB7 ${S.wins}-${S.losses}`:""},$=(x,S)=>{let M=r[x]?.[S];return typeof M!="number"?null:Object.values(r).filter(C=>typeof C[S]=="number"&&(l.has(S)?C[S]<M:C[S]>M)).length+1},f=(x,S)=>x==="pir"?String(Math.round(S)):S.toFixed(1),w=(x,S,M)=>{let O=r[o][x],C=r[h][x];if(typeof O!="number"||typeof C!="number")return null;let Ot=M??(B=>f(x,B)),Nt=l.has(x)?O<C:O>C,It=l.has(x)?C<O:C>O,jt=(B,fe)=>B?c`<span class="vr ${B<=3?`top ${fe}`:""}"
+              >${B}${T(B)}</span
+            >`:c`<span></span>`;return{lBetter:Nt,rBetter:It,tpl:c`<span class="vv ${Nt?"b":""}">${Ot(O)}</span
+          >${jt($(o,x),"l")}<span class="vk">${S}</span
+          >${jt($(h,x),"r")}<span class="vv ${It?"b":""}"
+            >${Ot(C)}</span
+          >`}},_=[w("scored","Scored"),w("allowed","Allowed")].filter(Boolean),y=x=>typeof r[x].scored=="number"&&typeof r[x].allowed=="number"?Math.round((r[x].scored-r[x].allowed)*10)/10:null,A=y(o),k=y(h),z=Object.entries(q).map(([x,S])=>w(x,S)).filter(Boolean),at=z.filter(x=>x.lBetter).length,G=z.filter(x=>x.rBetter).length,rt=x=>{this._vsCode=x,this._vsOpen=!1},Mt=(x,S,M="")=>c`<button
         role="option"
-        aria-selected=${v===m?"true":"false"}
-        class=${v===m?"on":""}
-        @click=${()=>at(v)}
+        aria-selected=${x===h?"true":"false"}
+        class=${x===h?"on":""}
+        @click=${()=>rt(x)}
       >
         <span class="pos">${S}</span
-        >${this._crest(i(v)?.crest,v,"")}<span class="nm"
-          >${$(v)}</span
-        >${F?c`<span class="when">${F}</span>`:g}
-      </button>`;return c`<div class="vs">
+        >${this._crest(i(x)?.crest,x,"")}<span class="nm"
+          >${v(x)}</span
+        >${M?c`<span class="when">${M}</span>`:g}
+      </button>`,Lt=ce(this._config.theme??"auto",a.colors?.[h],this.hass?.themes?.darkMode);return c`<div
+      class="vs"
+      style=${Lt?`--elt-vs-other:${Lt}`:""}
+    >
       <div class="vs-teams">
         <div class="vs-side">
           ${this._crest(i(o)?.crest,o)}
           <div>
-            <div class="vs-name">${$(o)}</div>
-            <div class="vs-sub">${f(o)}</div>
+            <div class="vs-name">${v(o)}</div>
+            <div class="vs-sub">${b(o)}</div>
           </div>
         </div>
         <span class="vs-mid">VS</span>
@@ -2289,17 +2303,17 @@ var rt=globalThis,it=rt.ShadowRoot&&(rt.ShadyCSS===void 0||rt.ShadyCSS.nativeSha
             class="vs-side right"
             aria-haspopup="listbox"
             aria-expanded=${this._vsOpen?"true":"false"}
-            aria-label=${`Compare with ${$(m)}. Change club`}
+            aria-label=${`Compare with ${v(h)}. Change club`}
             @click=${()=>this._vsOpen=!this._vsOpen}
           >
             <div>
               <div class="vs-name">
-                <span class="nm">${$(m)}</span
+                <span class="nm">${v(h)}</span
                 ><span class="caret" aria-hidden="true">▾</span>
               </div>
-              <div class="vs-sub">${f(m)}</div>
+              <div class="vs-sub">${b(h)}</div>
             </div>
-            ${this._crest(i(m)?.crest,m)}
+            ${this._crest(i(h)?.crest,h)}
           </button>
           ${this._vsOpen?c`<div
                     class="vs-scrim"
@@ -2309,24 +2323,24 @@ var rt=globalThis,it=rt.ShadowRoot&&(rt.ShadyCSS===void 0||rt.ShadyCSS.nativeSha
                     class="vs-list"
                     role="listbox"
                     aria-label="Clubs"
-                    @keydown=${v=>v.key==="Escape"&&(this._vsOpen=!1)}
+                    @keydown=${x=>x.key==="Escape"&&(this._vsOpen=!1)}
                   >
                     ${u?c`<div class="vs-group">Next opponent</div>
-                            ${Tt(u,"",h.date?this._fmtDay(h.date):"")}`:g}
+                            ${Mt(u,"",m.date?this._fmtDay(m.date):"")}`:g}
                     <div class="vs-group">By table position</div>
-                    ${p.map(v=>Tt(v,String(i(v)?.position??"")))}
+                    ${p.map(x=>Mt(x,String(i(x)?.position??"")))}
                   </div>`:g}
         </div>
       </div>
       ${_.length?c`<div>
               <div class="section-title">Points per game</div>
               <div class="vs-grid">
-                ${_.map(v=>v.tpl)}
-                ${k!==null&&w!==null?c`<span class="vv ${k>w?"b":""}"
-                          >${E(k)}</span
+                ${_.map(x=>x.tpl)}
+                ${A!==null&&k!==null?c`<span class="vv ${A>k?"b":""}"
+                          >${E(A)}</span
                         ><span></span><span class="vk">Net</span><span></span
-                        ><span class="vv ${w>k?"b":""}"
-                          >${E(w)}</span
+                        ><span class="vv ${k>A?"b":""}"
+                          >${E(k)}</span
                         >`:g}
               </div>
             </div>`:g}
@@ -2334,10 +2348,10 @@ var rt=globalThis,it=rt.ShadowRoot&&(rt.ShadyCSS===void 0||rt.ShadyCSS.nativeSha
         <div class="head" style="margin-bottom:6px">
           <span class="section-title" style="margin:0">League rank</span>
           <span style="font-size:13px"
-            >Ahead: ${o} <b>${nt}</b> · ${m} <b>${G}</b></span
+            >Ahead: ${o} <b>${at}</b> · ${h} <b>${G}</b></span
           >
         </div>
-        <div class="vs-grid panel">${z.map(v=>v.tpl)}</div>
+        <div class="vs-grid panel">${z.map(x=>x.tpl)}</div>
         <div class="foot">
           The better side of each row is bold; for turnovers, fouls and points
           allowed, fewer is better.
@@ -2345,7 +2359,7 @@ var rt=globalThis,it=rt.ShadowRoot&&(rt.ShadyCSS===void 0||rt.ShadyCSS.nativeSha
       </div>
     </div>`}_statsTeam(e){let t=e.per_game??{},s=e.league_ranks??{},a=e.attack_defence??null;if(!Object.keys(t).length&&!Object.keys(s).length)return c`<div class="empty-state">
         Season stats aren't available yet.
-      </div>`;let r=[];if(a){let l=Math.min(a.allowed,a.scored,a.league_average)-8,i=Math.max(a.allowed,a.scored,a.league_average)+8,p=f=>((f-l)/(i-l)*380+10).toFixed(1),h=a.scored>=a.allowed,u=f=>f?` \xB7 ${f}${T(f)}`:"",m=`${a.scored} scored${u(a.scored_rank)}`,$=`${a.allowed} allowed${u(a.allowed_rank)}`;r.push(c`<div>
+      </div>`;let r=[];if(a){let l=Math.min(a.allowed,a.scored,a.league_average)-8,i=Math.max(a.allowed,a.scored,a.league_average)+8,p=b=>((b-l)/(i-l)*380+10).toFixed(1),m=a.scored>=a.allowed,u=b=>b?` \xB7 ${b}${T(b)}`:"",h=`${a.scored} scored${u(a.scored_rank)}`,v=`${a.allowed} allowed${u(a.allowed_rank)}`;r.push(c`<div>
           <div class="head" style="margin-bottom:2px">
             <span class="section-title" style="margin:0">Points per game</span>
             <span style="font-size:13px">Net <b>${E(a.net)}</b></span>
@@ -2354,7 +2368,7 @@ var rt=globalThis,it=rt.ShadowRoot&&(rt.ShadyCSS===void 0||rt.ShadyCSS.nativeSha
             class="chart"
             viewBox="0 0 400 60"
             role="img"
-            aria-label=${`Points per game: ${m}, ${$}, league average ${a.league_average}`}
+            aria-label=${`Points per game: ${h}, ${v}, league average ${a.league_average}`}
           >
             <line class="track" x1="10" y1="32" x2="390" y2="32"></line>
             <line
@@ -2385,19 +2399,19 @@ var rt=globalThis,it=rt.ShadowRoot&&(rt.ShadyCSS===void 0||rt.ShadyCSS.nativeSha
               class="label"
               x=${p(a.allowed)}
               y="16"
-              text-anchor=${h?"end":"start"}
-              dx=${h?8:-8}
+              text-anchor=${m?"end":"start"}
+              dx=${m?8:-8}
             >
-              ${$}
+              ${v}
             </text>
             <text
               class="label"
               x=${p(a.scored)}
               y="16"
-              text-anchor=${h?"start":"end"}
-              dx=${h?-8:8}
+              text-anchor=${m?"start":"end"}
+              dx=${m?-8:8}
             >
-              ${m}
+              ${h}
             </text>
           </svg>
         </div>`)}let o=Object.keys(q).filter(l=>s[l]);if(o.length)r.push(c`<div>
@@ -2412,17 +2426,17 @@ var rt=globalThis,it=rt.ShadowRoot&&(rt.ShadyCSS===void 0||rt.ShadyCSS.nativeSha
             </span>
           </div>
           <div class="rankbars">
-            ${o.map(l=>{let i=s[l],p=i.best-i.worst||1,h=Math.max(0,Math.min(100,(i.value-i.worst)/p*100)),u=Math.max(0,Math.min(100,(i.average-i.worst)/p*100)),m=i.rank<=3?"top":i.rank<=Math.ceil(i.teams/2)?"":"low",$=l==="pir"?0:1;return c`<span class="k">${q[l]}</span>
-                <span class="v">${Number(i.value).toFixed($)}</span>
+            ${o.map(l=>{let i=s[l],p=i.best-i.worst||1,m=Math.max(0,Math.min(100,(i.value-i.worst)/p*100)),u=Math.max(0,Math.min(100,(i.average-i.worst)/p*100)),h=i.rank<=3?"top":i.rank<=Math.ceil(i.teams/2)?"":"low",v=l==="pir"?0:1;return c`<span class="k">${q[l]}</span>
+                <span class="v">${Number(i.value).toFixed(v)}</span>
                 <span
                   class="rb"
                   role="img"
                   aria-label=${`${q[l]} ${i.value}, ${i.rank}${T(i.rank)} of ${i.teams}`}
                   ><span class="t"></span
                   ><span class="a" style=${`left:${u.toFixed(1)}%`}></span
-                  ><span class="p" style=${`left:${h.toFixed(1)}%`}></span
+                  ><span class="p" style=${`left:${m.toFixed(1)}%`}></span
                 ></span>
-                <span class="r ${m}"
+                <span class="r ${h}"
                   >${i.rank}${T(i.rank)}</span
                 >`})}
           </div>
@@ -2430,18 +2444,18 @@ var rt=globalThis,it=rt.ShadowRoot&&(rt.ShadyCSS===void 0||rt.ShadyCSS.nativeSha
             Each bar runs from the league's worst to best; turnovers and fouls
             are flipped so right is always better.
           </div>
-        </div>`);else if(Object.keys(t).length){let l=(i,p,h=1)=>c`<div class="tile">
+        </div>`);else if(Object.keys(t).length){let l=(i,p,m=1)=>c`<div class="tile">
           <div class="k">${i}</div>
           <div class="v">
-            ${typeof p=="number"?p.toFixed(h):"\u2013"}
+            ${typeof p=="number"?p.toFixed(m):"\u2013"}
           </div>
         </div>`;r.push(c`<div class="tiles">
           ${l("Points",t.points)} ${l("Rebounds",t.rebounds)}
           ${l("Assists",t.assists)} ${l("2P%",t.fg2_pct)}
           ${l("3P%",t.fg3_pct)} ${l("PIR",t.pir,0)}
-        </div>`)}return r}_statsRoster(e,t){let s=e.players,a=this._rosterSort,r=[...s].sort((u,m)=>(m.stats?.[a]??-1/0)-(u.stats?.[a]??-1/0)),o=this._rosterAll?r:r.slice(0,re),l=u=>t.filter(m=>m.name===u).sort((m,$)=>m.rank-$.rank).slice(0,2).map(m=>`${q[m.category]??et(m.category)} ${m.rank}${T(m.rank)}`).join(" \xB7 "),i=(u,m=!1)=>c`<span class="rv ${m?"b":""} ${u==null?"none":""}"
+        </div>`)}return r}_statsRoster(e,t){let s=e.players,a=this._rosterSort,r=[...s].sort((u,h)=>(h.stats?.[a]??-1/0)-(u.stats?.[a]??-1/0)),o=this._rosterAll?r:r.slice(0,he),l=u=>t.filter(h=>h.name===u).sort((h,v)=>h.rank-v.rank).slice(0,2).map(h=>`${q[h.category]??et(h.category)} ${h.rank}${T(h.rank)}`).join(" \xB7 "),i=(u,h=!1)=>c`<span class="rv ${h?"b":""} ${u==null?"none":""}"
         >${u==null?"\u2013":u.toFixed(1)}</span
-      >`,p=u=>{let m=u.stats??{},$=[u.number!=null?`#${u.number}`:null,u.position?String(u.position)[0]:null,u.country,u.height?`${u.height} cm`:null].filter(Boolean).join(" \xB7 "),f=[m.games?`${m.games} GP \xB7 ${m.minutes??"\u2013"} min`:"\u2013",u.joined?`joined ${this._fmtShort(u.joined)}`:null].filter(Boolean).join(" \xB7 "),x=l(u.name);return c`<div class="rrow">
+      >`,p=u=>{let h=u.stats??{},v=[u.number!=null?`#${u.number}`:null,u.position?String(u.position)[0]:null,u.country,u.height?`${u.height} cm`:null].filter(Boolean).join(" \xB7 "),b=[h.games?`${h.games} GP \xB7 ${h.minutes??"\u2013"} min`:"\u2013",u.joined?`joined ${this._fmtShort(u.joined)}`:null].filter(Boolean).join(" \xB7 "),$=l(u.name);return c`<div class="rrow">
         ${u.headshot&&!this._broken.has(u.headshot)?c`<img
                 class="head-shot"
                 src=${u.headshot}
@@ -2450,7 +2464,7 @@ var rt=globalThis,it=rt.ShadowRoot&&(rt.ShadyCSS===void 0||rt.ShadyCSS.nativeSha
                 referrerpolicy="no-referrer"
                 @error=${()=>this._broken=new Set([...this._broken,u.headshot])}
               />`:c`<span class="head-shot fallback" aria-hidden="true"
-                >${le(u.name)}</span
+                >${ge(u.name)}</span
               >`}
         <div class="rwho">
           <div class="rname">
@@ -2458,35 +2472,35 @@ var rt=globalThis,it=rt.ShadowRoot&&(rt.ShadyCSS===void 0||rt.ShadyCSS.nativeSha
                     >★</span
                   >`:g}${u.joined?c`<span class="new">NEW</span>`:g}
           </div>
-          <div class="rsub">${$}</div>
-          <div class="rsub">${f}</div>
-          ${x?c`<div class="rbadge">${x}</div>`:g}
+          <div class="rsub">${v}</div>
+          <div class="rsub">${b}</div>
+          ${$?c`<div class="rbadge">${$}</div>`:g}
         </div>
-        ${ie.map(([b])=>i(m[b],b===a))}
-      </div>`},h=[e.head_coach?["Head coach",e.head_coach]:null,e.assistants?.length?["Assistants",e.assistants.join(", ")]:null].filter(Boolean);return c`<div class="roster">
+        ${me.map(([f])=>i(h[f],f===a))}
+      </div>`},m=[e.head_coach?["Head coach",e.head_coach]:null,e.assistants?.length?["Assistants",e.assistants.join(", ")]:null].filter(Boolean);return c`<div class="roster">
         <div class="rrow rhead">
           <span></span><span></span>
-          ${ie.map(([u,m])=>c`<button
+          ${me.map(([u,h])=>c`<button
                 class=${u===a?"on":""}
                 aria-pressed=${u===a?"true":"false"}
-                aria-label=${`Sort by ${m}`}
+                aria-label=${`Sort by ${h}`}
                 @click=${()=>this._rosterSort=u}
               >
-                ${m}${u===a?" \u25BE":""}
+                ${h}${u===a?" \u25BE":""}
               </button>`)}
         </div>
         ${o.map(p)}
-        ${s.length>re?c`<button
+        ${s.length>he?c`<button
                 class="rmore"
                 @click=${()=>this._rosterAll=!this._rosterAll}
               >
                 ${this._rosterAll?"Show fewer":`Show all ${s.length} players`}
               </button>`:g}
       </div>
-      ${h.length?c`<div>
+      ${m.length?c`<div>
               <div class="section-title">Coaching staff</div>
               <div class="officials staff">
-                ${h.map(([u,m])=>c`<span class="k">${u}</span><span>${m}</span>`)}
+                ${m.map(([u,h])=>c`<span class="k">${u}</span><span>${h}</span>`)}
               </div>
             </div>`:g}`}_statsPlayers(e){let t=e.team_leader_ranks??[];if(e.roster?.players?.length)return this._statsRoster(e.roster,t);let s=e.league_leaders??{},a=[];return t.length&&a.push(c`<div>
           <div class="section-title">Your players in the league leaders</div>
@@ -2500,7 +2514,7 @@ var rt=globalThis,it=rt.ShadowRoot&&(rt.ShadyCSS===void 0||rt.ShadyCSS.nativeSha
                         referrerpolicy="no-referrer"
                         @error=${()=>this._broken=new Set([...this._broken,r.image])}
                       />`:c`<span class="head-shot fallback" aria-hidden="true"
-                        >${le(r.name)}</span
+                        >${ge(r.name)}</span
                       >`}
                 <span class="who"
                   ><b>${r.name}</b
@@ -2528,13 +2542,13 @@ var rt=globalThis,it=rt.ShadowRoot&&(rt.ShadyCSS===void 0||rt.ShadyCSS.nativeSha
         ${l("Last 10",a(t.slice(-10)))}
         ${l("Home",a(t.filter(i=>i.homeaway==="home")))}
         ${l("Away",a(t.filter(i=>i.homeaway!=="home")))}
-      </div>`),t.length){let i=Math.min(t.length,Se),p=400/i,h=p*t.length,u=t.length-i,m=Math.max(5,...t.map(_=>_.margin)),$=Math.max(5,...t.map(_=>-_.margin)),f=110/(m+$),x=16+m*f,b=x+$*f+16,A=t.reduce((_,y)=>_+y.margin,0)/t.length;s.push(c`<div>
+      </div>`),t.length){let i=Math.min(t.length,Me),p=400/i,m=p*t.length,u=t.length-i,h=Math.max(5,...t.map(_=>_.margin)),v=Math.max(5,...t.map(_=>-_.margin)),b=110/(h+v),$=16+h*b,f=$+v*b+16,w=t.reduce((_,y)=>_+y.margin,0)/t.length;s.push(c`<div>
           <div class="head" style="margin-bottom:6px">
             <span class="section-title" style="margin:0"
               >Season form · point margin</span
             >
             <span style="font-size:13px"
-              >Avg <b>${E(Math.round(A*10)/10)}</b></span
+              >Avg <b>${E(Math.round(w*10)/10)}</b></span
             >
           </div>
           <div
@@ -2543,15 +2557,15 @@ var rt=globalThis,it=rt.ShadowRoot&&(rt.ShadyCSS===void 0||rt.ShadyCSS.nativeSha
           >
             <svg
               class="chart"
-              viewBox="0 0 ${h.toFixed(1)} ${b+14}"
+              viewBox="0 0 ${m.toFixed(1)} ${f+14}"
               style=${`width:${(t.length/i*100).toFixed(2)}%`}
               role="img"
               aria-label=${`Point margin in ${t.length} games: ${t.filter(_=>_.margin>0).length} wins, ${t.filter(_=>_.margin<0).length} losses`}
             >
-              <line class="zero" x1="0" y1=${x} x2=${h} y2=${x}></line>
-              ${t.map((_,y)=>{let k=_.homeaway!=="home",w=Math.max(k?5:1.5,Math.abs(_.margin)*f),z=y*p+p*.15+(k?1:0),nt=p*.7-(k?2:0),G=_.margin>0?x-w:x,at=z+nt/2;return B`<rect class="${_.margin>0?"win":"loss"} ${k?"away":""}" x=${z.toFixed(1)} y=${G.toFixed(1)} width=${nt.toFixed(1)} height=${w.toFixed(1)} rx="2"><title>${`R${_.round} ${_.homeaway==="home"?"vs":"@"} ${_.opponent_abbr} ${_.team_score}-${_.opponent_score}`}</title></rect>
-              <text class="val" x=${at.toFixed(1)} y=${(_.margin>0?G-4:G+w+11).toFixed(1)} text-anchor="middle">${E(_.margin)}</text>
-              <text class="axis" x=${at.toFixed(1)} y=${b+12} text-anchor="middle">${_.opponent_abbr}</text>`})}
+              <line class="zero" x1="0" y1=${$} x2=${m} y2=${$}></line>
+              ${t.map((_,y)=>{let A=_.homeaway!=="home",k=Math.max(A?5:1.5,Math.abs(_.margin)*b),z=y*p+p*.15+(A?1:0),at=p*.7-(A?2:0),G=_.margin>0?$-k:$,rt=z+at/2;return U`<rect class="${_.margin>0?"win":"loss"} ${A?"away":""}" x=${z.toFixed(1)} y=${G.toFixed(1)} width=${at.toFixed(1)} height=${k.toFixed(1)} rx="2"><title>${`R${_.round} ${_.homeaway==="home"?"vs":"@"} ${_.opponent_abbr} ${_.team_score}-${_.opponent_score}`}</title></rect>
+              <text class="val" x=${rt.toFixed(1)} y=${(_.margin>0?G-4:G+k+11).toFixed(1)} text-anchor="middle">${E(_.margin)}</text>
+              <text class="axis" x=${rt.toFixed(1)} y=${f+12} text-anchor="middle">${_.opponent_abbr}</text>`})}
             </svg>
           </div>
           <div
@@ -2566,11 +2580,11 @@ var rt=globalThis,it=rt.ShadowRoot&&(rt.ShadyCSS===void 0||rt.ShadyCSS.nativeSha
           </div>
         </div>`)}return s}_statsShots(e){let t=e.shot_zones??null;if(!t?.zones)return c`<div class="empty-state">
         Shot locations aren't available yet.
-      </div>`;let s=p=>t.zones[p]?.points_per_shot??0,a=p=>(.15+.75*Math.max(0,Math.min(1,(s(p)-.8)/.85))).toFixed(2),r=p=>t.zones[p]?.pct==null?"\u2013":`${Math.round(t.zones[p].pct)}%`,o=(p,h,u,m)=>B`<g>
-        <rect class="tag" x=${p-120} y=${h-58} width="240" height="96" rx="18"></rect>
-        <text class="tag-v" x=${p} y=${h-12} text-anchor="middle">${r(u)}</text>
-        <text class="tag-k" x=${p} y=${h+26} text-anchor="middle">${t.zones[u]?.made??0}/${t.zones[u]?.attempts??0} · ${m}</text>
-      </g>`,l="M -660 -157 L -660 141.5 A 675 675 0 0 0 660 141.5 L 660 -157 Z",i=oe.map(([p,h])=>`${h} ${r(p)}`).join(", ");return c`<div>
+      </div>`;let s=p=>t.zones[p]?.points_per_shot??0,a=p=>(.15+.75*Math.max(0,Math.min(1,(s(p)-.8)/.85))).toFixed(2),r=p=>t.zones[p]?.pct==null?"\u2013":`${Math.round(t.zones[p].pct)}%`,o=(p,m,u,h)=>U`<g>
+        <rect class="tag" x=${p-120} y=${m-58} width="240" height="96" rx="18"></rect>
+        <text class="tag-v" x=${p} y=${m-12} text-anchor="middle">${r(u)}</text>
+        <text class="tag-k" x=${p} y=${m+26} text-anchor="middle">${t.zones[u]?.made??0}/${t.zones[u]?.attempts??0} · ${h}</text>
+      </g>`,l="M -660 -157 L -660 141.5 A 675 675 0 0 0 660 141.5 L 660 -157 Z",i=ue.map(([p,m])=>`${m} ${r(p)}`).join(", ");return c`<div>
         <div class="head" style="margin-bottom:6px">
           <span class="section-title" style="margin:0"
             >Season shooting by zone</span
@@ -2667,8 +2681,8 @@ var rt=globalThis,it=rt.ShadowRoot&&(rt.ShadyCSS===void 0||rt.ShadyCSS.nativeSha
       <div class="zone-table">
         <span></span><span class="h">Zone</span><span class="h r">FG</span
         ><span class="h r">%</span><span class="h r">Pts/shot</span>
-        ${oe.map(([p,h])=>c`<span class="sw" style=${`opacity:${a(p)}`}></span
-              ><span>${h}</span
+        ${ue.map(([p,m])=>c`<span class="sw" style=${`opacity:${a(p)}`}></span
+              ><span>${m}</span
               ><span class="r dim"
                 >${t.zones[p]?.made??0}/${t.zones[p]?.attempts??0}</span
               ><b class="r"
@@ -2678,43 +2692,43 @@ var rt=globalThis,it=rt.ShadowRoot&&(rt.ShadyCSS===void 0||rt.ShadyCSS.nativeSha
               >`)}
       </div>`}_renderRound(e){let t=this._state(this._standingsId())?.attributes??{},s=t.scoreboard??{},a=s.rounds??[];if(!a.length)return c`<div class="empty-state">
         The round's games aren't available yet.
-      </div>`;let r=e.team_abbr??t.team_abbr,o=a.find(f=>f.round===e.round)??a[Math.floor(a.length/2)],l=a.find(f=>f.round===this._round)??o,i=a.indexOf(l),p=l.games.filter(f=>f.played).length,h=p===l.games.length?"results":p?"in progress":"fixtures",u=f=>{let x=s.crests?.[f];return x&&!this._broken.has(x)?c`<img
+      </div>`;let r=e.team_abbr??t.team_abbr,o=a.find(b=>b.round===e.round)??a[Math.floor(a.length/2)],l=a.find(b=>b.round===this._round)??o,i=a.indexOf(l),p=l.games.filter(b=>b.played).length,m=p===l.games.length?"results":p?"in progress":"fixtures",u=b=>{let $=s.crests?.[b];return $&&!this._broken.has($)?c`<img
             class="mini-crest"
-            src=${x}
+            src=${$}
             alt=""
             loading="lazy"
             referrerpolicy="no-referrer"
-            @error=${()=>this._broken=new Set([...this._broken,x])}
-          />`:c`<span class="mini-crest fallback" aria-hidden="true"></span>`},m=(f,x,b,A)=>c`<div
-        class="side ${A.played&&!b?"dim":""} ${A.played&&b?"w":""}"
+            @error=${()=>this._broken=new Set([...this._broken,$])}
+          />`:c`<span class="mini-crest fallback" aria-hidden="true"></span>`},h=(b,$,f,w)=>c`<div
+        class="side ${w.played&&!f?"dim":""} ${w.played&&f?"w":""}"
       >
-        ${u(f)}<span class="c">${f}</span
-        ><span class="s">${A.played?x:""}</span>
-      </div>`,$=f=>{let x=a[i+f];return c`<button
+        ${u(b)}<span class="c">${b}</span
+        ><span class="s">${w.played?$:""}</span>
+      </div>`,v=b=>{let $=a[i+b];return c`<button
         class="nav"
-        aria-label=${f<0?"Previous round":"Next round"}
-        ?disabled=${!x}
-        @click=${()=>x&&(this._round=x.round)}
+        aria-label=${b<0?"Previous round":"Next round"}
+        ?disabled=${!$}
+        @click=${()=>$&&(this._round=$.round)}
       >
         <svg viewBox="0 0 16 16" aria-hidden="true">
-          <path d=${f<0?"M10 3 L5 8 L10 13":"M6 3 L11 8 L6 13"}></path>
+          <path d=${b<0?"M10 3 L5 8 L10 13":"M6 3 L11 8 L6 13"}></path>
         </svg>
       </button>`};return c`
       <div class="head">
         <div class="round-nav">
-          ${$(-1)}<span class="round-title"
-            >Round ${l.round} · ${h}</span
-          >${$(1)}
+          ${v(-1)}<span class="round-title"
+            >Round ${l.round} · ${m}</span
+          >${v(1)}
         </div>
         <span class="pill"
-          >${this._fmtRange(l.games.map(f=>f.date).filter(Boolean))}</span
+          >${this._fmtRange(l.games.map(b=>b.date).filter(Boolean))}</span
         >
       </div>
-      ${this._roundDays(l.games).map(([f,x])=>c`${f?c`<div class="round-day">${f}</div>`:g}
+      ${this._roundDays(l.games).map(([b,$])=>c`${b?c`<div class="round-day">${b}</div>`:g}
             <div class="board">
-              ${x.map(b=>{let A=b.home===r||b.away===r,_=A&&b.game_code===e.game_code&&this._state(this._entity)?.state==="IN",y=_?{...b,played:!0,home_score:b.home===r?e.team_score:e.opponent_score,away_score:b.home===r?e.opponent_score:e.team_score}:b,k=(y.home_score??0)>(y.away_score??0),w=b.date&&Date.parse(b.date)<=Date.now(),z=b.played?g:_?c`<span class="t live">${e.clock??"Live"}</span>`:w?c`<span class="t live">Live</span>`:b.date?c`<span class="t">${this._fmtTime(b.date)}</span>`:g;return c`<div class="bgame timed ${A?"me":""}">
-                  ${m(b.home,y.home_score,k,y)}
-                  ${m(b.away,y.away_score,!k,y)} ${z}
+              ${$.map(f=>{let w=f.home===r||f.away===r,_=w&&f.game_code===e.game_code&&this._state(this._entity)?.state==="IN",y=_?{...f,played:!0,home_score:f.home===r?e.team_score:e.opponent_score,away_score:f.home===r?e.opponent_score:e.team_score}:f,A=(y.home_score??0)>(y.away_score??0),k=f.date&&Date.parse(f.date)<=Date.now(),z=f.played?g:_?c`<span class="t live">${e.clock??"Live"}</span>`:k?c`<span class="t live">Live</span>`:f.date?c`<span class="t">${this._fmtTime(f.date)}</span>`:g;return c`<div class="bgame timed ${w?"me":""}">
+                  ${h(f.home,y.home_score,A,y)}
+                  ${h(f.away,y.away_score,!A,y)} ${z}
                 </div>`})}
             </div>`)}
     `}_renderShots(e){let t=e.shots?.team??[];if(!t.length)return g;let s=t.filter(i=>i[2]).length,a=t.filter(i=>i[3]===2),r=t.filter(i=>i[3]===3),o=i=>`${i.filter(p=>p[2]).length}/${i.length}`,l=`${e.team_name} shot chart vs ${e.opponent_name}: ${s} of ${t.length} field goals, ${o(a)} twos, ${o(r)} threes`;return c`<div>
@@ -2742,11 +2756,17 @@ var rt=globalThis,it=rt.ShadowRoot&&(rt.ShadyCSS===void 0||rt.ShadyCSS.nativeSha
           <circle cx="0" cy="0" r="23"></circle>
           <path d="M -180 1243 A 180 180 0 0 1 180 1243"></path>
         </g>
-        ${t.map(([i,p,h])=>h?B`<circle class="made" cx=${i} cy=${p} r="26"></circle>`:B`<circle class="miss" cx=${i} cy=${p} r="22"></circle>`)}
+        ${t.map(([i,p,m])=>m?U`<circle class="made" cx=${i} cy=${p} r="26"></circle>`:U`<circle class="miss" cx=${i} cy=${p} r="22"></circle>`)}
       </svg>
       <div class="shot-legend">
         <span><span class="m"></span>Made</span
         ><span><span class="x"></span>Missed</span>
         <span class="sum">2P ${o(a)} · 3P ${o(r)}</span>
       </div>
-    </div>`}};L.styles=Xt,L.properties={hass:{attribute:!1},_config:{state:!0},_tab:{state:!0},_statsTab:{state:!0},_standingsTab:{state:!0},_round:{state:!0},_broken:{state:!0},_pulse:{state:!0},_confetti:{state:!0},_vsCode:{state:!0},_vsOpen:{state:!0},_rosterSort:{state:!0},_rosterAll:{state:!0},_team:{state:!0}};customElements.get("euroleague-tracker-card")||customElements.define("euroleague-tracker-card",L);var zt=class extends L{setConfig(n){super.setConfig({...n,view:"compact"})}getCardSize(){return this._config?Math.max(1,this._teams().length):1}getGridOptions(){let n=this._config?Math.max(1,this._teams().length):1;return{columns:12,min_columns:6,rows:n,min_rows:n}}static getConfigForm(){let n=L.getConfigForm(),e=new Set(["entity","second_entity","third_entity","theme","team_color"]),t=[],s=a=>a.forEach(r=>r.schema?s(r.schema):e.has(r.name)&&t.push(r));return s(n.schema),{schema:t,computeLabel:n.computeLabel}}static getStubConfig(n){let{entity:e,theme:t}=L.getStubConfig(n);return{entity:e,theme:t}}};customElements.get("euroleague-tracker-compact-card")||customElements.define("euroleague-tracker-compact-card",zt);window.customCards=window.customCards||[];window.customCards.some(d=>d.type==="euroleague-tracker-card")||window.customCards.push({type:"euroleague-tracker-card",name:"EuroLeague Tracker",description:"Live score, next game, standings and stats for your EuroLeague team.",preview:!0,documentationURL:"https://github.com/Big-Edge2297/ha-euroleague-tracker"});window.customCards.some(d=>d.type==="euroleague-tracker-compact-card")||window.customCards.push({type:"euroleague-tracker-compact-card",name:"EuroLeague Tracker (compact)",description:"Next game, live score or result on one line. Tap for the details.",preview:!0,documentationURL:"https://github.com/Big-Edge2297/ha-euroleague-tracker"});console.info(`%c EUROLEAGUE-TRACKER-CARD %c ${we} `,"background:#C62828;color:#fff","");export{L as EuroLeagueTrackerCard,zt as EuroLeagueTrackerCompactCard};
+    </div>`}};R.styles=ie,R.properties={hass:{attribute:!1},_config:{state:!0},_tab:{state:!0},_statsTab:{state:!0},_standingsTab:{state:!0},_round:{state:!0},_broken:{state:!0},_pulse:{state:!0},_confetti:{state:!0},_vsCode:{state:!0},_vsOpen:{state:!0},_rosterSort:{state:!0},_rosterAll:{state:!0},_team:{state:!0}};customElements.get("euroleague-tracker-card")||customElements.define("euroleague-tracker-card",R);var gt=class extends R{setConfig(n){super.setConfig({...n,view:"compact"})}getCardSize(){return this._config?Math.max(1,this._teams().length):1}getGridOptions(){let n=this._config?Math.max(1,this._teams().length):1;return{columns:12,min_columns:6,rows:n,min_rows:n}}static getConfigElement(){let n=document.createElement("euroleague-tracker-card-editor");return n.compact=!0,n}static formSchema(n,e={}){let t=R.formSchema(n,e),s=new Set(["entity","second_entity","third_entity","theme","team_color"]),a=[],r=o=>o.forEach(l=>l.schema?r(l.schema):s.has(l.name)&&a.push(l));return r(t.schema),{schema:a,computeLabel:t.computeLabel}}static getStubConfig(n){let{entity:e,theme:t}=R.getStubConfig(n);return{entity:e,theme:t}}},ut=class extends F{constructor(){super(...arguments);this.compact=!1}setConfig(e){this._config=e}connectedCallback(){super.connectedCallback(),customElements.get("ha-form")||window.loadCardHelpers?.().then(e=>e.createCardElement({type:"entities",entities:[]})).then(e=>e?.constructor?.getConfigElement?.()).then(()=>this.requestUpdate()).catch(()=>{})}render(){if(!this.hass||!this._config)return g;let t=(this.compact?gt:R).formSchema(this.hass,this._config);return c`<ha-form
+      .hass=${this.hass}
+      .data=${{...this.compact?{theme:Rt.theme}:Rt,...this._config}}
+      .schema=${t.schema}
+      .computeLabel=${t.computeLabel}
+      @value-changed=${this._changed}
+    ></ha-form>`}_changed(e){e.stopPropagation();let t={...e.detail.value},s=this.hass?.states??{},a=s[t.entity];for(let r of["second_entity","third_entity"]){let o=s[t[r]];(!t[r]||t[r]===t.entity||a&&o&&nt(o)!==nt(a))&&delete t[r]}t.third_entity&&t.third_entity===t.second_entity&&delete t.third_entity;for(let r of["standings_entity","stats_entity","team_color"])t[r]||delete t[r];this._config=t,this.dispatchEvent(new CustomEvent("config-changed",{detail:{config:t},bubbles:!0,composed:!0}))}};ut.properties={hass:{attribute:!1},_config:{state:!0}};customElements.get("euroleague-tracker-card-editor")||customElements.define("euroleague-tracker-card-editor",ut);customElements.get("euroleague-tracker-compact-card")||customElements.define("euroleague-tracker-compact-card",gt);window.customCards=window.customCards||[];window.customCards.some(d=>d.type==="euroleague-tracker-card")||window.customCards.push({type:"euroleague-tracker-card",name:"EuroLeague Tracker",description:"Live score, next game, standings and stats for your EuroLeague team.",preview:!0,documentationURL:"https://github.com/Big-Edge2297/ha-euroleague-tracker"});window.customCards.some(d=>d.type==="euroleague-tracker-compact-card")||window.customCards.push({type:"euroleague-tracker-compact-card",name:"EuroLeague Tracker (compact)",description:"Next game, live score or result on one line. Tap for the details.",preview:!0,documentationURL:"https://github.com/Big-Edge2297/ha-euroleague-tracker"});console.info(`%c EUROLEAGUE-TRACKER-CARD %c ${Pe} `,"background:#C62828;color:#fff","");export{R as EuroLeagueTrackerCard,ut as EuroLeagueTrackerCardEditor,gt as EuroLeagueTrackerCompactCard,pe as gameSensors};

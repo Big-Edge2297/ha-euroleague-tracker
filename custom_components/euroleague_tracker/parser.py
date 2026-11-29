@@ -1027,6 +1027,8 @@ def league_table(payload: Any, all_games: list[dict[str, Any]]) -> dict[str, Any
     return {
         "clubs": clubs,
         "lower_is_better": [key for key, (_, lower) in RANK_STATS.items() if lower] + ["allowed"],
+        # The clubs we know a colour for, so the Vs tab shows each side in its own.
+        "colors": {code: color for code in clubs if (color := team_color(code))},
     }
 
 

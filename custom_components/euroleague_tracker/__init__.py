@@ -10,6 +10,7 @@ from homeassistant.components.http import StaticPathConfig
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import config_validation as cv
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.storage import Store
 from homeassistant.helpers.typing import ConfigType
@@ -53,9 +54,27 @@ async def async_setup_entry(hass: HomeAssistant, entry: EuroLeagueConfigEntry) -
     await coordinator.async_config_entry_first_refresh()
     entry.runtime_data = coordinator
     entry.async_on_unload(coordinator.async_cancel_pending)
+    _remove_unfollowed_players(hass, entry, coordinator.followed)
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     entry.async_on_unload(entry.add_update_listener(_async_reload))
     return True
+
+
+def _remove_unfollowed_players(
+    hass: HomeAssistant, entry: EuroLeagueConfigEntry, followed: list[str]
+) -> None:
+    """Delete the sensor and event entity of players taken out of "Players to follow".
+
+    Without this they stay in the entity registry as unavailable, even after a restart.
+    """
+    registry = er.async_get(hass)
+    prefix = f"{entry.unique_id}_player_"
+    for ent in er.async_entries_for_config_entry(registry, entry.entry_id):
+        if not ent.unique_id.startswith(prefix):
+            continue
+        code = ent.unique_id.removeprefix(prefix).removesuffix("_events")
+        if code not in followed:
+            registry.async_remove(ent.entity_id)
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: EuroLeagueConfigEntry) -> bool:

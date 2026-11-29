@@ -1,5 +1,25 @@
 # Changelog
 
+## v0.7.2 (2026-11-29)
+
+### Card editor
+- The team pickers list your teams by name (Olympiacos, Paris…) instead of every sensor of the integration. With teams in both competitions, the main picker says which one each plays in.
+- Second and third team only offer teams from the main team's competition, and not a team already picked. Switching the main team to the other competition clears them.
+- The standings and stats sensor pickers only offer the main team's own sensors.
+- "Show the shot chart", "Show the Round tab" and "Animate baskets and wins" show as on for a new card, matching what the card does.
+
+### Stats
+- "Fouls" is now "Fouls committed" in the Team and Vs tabs, the EuroLeague's own wording next to "Fouls drawn".
+- The Vs tab's header says "After round 14", like the standings, instead of one side's games played.
+- The other club in the Vs tab no longer sits in a box; the ▾ next to its name still opens the list.
+- In the Vs tab the other club's top-3 ranks are in its own colour (Panathinaikos green, Real Madrid purple…), made a shade lighter or darker where needed to read on the card. Clubs without a known colour are bold in the text colour. On the team theme both sides keep the text colour, so they don't clash with the card's background.
+
+### Several teams
+- The card always opens on your main team, also when you come back to the app. Before, it opened on whichever team was live or played next. The chips still show another team's live score.
+
+### Fixes
+- Taking a player out of "Players to follow" now removes their sensor and event entity, instead of leaving both unavailable (even after a restart). Entities left behind by an earlier version are cleaned up the next time the integration loads.
+
 ## v0.7.1 (2026-11-29)
 
 ### Fixes

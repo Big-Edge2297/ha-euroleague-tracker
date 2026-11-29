@@ -87,7 +87,7 @@ Open the integration and click **Configure**:
 | Keep showing the final result for | 24 h | How long the game sensor stays on `POST` before switching to the next game. |
 | Delay live events by | 0 s | Holds baskets, lead changes and other live events back, so lights and notifications match a TV or stream that runs behind the live data. Usually 20–60 s. |
 | Fetch league leaders | on | League leader rankings (a larger download, refreshed twice a day). |
-| Players to follow | none | Pick players from the roster; each gets a sensor and an event entity (see below). A player who leaves the club keeps their entities, marked `on_roster: false`. |
+| Players to follow | none | Pick players from the roster; each gets a sensor and an event entity (see below). A player who leaves the club keeps their entities, marked `on_roster: false`. Taking a player out of the list removes both entities. |
 
 ## Entities
 
@@ -126,7 +126,7 @@ Each team adds a device. For Olympiacos in the EuroLeague (entity ids start with
 
 **Live details (v0.5.0):** `timeouts_left` and `quarter_fouls` (each `{team, opponent}`; fouls count for the current quarter, and overtime carries on from the 4th), `bonus` (`team`, `opponent`, `both` or empty: the side that shoots free throws from the opponent's 5th foul), `run` (`{side, points}` from 5-0), `coaches` (`{team, opponent}`) and `referees`. Timeouts, fouls, bonus and run are only filled in during a game; `team_fouls` and `opponent_fouls` stay the game totals.
 
-**Season stats sensor:** `per_game`, `league_ranks` (value, rank, league worst, best and average for points, rebounds, assists, steals, turnovers, blocks, PIR, 2P%, 3P%, FT%, free throws attempted, fouls committed and fouls drawn), `attack_defence` (points scored and allowed per game, with ranks and the league average), `form` (every game's margin), `shot_zones` (made and attempted at the rim, in the paint, mid-range, corner threes and above-the-break threes), `team_leader_ranks`, `league_leaders`, `league_table` (every club's per-game figures and points scored and allowed, for the Vs tab), `roster` (players with `code`, `name`, `number`, `position`, `country`, `height`, `headshot`, `joined` for mid-season signings, `followed` and season `stats`; `head_coach`; `assistants`).
+**Season stats sensor:** `per_game`, `league_ranks` (value, rank, league worst, best and average for points, rebounds, assists, steals, turnovers, blocks, PIR, 2P%, 3P%, FT%, free throws attempted, fouls committed and fouls drawn), `attack_defence` (points scored and allowed per game, with ranks and the league average), `form` (every game's margin), `shot_zones` (made and attempted at the rim, in the paint, mid-range, corner threes and above-the-break threes), `team_leader_ranks`, `league_leaders`, `league_table` (every club's per-game figures and points scored and allowed, and their colours, for the Vs tab), `roster` (players with `code`, `name`, `number`, `position`, `country`, `height`, `headshot`, `joined` for mid-season signings, `followed` and season `stats`; `head_coach`; `assistants`).
 
 **Standings sensor:** `table`; `scoreboard`: every game of the current round and the rounds either side, with the clubs' crests; `playoff_race`: for the playoff (6th) and play-in (10th) lines, whether the team is inside, how many games clear or behind, the rival on the other side of the line and `clinched` / `eliminated` once it is certain; `bracket`: the play-in, the four playoff series and the Final Four, from the moment they are on the schedule.
 
@@ -155,7 +155,7 @@ entity: sensor.olympiacos_piraeus_euroleague_game
 
 | Option | Default | Description |
 |---|---|---|
-| `entity` | required | The game sensor of your team. |
+| `entity` | required | The game sensor of your team. In the editor you pick the team by name. |
 | `second_entity`, `third_entity` | none | Up to two more teams you follow (their game sensors). See [Several teams](#several-teams-in-one-card). |
 | `view` | `tabs` | `tabs` (Game, Standings, Stats, Round), or just one of `game`, `standings`, `stats`, `round`. |
 | `theme` | `auto` | `auto` follows your Home Assistant theme; also `dark`, `light`, `team`. A club colour that would be hard to see on the card (black or dark navy on a dark theme, yellow or white on a light one) is lightened or darkened to stay visible. |
@@ -169,7 +169,7 @@ entity: sensor.olympiacos_piraeus_euroleague_game
 
 ### Several teams in one card
 
-Follow each team first (add the integration once per team), then pick up to two more in the card's editor, under **Second team** and **Third team**, or in YAML:
+Follow each team first (add the integration once per team), then pick up to two more in the card's editor, under **Second team** and **Third team**, or in YAML. The editor lists your teams by name, and offers only teams from the main team's competition: a EuroLeague card can't mix in a EuroCup team.
 
 ```yaml
 type: custom:euroleague-tracker-card
@@ -178,7 +178,7 @@ second_entity: sensor.real_madrid_euroleague_game
 third_entity: sensor.panathinaikos_euroleague_game
 ```
 
-A chip for each team sits above the tabs, with the live score or the next tip-off. The card opens on the team that's live, otherwise on the one that plays next; tap a chip to switch, and the Standings, Stats and Round tabs follow. Three is the most that fits across a phone; with three on a narrow screen, the tip-off time gets its own line in each chip. The compact card takes the same options and shows one row per team, live games first.
+A chip for each team sits above the tabs, with the live score or the next tip-off. The card always opens on your main team (the chips show if another is live); tap a chip to switch, and the Standings, Stats and Round tabs follow. Three is the most that fits across a phone; with three on a narrow screen, the tip-off time gets its own line in each chip. The compact card takes the same options and shows one row per team, live games first.
 
 ### Compact card
 

@@ -90,7 +90,7 @@ test("the card picker stub finds the integration's game sensor", () => {
 });
 
 test("the visual editor offers every option", () => {
-  const form = (EuroLeagueTrackerCard as any).getConfigForm();
+  const form = (EuroLeagueTrackerCard as any).formSchema();
   const names: string[] = [];
   const walk = (items: any[]) =>
     items.forEach((i) => (i.schema ? walk(i.schema) : names.push(i.name)));
@@ -432,7 +432,7 @@ test("stats · team: every stat's league rank on a worst-to-best bar", async () 
     "3P% 34, 15th of 20",
     "FT% 76.6, 10th of 20",
     "FT attempted 19.6, 11th of 20",
-    "Fouls 18.4, 1st of 20",
+    "Fouls committed 18.4, 1st of 20",
     "Fouls drawn 20.5, 13th of 20",
   ]);
   // 2P% is the league's best: the dot sits at the right end.
@@ -1074,7 +1074,7 @@ test("compact: one row in sections, a short editor and its own picker entry", ()
     min_rows: 1,
   });
   assert.deepEqual(
-    Compact.getConfigForm().schema.map((s: any) => s.name),
+    Compact.formSchema().schema.map((s: any) => s.name),
     ["entity", "second_entity", "third_entity", "theme", "team_color"],
   );
   assert.deepEqual(Compact.getStubConfig(makeHass()), {
@@ -1323,6 +1323,8 @@ test("stats · vs: the last tab, opening on the next opponent", async () => {
   assert.match(text($(el, ".vs-pick .vs-name")), /^ASVEL/);
   // The name is cut with an ellipsis on its own, so the ▾ always shows.
   assert.equal(text($(el, ".vs-pick .vs-name .nm")), "ASVEL");
+  // Two clubs: the round, like the standings, rather than one side's games.
+  assert.match(text($(el, ".head")), /After round 14$/);
   assert.ok($(el, ".vs-pick .vs-name .caret"));
   assert.equal(text($(el, ".vs-side .vs-sub")), "1st · 11-3");
 });
@@ -1516,7 +1518,7 @@ function threeTeams(key: GameKey = "live") {
 
 const chips = (el: Card) => $$(el, ".teams .team-chip");
 
-test("several teams: one chip each, opening on the live team", async () => {
+test("several teams: one chip each, opening on the main team", async () => {
   const el = await mount(
     { second_entity: MAD, third_entity: PAN },
     threeTeams("live"),
@@ -1534,15 +1536,19 @@ test("several teams: one chip each, opening on the live team", async () => {
   assert.match(text(chips(el)[1].querySelector(".tc-status")!), /^Thu /);
 });
 
-test("several teams: with none live, the one that plays next", async () => {
-  const hass = threeTeams("pre");
+test("several teams: it always opens on the main team, even when another plays first or is live", async () => {
+  // Real Madrid play on 3 Dec, before Olympiacos on 4 Dec.
   const el = await mount(
     { view: "tabs", second_entity: MAD, third_entity: PAN },
-    hass,
+    threeTeams("pre"),
   );
-  // Olympiacos play on 4 Dec at 21:15, Real Madrid on 3 Dec: Madrid first.
-  assert.equal(chips(el)[1].getAttribute("aria-selected"), "true");
+  assert.equal(chips(el)[0].getAttribute("aria-selected"), "true");
   assert.match(text($(el, ".tabs")!), /Game/);
+  // Coming back to the app builds the card again: still the main team.
+  const hass = threeTeams("pre");
+  hass.states[MAD] = { ...hass.states[MAD], state: "IN" };
+  const again = await mount({ view: "tabs", second_entity: MAD, third_entity: PAN }, hass);
+  assert.equal(chips(again)[0].getAttribute("aria-selected"), "true");
 });
 
 test("several teams: tap a chip to switch, and every tab follows", async () => {
@@ -1678,4 +1684,174 @@ test("auto theme: a black club's accent is lightened in Home Assistant's dark mo
   hass.themes = { darkMode: false };
   const light = await mount({ team_color: "#101820" }, { ...hass });
   assert.match($(light, "ha-card")!.getAttribute("style")!, /--elt-accent:#101820/);
+});
+
+
+// ------------------------------------------------------------ v0.7.2 editor
+
+const BUR = "sensor.bursaspor_eurocup_game";
+
+/** Three EuroLeague teams and one EuroCup team, plus the integration's other sensors. */
+function editorHass(withRegistry = false) {
+  const hass: any = threeTeams("pre");
+  const base = hass.states[IDS.game];
+  hass.states[BUR] = {
+    entity_id: BUR,
+    state: "PRE",
+    attributes: {
+      ...base.attributes,
+      team_abbr: "BUR",
+      team_name: "Bursaspor",
+      league: "EUROCUP",
+      competition: "EuroCup",
+      season: "U2026",
+    },
+  };
+  hass.states["sensor.olympiacos_euroleague_record"] = {
+    entity_id: "sensor.olympiacos_euroleague_record",
+    state: "11-3",
+    attributes: { attribution: base.attributes.attribution },
+  };
+  if (withRegistry) {
+    const reg = (entity_id: string, translation_key: string, device_id: string) => ({
+      entity_id,
+      platform: "euroleague_tracker",
+      translation_key,
+      device_id,
+    });
+    hass.entities = {
+      [IDS.game]: reg(IDS.game, "game", "d_oly"),
+      [IDS.standings]: reg(IDS.standings, "standings", "d_oly"),
+      [IDS.stats]: reg(IDS.stats, "stats", "d_oly"),
+      [MAD]: reg(MAD, "game", "d_mad"),
+      [PAN]: reg(PAN, "game", "d_pan"),
+      [BUR]: reg(BUR, "game", "d_bur"),
+      "sensor.mad_standings": reg("sensor.mad_standings", "standings", "d_mad"),
+    };
+  }
+  return hass;
+}
+
+function field(schema: any[], name: string): any {
+  for (const i of schema) {
+    if (i.name === name) return i;
+    if (i.schema) {
+      const f = field(i.schema, name);
+      if (f) return f;
+    }
+  }
+  return undefined;
+}
+const labels = (f: any) => f.selector.select.options.map((o: any) => o.label);
+
+test("editor: the team pickers list teams by name, not every sensor", () => {
+  const { schema } = (EuroLeagueTrackerCard as any).formSchema(editorHass(), {
+    entity: IDS.game,
+  });
+  // Both competitions are followed, so the main picker says which.
+  assert.deepEqual(labels(field(schema, "entity")), [
+    "Bursaspor · EuroCup",
+    "Olympiacos · EuroLeague",
+    "Panathinaikos · EuroLeague",
+    "Real Madrid · EuroLeague",
+  ]);
+  // The other teams: the main team's competition only, without the main team.
+  assert.deepEqual(labels(field(schema, "second_entity")), [
+    "Panathinaikos · EuroLeague",
+    "Real Madrid · EuroLeague",
+  ]);
+});
+
+test("editor: a team picked as second is not offered as third", () => {
+  const { schema } = (EuroLeagueTrackerCard as any).formSchema(editorHass(), {
+    entity: IDS.game,
+    second_entity: MAD,
+  });
+  assert.deepEqual(
+    field(schema, "third_entity").selector.select.options.map((o: any) => o.value),
+    [PAN],
+  );
+});
+
+test("editor: a team from the other competition set in YAML stays visible, marked", () => {
+  const { schema } = (EuroLeagueTrackerCard as any).formSchema(editorHass(), {
+    entity: IDS.game,
+    second_entity: BUR,
+  });
+  assert.ok(
+    labels(field(schema, "second_entity")).includes("Bursaspor · EuroCup (another competition)"),
+  );
+});
+
+test("editor: with the entity registry, game sensors and the team's own standings and stats", () => {
+  const hass = editorHass(true);
+  const { schema } = (EuroLeagueTrackerCard as any).formSchema(hass, { entity: IDS.game });
+  assert.equal(field(schema, "entity").selector.select.options.length, 4);
+  assert.deepEqual(field(schema, "standings_entity").selector.entity.include_entities, [
+    IDS.standings,
+  ]);
+  assert.deepEqual(field(schema, "stats_entity").selector.entity.include_entities, [IDS.stats]);
+});
+
+test("editor: changing the main team to the other competition drops the extra teams", async () => {
+  const hass = editorHass();
+  const editor = (EuroLeagueTrackerCard as any).getConfigElement();
+  editor.hass = hass;
+  editor.setConfig({ type: "custom:euroleague-tracker-card", entity: IDS.game, second_entity: MAD });
+  document.body.appendChild(editor);
+  await editor.updateComplete;
+  let sent: any;
+  editor.addEventListener("config-changed", (e: any) => (sent = e.detail.config));
+  editor.shadowRoot
+    .querySelector("ha-form")
+    .dispatchEvent(
+      new CustomEvent("value-changed", {
+        detail: { value: { ...editor._config, entity: BUR, third_entity: "" } },
+      }),
+    );
+  assert.equal(sent.entity, BUR);
+  assert.ok(!("second_entity" in sent) && !("third_entity" in sent));
+});
+
+test("editor: the compact card's editor has the short field list", () => {
+  const editor = (customElements.get("euroleague-tracker-compact-card") as any).getConfigElement();
+  assert.equal(editor.compact, true);
+});
+
+
+test("editor: a new card shows the shot chart, Round tab and animations as on", async () => {
+  const stub = (EuroLeagueTrackerCard as any).getStubConfig(makeHass());
+  assert.equal(stub.show_round_tab, true);
+  assert.equal(stub.show_shot_chart, true);
+  assert.equal(stub.animations, true);
+  // A card saved before, without them: the editor still shows them on.
+  const editor = (EuroLeagueTrackerCard as any).getConfigElement();
+  editor.hass = makeHass();
+  editor.setConfig({ type: "custom:euroleague-tracker-card", entity: IDS.game });
+  document.body.appendChild(editor);
+  await editor.updateComplete;
+  const data = editor.shadowRoot.querySelector("ha-form").data;
+  assert.equal(data.show_round_tab, true);
+  assert.equal(data.show_shot_chart, true);
+  assert.equal(data.animations, true);
+});
+
+
+test("stats · vs: the other club's top-3 ranks are in its own colour, kept visible", async () => {
+  const hass = makeHass();
+  hass.themes = { darkMode: true };
+  const el = await statsTab("Vs", hass);
+  const vs = $(el, ".vs") as HTMLElement;
+  // ASVEL's green (#00843D), a shade lighter to read on the dark panel.
+  assert.match(vs.getAttribute("style")!, /--elt-vs-other:#26965A/);
+  // Assists: Olympiacos 2nd (accent), ASVEL 1st (their colour).
+  const grid = $$(el, ".vs-grid")[1];
+  const row = [...grid.children].slice(10, 15);
+  assert.ok(row[1].classList.contains("l") && row[1].classList.contains("top"));
+  assert.ok(row[3].classList.contains("r") && row[3].classList.contains("top"));
+  // On the team theme the card is Olympiacos red: no other club colour there.
+  const team = await mount({ view: "stats", theme: "team" }, hass);
+  (team as any)._statsTab = "vs";
+  await team.updateComplete;
+  assert.equal(($(team, ".vs") as HTMLElement).getAttribute("style") ?? "", "");
 });

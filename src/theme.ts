@@ -55,12 +55,16 @@ function contrast(a: number, b: number): number {
  * (or nearly white) go on to 4.5:1, since they would otherwise end up a dim
  * grey. The hue is kept.
  */
-export function visibleAccent(accent: string, bgLuminance: number): string {
+export function visibleAccent(
+  accent: string,
+  bgLuminance: number,
+  minContrast = 3,
+): string {
   if (!hexToRgb(accent)) return accent;
   const dark = bgLuminance < 0.5;
   const toward = dark ? "#FFFFFF" : "#000000";
   const l = luminance(accent);
-  const target = (dark ? l < 0.05 : l > 0.7) ? 4.5 : 3;
+  const target = Math.max(minContrast, (dark ? l < 0.05 : l > 0.7) ? 4.5 : 3);
   for (let step = 0; step <= 20; step++) {
     const c = step ? mix(accent, toward, step * 0.05) : accent;
     if (contrast(luminance(c), bgLuminance) >= target) return c.toUpperCase();
@@ -175,4 +179,22 @@ export function themeVars(
       };
     }
   }
+}
+
+/**
+ * Another club's colour for highlights on the card, kept visible like the
+ * accent. On the team theme the card is the main club's colour, so other
+ * clubs' colours would clash: there, none (the caller falls back to the text colour).
+ * It colours small rank text on the card's grey panel, so it goes to 4.5:1.
+ */
+export function clubAccent(
+  theme: ThemeName,
+  color: string | undefined,
+  darkMode?: boolean,
+): string | undefined {
+  if (!color || theme === "team") return undefined;
+  const text = (bg: number) => visibleAccent(color, bg, 4.5);
+  if (theme === "dark") return text(DARK_CARD);
+  if (theme === "light") return text(LIGHT_CARD);
+  return darkMode === undefined ? color : text(darkMode ? DARK_CARD : LIGHT_CARD);
 }

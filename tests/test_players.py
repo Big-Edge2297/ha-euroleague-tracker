@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
+from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.euroleague_tracker import parser
@@ -78,6 +79,20 @@ async def test_options_offer_the_roster_and_add_the_player(hass, aioclient_mock,
     await hass.async_block_till_done()
     assert hass.states.get(PLAYER) is not None
     assert hass.states.get(EVENTS) is not None
+
+
+async def test_unfollowing_a_player_removes_their_entities(hass, aioclient_mock, freezer):
+    """They used to stay behind as unavailable, even after a restart."""
+    entry = await _setup(hass, aioclient_mock, freezer, {CONF_FOLLOWED: [VEZENKOV, "003500"]})
+    registry = er.async_get(hass)
+    assert registry.async_get(PLAYER) and registry.async_get(EVENTS)
+    hass.config_entries.async_update_entry(entry, options={**entry.options, CONF_FOLLOWED: ["003500"]})
+    await hass.async_block_till_done()
+    assert registry.async_get(PLAYER) is None and hass.states.get(PLAYER) is None
+    assert registry.async_get(EVENTS) is None and hass.states.get(EVENTS) is None
+    # The player still followed keeps theirs, and so does the team.
+    kept = {e.unique_id for e in er.async_entries_for_config_entry(registry, entry.entry_id)}
+    assert {"E_OLY_player_003500", "E_OLY_player_003500_events", "E_OLY_game"} <= kept
 
 
 async def test_a_followed_player_has_their_latest_game_and_season(hass, aioclient_mock, freezer):
