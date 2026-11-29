@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import copy
 from datetime import UTC, datetime
+import re
 
 from freezegun.api import FrozenDateTimeFactory
 from homeassistant.core import HomeAssistant
@@ -229,9 +230,16 @@ def _mock_e2025(aioclient_mock, games):
     aioclient_mock.get(f"{comp}/seasons/E2025/games", json={"data": games})
     aioclient_mock.get(f"{comp}/seasons/E2024/games", json=load("games_E2024.json"))
     aioclient_mock.get(f"{v3}/seasons/E2025/rounds/38/basicstandings", json=load("standings_E2025_r38.json"))
+    # Earlier rounds' tables, for the position-by-round line.
+    aioclient_mock.get(
+        re.compile(rf"{re.escape(v3)}/seasons/E2025/rounds/\d+/basicstandings"),
+        json=load("standings_E2025_r38.json"),
+    )
     aioclient_mock.get(f"{v3}/seasons/E2025/clubs/OLY/stats", json=[])
     aioclient_mock.get(f"{v3}/statistics/players/leaders", json={})
     aioclient_mock.get(f"{v3}/statistics/teams/traditional", json={})
+    aioclient_mock.get(f"{v3}/statistics/teams/advanced", json={})
+    aioclient_mock.get(f"{v3}/statistics/teams/opponentsTraditional", json={})
     aioclient_mock.get(f"{v3}/statistics/players/traditional", json={})
     aioclient_mock.get(f"{comp}/seasons/E2025/clubs/OLY/people", json=[])
     for feed in ("Header", "Boxscore", "PlayByPlay", "Points", "Evolution"):

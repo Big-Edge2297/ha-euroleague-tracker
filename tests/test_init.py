@@ -94,13 +94,17 @@ async def test_setup_pre_game(hass: HomeAssistant, aioclient_mock, freezer: Froz
     assert len(r14["games"]) == 10 and r14["games"][0]["played"]
     assert board["crests"]["OLY"].startswith("https://")
 
-    # Before tip-off the only live feed read is finished games' shot locations.
+    # Before tip-off the live feed is read only for finished games: shot locations, and
+    # box scores for the round's top performer.
     live_calls = {
         str(call[1]).split("?")[0]
         for call in aioclient_mock.mock_calls
         if "//live.euroleague.net" in str(call[1])
     }
-    assert live_calls == {"https://live.euroleague.net/api/Points"}
+    assert live_calls == {
+        "https://live.euroleague.net/api/Points",
+        "https://live.euroleague.net/api/Boxscore",
+    }
 
     assert await hass.config_entries.async_unload(entry.entry_id)
 

@@ -15,6 +15,7 @@ import {
   titleCase,
 } from "./format";
 import { styles } from "./styles";
+import "./tile-features";
 import { clubAccent, themeVars, type ThemeName } from "./theme";
 
 // The integration loads the card as ".../euroleague-tracker-card.js?v=<version>".
@@ -115,6 +116,99 @@ const STAT_LABELS: Record<string, string> = {
   fouls: "Fouls committed",
   fouls_drawn: "Fouls drawn",
 };
+
+/**
+ * The Stats boxes (Team and Vs tabs): every figure as the API's team tables
+ * give it, keyed as the integration's league_table names them.
+ */
+const STAT_BOXES: [string, [string, string][]][] = [
+  [
+    "Summary",
+    [
+      ["points", "Points"],
+      ["allowed", "Points allowed"],
+      ["assists", "Assists"],
+      ["ast_to", "Assists per turnover"],
+      ["pir", "PIR"],
+    ],
+  ],
+  [
+    "Offence",
+    [
+      ["fg2m", "2-pointers made"],
+      ["fg2a", "2-pointers attempted"],
+      ["fg2_pct", "2-point %"],
+      ["fg3m", "3-pointers made"],
+      ["fg3a", "3-pointers attempted"],
+      ["fg3_pct", "3-point %"],
+      ["ftm", "Free throws made"],
+      ["fta", "Free throws attempted"],
+      ["ft_pct", "Free throw %"],
+      ["efg_pct", "Effective field goal %"],
+      ["ts_pct", "True shooting %"],
+    ],
+  ],
+  [
+    "Rebounds",
+    [
+      ["oreb", "Offensive"],
+      ["dreb", "Defensive"],
+      ["rebounds", "Total"],
+      ["oreb_pct", "Offensive rebound %"],
+      ["dreb_pct", "Defensive rebound %"],
+      ["reb_pct", "Rebound %"],
+    ],
+  ],
+  [
+    "Defence",
+    [
+      ["steals", "Steals"],
+      ["blocks", "Blocks"],
+      ["forced_turnovers", "Turnovers forced"],
+      ["opp_fg2_pct", "Opponents' 2-point %"],
+      ["opp_fg3_pct", "Opponents' 3-point %"],
+    ],
+  ],
+  [
+    "Other",
+    [
+      ["turnovers", "Turnovers"],
+      ["tov_ratio", "Turnover ratio"],
+      ["ast_ratio", "Assist ratio"],
+      ["fouls", "Fouls committed"],
+      ["fouls_drawn", "Fouls drawn"],
+      ["blocks_against", "Blocks against"],
+    ],
+  ],
+];
+
+/** "Cory Joseph · 31 PIR · 27 pts, 1 reb, 3 ast": a box-score line, its own figures. */
+export function playerLine(p: Attrs, team = false): string {
+  return `${p.name}${team && p.team ? ` (${p.team})` : ""} · ${p.pir} PIR · ${p.points} pts, ${p.rebounds} reb, ${p.assists} ast`;
+}
+
+/** A box figure as the API writes it: "60.2%", "90.4", PIR "107". */
+export function boxValue(key: string, v: number): string {
+  if (key.endsWith("_pct") || key === "tov_ratio" || key === "ast_ratio") {
+    return `${Number.isInteger(v) ? v : v.toFixed(1)}%`;
+  }
+  if (key === "pir" && Number.isInteger(v)) return String(v);
+  return v.toFixed(1);
+}
+
+/** A club's rank for one figure among every club that has it (1 = best, ties share). */
+export function boxRank(table: Attrs, code: string, key: string): number | null {
+  const clubs: Record<string, Attrs> = table?.clubs ?? {};
+  const mine = clubs[code]?.[key];
+  if (typeof mine !== "number") return null;
+  const lower = (table.lower_is_better ?? []).includes(key);
+  return (
+    1 +
+    Object.values(clubs).filter(
+      (c) => typeof c[key] === "number" && (lower ? c[key] < mine : c[key] > mine),
+    ).length
+  );
+}
 
 /** How many players the roster shows before "Show all". */
 const ROSTER_VISIBLE = 8;
@@ -1849,7 +1943,7 @@ export class EuroLeagueTrackerCard extends LitElement {
       </div>
       ${
         this._statsTab === "form"
-          ? this._statsForm(at)
+          ? this._statsForm(at, standings.table ?? [])
           : this._statsTab === "vs"
             ? this._statsVs(at, a, standings.table ?? [])
             : this._statsTab === "players"
@@ -1900,68 +1994,43 @@ export class EuroLeagueTrackerCard extends LitElement {
         ? `${r.position}${ordinalSuffix(r.position)} · ${r.wins}-${r.losses}`
         : "";
     };
-    const rank = (code: string, key: string) => {
-      const mine = clubs[code]?.[key];
-      if (typeof mine !== "number") return null;
-      const better = Object.values(clubs).filter(
-        (c) =>
-          typeof c[key] === "number" &&
-          (lower.has(key) ? c[key] < mine : c[key] > mine),
-      ).length;
-      return better + 1;
-    };
-    const fmt = (key: string, v: number) =>
-      key === "pir" ? String(Math.round(v)) : v.toFixed(1);
-    const cells = (
-      key: string,
-      label: string,
-      digits?: (v: number) => string,
-    ) => {
+    // Top-3 ranks: the main team's in the accent, the other club's in its own colour.
+    const rk = (n: number | null, side: "l" | "r") =>
+      n
+        ? html`<span class="rk ${n <= 3 ? `top ${side}` : ""}">${n}</span>`
+        : html`<span></span>`;
+    const row = (key: string, label: string) => {
       const l = clubs[me][key];
       const r = clubs[opp][key];
       if (typeof l !== "number" || typeof r !== "number") return null;
-      const show = digits ?? ((v: number) => fmt(key, v));
       const lBetter = lower.has(key) ? l < r : l > r;
       const rBetter = lower.has(key) ? r < l : r > l;
-      // Top-3 ranks: the main team's in the accent, the other club's in its own colour.
-      const rk = (n: number | null, side: "l" | "r") =>
-        n
-          ? html`<span class="vr ${n <= 3 ? `top ${side}` : ""}"
-              >${n}${ordinalSuffix(n)}</span
-            >`
-          : html`<span></span>`;
-      return {
-        lBetter,
-        rBetter,
-        tpl: html`<span class="vv ${lBetter ? "b" : ""}">${show(l)}</span
-          >${rk(rank(me, key), "l")}<span class="vk">${label}</span
-          >${rk(rank(opp, key), "r")}<span class="vv ${rBetter ? "b" : ""}"
-            >${show(r)}</span
-          >`,
-      };
+      const nl = boxRank(table, me, key);
+      const nr = boxRank(table, opp, key);
+      return html`<div
+        class="vsrow"
+        role="row"
+        aria-label=${`${label}: ${me} ${boxValue(key, l)}${nl ? `, ${nl}${ordinalSuffix(nl)}` : ""}; ${opp} ${boxValue(key, r)}${nr ? `, ${nr}${ordinalSuffix(nr)}` : ""}`}
+      >
+        <span class="vv ${lBetter ? "b" : ""}">${boxValue(key, l)}</span
+        >${rk(nl, "l")}<span class="vk">${label}</span>${rk(nr, "r")}<span
+          class="vv r ${rBetter ? "b" : ""}"
+          >${boxValue(key, r)}</span
+        >
+      </div>`;
     };
-    const points = [
-      cells("scored", "Scored"),
-      cells("allowed", "Allowed"),
-    ].filter(Boolean) as {
-      tpl: TemplateResult;
-    }[];
-    const net = (code: string) =>
-      typeof clubs[code].scored === "number" &&
-      typeof clubs[code].allowed === "number"
-        ? Math.round((clubs[code].scored - clubs[code].allowed) * 10) / 10
-        : null;
-    const nl = net(me);
-    const nr = net(opp);
-    const stats = Object.entries(STAT_LABELS)
-      .map(([key, label]) => cells(key, label))
-      .filter(Boolean) as {
-      lBetter: boolean;
-      rBetter: boolean;
-      tpl: TemplateResult;
-    }[];
-    const aheadL = stats.filter((x) => x.lBetter).length;
-    const aheadR = stats.filter((x) => x.rBetter).length;
+    const boxes = STAT_BOXES.map(([title, rows]) => {
+      const lines = rows.map(([k, label]) => row(k, label)).filter(Boolean);
+      return lines.length
+        ? html`<div class="sbox" role="table" aria-label=${title}>
+            <div class="sbox-h vs3">
+              <span>${me}</span><span class="t">${title}</span
+              ><span class="r">${opp}</span>
+            </div>
+            ${lines}
+          </div>`
+        : nothing;
+    });
     const pick = (code: string) => {
       this._vsCode = code;
       this._vsOpen = false;
@@ -2038,192 +2107,68 @@ export class EuroLeagueTrackerCard extends LitElement {
           }
         </div>
       </div>
-      ${
-        points.length
-          ? html`<div>
-              <div class="section-title">Points per game</div>
-              <div class="vs-grid">
-                ${points.map((x) => x.tpl)}
-                ${
-                  nl !== null && nr !== null
-                    ? html`<span class="vv ${nl > nr ? "b" : ""}"
-                          >${signed(nl)}</span
-                        ><span></span><span class="vk">Net</span><span></span
-                        ><span class="vv ${nr > nl ? "b" : ""}"
-                          >${signed(nr)}</span
-                        >`
-                    : nothing
-                }
-              </div>
-            </div>`
-          : nothing
-      }
-      <div>
-        <div class="head" style="margin-bottom:6px">
-          <span class="section-title" style="margin:0">League rank</span>
-          <span style="font-size:13px"
-            >Ahead: ${me} <b>${aheadL}</b> · ${opp} <b>${aheadR}</b></span
-          >
-        </div>
-        <div class="vs-grid panel">${stats.map((x) => x.tpl)}</div>
-        <div class="foot">
-          The better side of each row is bold; for turnovers, fouls and points
-          allowed, fewer is better.
-        </div>
+      ${this._renderH2H({ team_abbr: me, head_to_head: at.head_to_head?.[opp] })}
+      ${boxes}
+      <div class="foot">
+        The better side of each row is bold; for points allowed, opponents'
+        shooting, turnovers, turnover ratio, fouls committed and blocks
+        against, lower is better.
       </div>
     </div>`;
   }
 
   private _statsTeam(at: Attrs) {
     const pg: Attrs = at.per_game ?? {};
-    const ranks: Attrs = at.league_ranks ?? {};
-    const ad: Attrs | null = at.attack_defence ?? null;
-    if (!Object.keys(pg).length && !Object.keys(ranks).length) {
+    const table: Attrs = at.league_table ?? {};
+    const me: string | undefined = at.team_abbr;
+    const mine: Attrs | undefined = me ? table.clubs?.[me] : undefined;
+    if (mine) {
+      // Five boxes, every figure from the API with its rank among all clubs.
+      return STAT_BOXES.map(([title, rows]) => {
+        const lines = rows
+          .filter(([k]) => typeof mine[k] === "number")
+          .map(([k, label]) => {
+            const n = boxRank(table, me!, k);
+            const teams = Object.values(table.clubs).filter(
+              (c: any) => typeof c[k] === "number",
+            ).length;
+            return html`<div
+              class="sbox-r"
+              role="row"
+              aria-label=${`${label} ${boxValue(k, mine[k])}${n ? `, ${n}${ordinalSuffix(n)} of ${teams}` : ""}`}
+            >
+              <span class="k">${label}</span
+              ><span class="v">${boxValue(k, mine[k])}</span
+              >${n ? html`<span class="rk ${n <= 3 ? "top" : ""}">${n}</span>` : html`<span></span>`}
+            </div>`;
+          });
+        return lines.length
+          ? html`<div class="sbox" role="table" aria-label=${title}>
+              <div class="sbox-h">
+                <span class="t">${title}</span><span class="c">Value</span
+                ><span class="c">#</span>
+              </div>
+              ${lines}
+            </div>`
+          : nothing;
+      });
+    }
+    if (!Object.keys(pg).length) {
       return html`<div class="empty-state">
         Season stats aren't available yet.
       </div>`;
     }
-    const parts: TemplateResult[] = [];
-    if (ad) {
-      // A points scale, low to high. Each label grows away from the other dot, so they never overlap.
-      const lo = Math.min(ad.allowed, ad.scored, ad.league_average) - 8;
-      const hi = Math.max(ad.allowed, ad.scored, ad.league_average) + 8;
-      const px = (v: number) => (((v - lo) / (hi - lo)) * 380 + 10).toFixed(1);
-      const scoredRight = ad.scored >= ad.allowed;
-      const rank = (r: number | undefined) =>
-        r ? ` · ${r}${ordinalSuffix(r)}` : "";
-      const scoredLabel = `${ad.scored} scored${rank(ad.scored_rank)}`;
-      const allowedLabel = `${ad.allowed} allowed${rank(ad.allowed_rank)}`;
-      parts.push(
-        html`<div>
-          <div class="head" style="margin-bottom:2px">
-            <span class="section-title" style="margin:0">Points per game</span>
-            <span style="font-size:13px">Net <b>${signed(ad.net)}</b></span>
-          </div>
-          <svg
-            class="chart"
-            viewBox="0 0 400 60"
-            role="img"
-            aria-label=${`Points per game: ${scoredLabel}, ${allowedLabel}, league average ${ad.league_average}`}
-          >
-            <line class="track" x1="10" y1="32" x2="390" y2="32"></line>
-            <line
-              class="avg"
-              x1=${px(ad.league_average)}
-              y1="20"
-              x2=${px(ad.league_average)}
-              y2="44"
-            ></line>
-            <text
-              class="axis"
-              x=${px(ad.league_average)}
-              y="58"
-              text-anchor="middle"
-            >
-              avg ${ad.league_average}
-            </text>
-            <line
-              class="span"
-              x1=${px(ad.allowed)}
-              y1="32"
-              x2=${px(ad.scored)}
-              y2="32"
-            ></line>
-            <circle class="ring" cx=${px(ad.allowed)} cy="32" r="6"></circle>
-            <circle class="dot" cx=${px(ad.scored)} cy="32" r="6"></circle>
-            <text
-              class="label"
-              x=${px(ad.allowed)}
-              y="16"
-              text-anchor=${scoredRight ? "end" : "start"}
-              dx=${scoredRight ? 8 : -8}
-            >
-              ${allowedLabel}
-            </text>
-            <text
-              class="label"
-              x=${px(ad.scored)}
-              y="16"
-              text-anchor=${scoredRight ? "start" : "end"}
-              dx=${scoredRight ? -8 : 8}
-            >
-              ${scoredLabel}
-            </text>
-          </svg>
-        </div>`,
-      );
-    }
-    const keys = Object.keys(STAT_LABELS).filter((k) => ranks[k]);
-    if (keys.length) {
-      parts.push(
-        html`<div>
-          <div class="head" style="margin-bottom:6px">
-            <span class="section-title" style="margin:0">League rank</span>
-            <span class="legend">
-              <span
-                ><i class="round" style="background:var(--elt-accent)"></i
-                >${at.team_abbr ?? "Team"}</span
-              >
-              <span><i class="tick"></i>League avg</span>
-            </span>
-          </div>
-          <div class="rankbars">
-            ${keys.map((k) => {
-              const r = ranks[k];
-              const span = r.best - r.worst || 1;
-              const pos = Math.max(
-                0,
-                Math.min(100, ((r.value - r.worst) / span) * 100),
-              );
-              const avg = Math.max(
-                0,
-                Math.min(100, ((r.average - r.worst) / span) * 100),
-              );
-              const tier =
-                r.rank <= 3
-                  ? "top"
-                  : r.rank <= Math.ceil(r.teams / 2)
-                    ? ""
-                    : "low";
-              const digits = k === "pir" ? 0 : 1;
-              return html`<span class="k">${STAT_LABELS[k]}</span>
-                <span class="v">${Number(r.value).toFixed(digits)}</span>
-                <span
-                  class="rb"
-                  role="img"
-                  aria-label=${`${STAT_LABELS[k]} ${r.value}, ${r.rank}${ordinalSuffix(r.rank)} of ${r.teams}`}
-                  ><span class="t"></span
-                  ><span class="a" style=${`left:${avg.toFixed(1)}%`}></span
-                  ><span class="p" style=${`left:${pos.toFixed(1)}%`}></span
-                ></span>
-                <span class="r ${tier}"
-                  >${r.rank}${ordinalSuffix(r.rank)}</span
-                >`;
-            })}
-          </div>
-          <div class="foot" style="margin-top:6px">
-            Each bar runs from the league's worst to best; turnovers and fouls
-            are flipped so right is always better.
-          </div>
-        </div>`,
-      );
-    } else if (Object.keys(pg).length) {
-      const tile = (k: string, v: any, digits = 1) =>
-        html`<div class="tile">
-          <div class="k">${k}</div>
-          <div class="v">
-            ${typeof v === "number" ? v.toFixed(digits) : "–"}
-          </div>
-        </div>`;
-      parts.push(
-        html`<div class="tiles">
-          ${tile("Points", pg.points)} ${tile("Rebounds", pg.rebounds)}
-          ${tile("Assists", pg.assists)} ${tile("2P%", pg.fg2_pct)}
-          ${tile("3P%", pg.fg3_pct)} ${tile("PIR", pg.pir, 0)}
-        </div>`,
-      );
-    }
-    return parts;
+    // No league table yet (it comes from the API's team tables): the team's own averages.
+    const tile = (k: string, v: any, digits = 1) =>
+      html`<div class="tile">
+        <div class="k">${k}</div>
+        <div class="v">${typeof v === "number" ? v.toFixed(digits) : "–"}</div>
+      </div>`;
+    return html`<div class="tiles">
+      ${tile("Points", pg.points)} ${tile("Rebounds", pg.rebounds)}
+      ${tile("Assists", pg.assists)} ${tile("2P%", pg.fg2_pct)}
+      ${tile("3P%", pg.fg3_pct)} ${tile("PIR", pg.pir, 0)}
+    </div>`;
   }
 
   /** The squad, best first, with each player's league-leader ranks under the name. */
@@ -2400,7 +2345,7 @@ export class EuroLeagueTrackerCard extends LitElement {
   }
 
   /** Record, streak, recent and home/away form, and every game's margin. */
-  private _statsForm(at: Attrs) {
+  private _statsForm(at: Attrs, table: Attrs[] = []) {
     const form: Attrs[] = at.form ?? [];
     if (!form.length)
       return html`<div class="empty-state">No games played yet.</div>`;
@@ -2490,7 +2435,86 @@ export class EuroLeagueTrackerCard extends LitElement {
         </div>`,
       );
     }
+    const position = this._positionChart(at.position_history ?? [], table, at.team_abbr);
+    if (position) parts.push(position);
     return parts;
+  }
+
+  /**
+   * Where the team stood after each round, from the API's table for that round:
+   * 1st at the top, with the playoff and play-in lines dashed across.
+   */
+  private _positionChart(history: Attrs[], table: Attrs[], me?: string) {
+    const points = history.filter((h) => typeof h.position === "number");
+    if (points.length < 2) return null;
+    // In a grouped competition the places count within the team's group.
+    const group = table.find((r) => r.code === me)?.group;
+    const rows = group ? table.filter((r) => r.group === group) : table;
+    const teams = Math.max(rows.length, ...points.map((h) => h.position), 2);
+    const playoffs = rows.filter((r) => r.zone === "playoffs").length;
+    const playIn = playoffs + rows.filter((r) => r.zone === "play_in").length;
+    const first = points[0].round;
+    const last = points.at(-1)!.round;
+    const W = 400;
+    const H = 150;
+    const left = 26;
+    const right = 34;
+    const top = 10;
+    const bottom = 22;
+    const x = (rnd: number) =>
+      left + (last === first ? 0 : ((rnd - first) / (last - first)) * (W - left - right));
+    const y = (pos: number) => top + ((pos - 1) / (teams - 1)) * (H - top - bottom);
+    // A dashed line under the last playoff (or play-in) place, labelled with that place.
+    const line = (spots: number) =>
+      spots > 0 && spots < teams
+        ? svg`<line class="grid" x1=${left} x2=${W - right} y1=${y(spots + 0.5).toFixed(1)} y2=${y(spots + 0.5).toFixed(1)}></line>
+          <text class="axis" x=${left - 8} y=${(y(spots) + 4).toFixed(1)} text-anchor="end">${spots}</text>`
+        : nothing;
+    const now = points.at(-1)!;
+    const best = Math.min(...points.map((h) => h.position));
+    const path = points
+      .map((h, i) => `${i ? "L" : "M"}${x(h.round).toFixed(1)} ${y(h.position).toFixed(1)}`)
+      .join(" ");
+    return html`<div>
+      <div class="head" style="margin-bottom:6px">
+        <span class="section-title" style="margin:0">Position by round</span>
+        <span style="font-size:13px"
+          ><b>${now.position}${ordinalSuffix(now.position)}</b> after round
+          ${now.round}</span
+        >
+      </div>
+      <svg
+        class="chart pos"
+        viewBox="0 0 ${W} ${H}"
+        role="img"
+        aria-label=${`Position by round: ${points.map((h) => `round ${h.round} ${h.position}${ordinalSuffix(h.position)}`).join(", ")}`}
+      >
+        ${line(playoffs)} ${line(playIn)}
+        <text class="axis" x=${left - 8} y=${y(1) + 4} text-anchor="end">1</text>
+        <text class="axis" x=${left - 8} y=${y(teams) + 4} text-anchor="end">
+          ${teams}
+        </text>
+        <path class="flow" d=${path}></path>
+        ${points.map(
+          (h) =>
+            svg`<circle class="dot" cx=${x(h.round).toFixed(1)} cy=${y(h.position).toFixed(1)} r="3"><title>${`Round ${h.round}: ${h.position}${ordinalSuffix(h.position)}${h.wins != null ? ` (${h.wins}-${h.losses})` : ""}`}</title></circle>`,
+        )}
+        <text class="label" x=${x(now.round) + 8} y=${y(now.position) + 4}>
+          ${now.position}${ordinalSuffix(now.position)}
+        </text>
+        <text class="axis" x=${x(first)} y=${H - 4} text-anchor="middle">
+          R${first}
+        </text>
+        <text class="axis" x=${x(last)} y=${H - 4} text-anchor="middle">
+          R${last}
+        </text>
+      </svg>
+      <div class="foot" style="margin-top:4px">
+        From the EuroLeague's table after each round${
+          playoffs ? "; dashed: the playoff and play-in lines" : ""
+        }. Best: ${best}${ordinalSuffix(best)}.
+      </div>
+    </div>`;
   }
 
   private _statsShots(at: Attrs) {
@@ -2745,6 +2769,23 @@ export class EuroLeagueTrackerCard extends LitElement {
               })}
             </div>`,
       )}
+      ${
+        current.top_pir
+          ? html`<div class="officials round-top">
+              <span class="k">Top PIR</span
+              ><span
+                >${playerLine(current.top_pir, true)}${
+                  current.top_pir.complete
+                    ? nothing
+                    : html`<span class="so-far">
+                        · so far, ${current.top_pir.games} of
+                        ${current.games.length} games</span
+                      >`
+                }</span
+              >
+            </div>`
+          : nothing
+      }
     `;
   }
 

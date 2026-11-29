@@ -1,5 +1,25 @@
 # Changelog
 
+## v0.8.0 (2026-11-29)
+
+### Stats in boxes
+- The Team tab shows 33 figures in five boxes (Summary, Offence, Rebounds, Defence, Other), each with its rank among all clubs in a ring, ranks 1–3 in the team colour. Every figure comes straight from the EuroLeague's team tables: the traditional one, plus the advanced one (effective field goal %, true shooting %, rebound shares, assist and turnover ratios) and the opponents one (points allowed, opponents' shooting, turnovers forced). Nothing is worked out by the card.
+- The Vs tab uses the same five boxes, mirrored, with the better side in bold; the other club's top-3 ranks are in its own colour.
+- The points-per-game line and the rank bars are gone from the Team tab; the Summary box has points scored and allowed.
+
+### Season insights
+- Stats · Form: the team's position after each round, as a line with the playoff and play-in lines, from the EuroLeague's table for every round (each round is read once).
+- Stats · Vs: your head to head with the club you pick (the last five meetings, this season and the two before).
+- Round tab: the round's top PIR, from each finished game's box score, on your team's round and the one before ("so far" until every game is in).
+
+### Automations and dashboards
+- New blueprint: game-day reminder. On game day at a time you pick, the opponent, tip-off time and both clubs' places and records.
+- Tile card features: "EuroLeague score" and "EuroLeague next game" rows for Home Assistant's tile card on a Game sensor.
+
+### Notes
+- The stats sensor reads two more team tables from the API (advanced and opponents), cached like the first. The league table's keys changed: `scored` is now `points`, and there are 20 new figures.
+- New stats sensor attributes `position_history` and `head_to_head`; standings `scoreboard` rounds can have `top_pir`. All are kept out of the recorder.
+
 ## v0.7.3 (2026-11-29)
 
 ### Round tab

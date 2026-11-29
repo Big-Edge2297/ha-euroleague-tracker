@@ -1,0 +1,68 @@
+blueprint:
+  name: EuroLeague Tracker – game-day reminder
+  description: >-
+    On the morning of a game, a notification on your phone with the opponent,
+    the tip-off time and both clubs' place in the table, for example
+    "Olympiacos (1st, 11-3) vs ASVEL (19th, 4-10) at 21:15, Sunel Arena".
+  domain: automation
+  author: Big-Edge2297
+  homeassistant:
+    min_version: "2025.1.0"
+  source_url: https://github.com/Big-Edge2297/ha-euroleague-tracker/blob/main/blueprints/automation/euroleague_tracker/game_day_reminder.yaml
+  input:
+    game:
+      name: Game
+      description: The *Game* sensor of the team you follow.
+      selector:
+        entity:
+          filter:
+            - integration: euroleague_tracker
+              domain: sensor
+    time:
+      name: Time of day
+      description: When to send it on game day (before tip-off).
+      default: "09:00:00"
+      selector:
+        time: {}
+    phone:
+      name: Phone
+      description: A phone with the Home Assistant app.
+      selector:
+        device:
+          filter:
+            - integration: mobile_app
+
+mode: single
+
+variables:
+  game: !input game
+
+triggers:
+  - trigger: time
+    at: !input time
+
+conditions:
+  # The team plays today, later than now.
+  - condition: template
+    value_template: >-
+      {% set t = state_attr(game, 'date') | as_datetime(none) %}
+      {{ states(game) == 'PRE' and t is not none
+         and as_local(t).date() == now().date() and as_local(t) > now() }}
+
+actions:
+  - variables:
+      a: "{{ states[game].attributes }}"
+      # "1st, 11-3": each club's place and record, as the standings give them.
+      team_place: >-
+        {% set p = a.team_position %}{% if p %}{{ p }}{{ 'th' if p % 100 in [11, 12, 13] else {1: 'st', 2: 'nd', 3: 'rd'}.get(p % 10, 'th') }}{% endif %}{{ ', ' if p and a.team_record }}{{ a.team_record or '' }}
+      opponent_place: >-
+        {% set p = a.opponent_position %}{% if p %}{{ p }}{{ 'th' if p % 100 in [11, 12, 13] else {1: 'st', 2: 'nd', 3: 'rd'}.get(p % 10, 'th') }}{% endif %}{{ ', ' if p and a.opponent_record }}{{ a.opponent_record or '' }}
+  - domain: mobile_app
+    type: notify
+    device_id: !input phone
+    title: "Game day: {{ a.event_name }}"
+    message: >-
+      {{ a.team_name }}{{ ' (' ~ team_place ~ ')' if team_place else '' }}
+      {{ 'vs' if a.team_homeaway == 'home' else '@' }}
+      {{ a.opponent_name }}{{ ' (' ~ opponent_place ~ ')' if opponent_place else '' }}
+      at {{ as_timestamp(a.date) | timestamp_custom('%H:%M') }}{{ ', ' ~ (a.venue | title) if a.venue else '' }}

@@ -1001,35 +1001,89 @@ def attack_defence(all_games: list[dict[str, Any]], team_code: str) -> dict[str,
     }
 
 
-def league_table(payload: Any, all_games: list[dict[str, Any]]) -> dict[str, Any]:
-    """Every club's season averages, for the card's Vs tab.
+# The Stats boxes: every figure as the API gives it, from one of its three team
+# tables ("t" traditional, "a" advanced, "o" opponents). key: (table, field, lower is better)
+BOX_STATS: dict[str, tuple[str, str, bool]] = {
+    # Summary
+    "points": ("t", "pointsScored", False),
+    "allowed": ("o", "pointsScored", True),
+    "assists": ("t", "assists", False),
+    "ast_to": ("a", "assistsToTurnoversRatio", False),
+    "pir": ("t", "pir", False),
+    # Offence
+    "fg2m": ("t", "twoPointersMade", False),
+    "fg2a": ("t", "twoPointersAttempted", False),
+    "fg2_pct": ("t", "twoPointersPercentage", False),
+    "fg3m": ("t", "threePointersMade", False),
+    "fg3a": ("t", "threePointersAttempted", False),
+    "fg3_pct": ("t", "threePointersPercentage", False),
+    "ftm": ("t", "freeThrowsMade", False),
+    "fta": ("t", "freeThrowsAttempted", False),
+    "ft_pct": ("t", "freeThrowsPercentage", False),
+    "efg_pct": ("a", "effectiveFieldGoalPercentage", False),
+    "ts_pct": ("a", "trueShootingPercentage", False),
+    # Rebounds
+    "oreb": ("t", "offensiveRebounds", False),
+    "dreb": ("t", "defensiveRebounds", False),
+    "rebounds": ("t", "totalRebounds", False),
+    "oreb_pct": ("a", "offensiveReboundsPercentage", False),
+    "dreb_pct": ("a", "defensiveReboundsPercentage", False),
+    "reb_pct": ("a", "reboundsPercentage", False),
+    # Defence
+    "steals": ("t", "steals", False),
+    "blocks": ("t", "blocks", False),
+    "forced_turnovers": ("o", "turnovers", False),
+    "opp_fg2_pct": ("o", "twoPointersPercentage", True),
+    "opp_fg3_pct": ("o", "threePointersPercentage", True),
+    # Other
+    "turnovers": ("t", "turnovers", True),
+    "tov_ratio": ("a", "turnoversRatio", True),
+    "ast_ratio": ("a", "assistsRatio", False),
+    "fouls": ("t", "foulsCommited", True),
+    "fouls_drawn": ("t", "foulsDrawn", False),
+    "blocks_against": ("t", "blocksAgainst", True),
+}
 
-    Only the numbers: the card works out each rank, and takes the names, crests
-    and positions from the standings sensor. Points scored and allowed come from
-    the schedule, like attack_defence.
+
+def league_table(traditional: Any, advanced: Any = None, opponents: Any = None) -> dict[str, Any]:
+    """Every club's season figures, straight from the API's three team tables.
+
+    Only the numbers: the card ranks them for the Stats boxes and the Vs tab,
+    and takes the names, crests and positions from the standings sensor. A
+    figure a table doesn't have (an older season, the EuroCup) is left out.
     """
+    tables = {"t": _rows_of(traditional), "a": _rows_of(advanced), "o": _rows_of(opponents)}
+    by_code: dict[str, dict[str, dict[str, Any]]] = {}
+    for name, rows in tables.items():
+        for row in rows:
+            code = clean_code((row.get("team") or {}).get("code") or row.get("teamCode"))
+            if code:
+                by_code.setdefault(code, {})[name] = row
     clubs: dict[str, dict[str, float]] = {}
-    for row in _rows_of(payload):
-        code = clean_code((row.get("team") or {}).get("code") or row.get("teamCode"))
-        if not code:
-            continue
+    for code, club_rows in by_code.items():
         values = {}
-        for key, (field_name, _) in RANK_STATS.items():
-            value = _num(row.get(field_name))
+        for key, (table, field_name, _) in BOX_STATS.items():
+            value = _num((club_rows.get(table) or {}).get(field_name))
             if value is not None:
                 values[key] = round(value, 1)
         if values:
             clubs[code] = values
-    for code, (scored, allowed) in _points_per_game(all_games).items():
-        clubs.setdefault(code, {}).update(scored=round(scored, 1), allowed=round(allowed, 1))
     if len(clubs) < 2:
         return {}
     return {
         "clubs": clubs,
-        "lower_is_better": [key for key, (_, lower) in RANK_STATS.items() if lower] + ["allowed"],
+        "lower_is_better": [key for key, (_, _, lower) in BOX_STATS.items() if lower],
         # The clubs we know a colour for, so the Vs tab shows each side in its own.
         "colors": {code: color for code in clubs if (color := team_color(code))},
     }
+
+
+def team_place(rows: list[dict[str, Any]], team_code: str) -> dict[str, Any] | None:
+    """The team's place and record in one round's table (its group's, in a grouped competition)."""
+    row = next((r for r in rows if r.get("code") == team_code), None)
+    if not row or row.get("position") is None:
+        return None
+    return {"position": row["position"], "wins": row.get("wins"), "losses": row.get("losses")}
 
 
 def season_form(played_games: list[dict[str, Any]], team_code: str) -> list[dict[str, Any]]:
@@ -1175,6 +1229,17 @@ def head_to_head(
         "average_margin": round(sum(margins) / len(margins), 1),
         "meetings": meetings,
     }
+
+
+def head_to_head_all(games: list[dict[str, Any]], team_code: str, *, limit: int = 5) -> dict[str, Any]:
+    """head_to_head for every club the team has met in these games, by club code."""
+    opponents = {
+        clean_code(club_of(side).get("code"))
+        for game in games
+        if game.get("played")
+        for side in (game.get("local"), game.get("road"))
+    } - {team_code, ""}
+    return {code: h for code in sorted(opponents) if (h := head_to_head(games, team_code, code, limit=limit))}
 
 
 def round_scoreboard(
@@ -1868,6 +1933,35 @@ def player_lines(box: dict[str, Any] | None, team_code: str) -> list[dict[str, A
                 }
             )
     return out
+
+
+def best_line(box: dict[str, Any] | None, team_code: str | None = None) -> dict[str, Any] | None:
+    """The game's best PIR, from its box score: the team's own, or (no team) either side's.
+
+    Ties go to the player with more points. PIR, points and the rest are the
+    box score's own figures.
+    """
+    best: dict[str, Any] | None = None
+    for block in (box or {}).get("Stats") or []:
+        for p in block.get("PlayersStats") or []:
+            team = clean_code(p.get("Team"))
+            if (team_code and team != clean_code(team_code)) or p.get("Minutes") in (None, "", "DNP"):
+                continue
+            pir = to_int(p.get("Valuation"))
+            if pir is None:
+                continue
+            line = {
+                "code": player_code(p.get("Player_ID")),
+                "name": pretty_name(p.get("Player")),
+                "team": team,
+                "pir": pir,
+                "points": to_int(p.get("Points")) or 0,
+                "rebounds": to_int(p.get("TotalRebounds")) or 0,
+                "assists": to_int(p.get("Assistances")) or 0,
+            }
+            if best is None or (pir, line["points"]) > (best["pir"], best["points"]):
+                best = line
+    return best
 
 
 def player_milestones(box: dict[str, Any] | None, team_code: str) -> list[dict[str, Any]]:

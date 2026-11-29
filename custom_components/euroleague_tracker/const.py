@@ -49,6 +49,10 @@ CACHE_ROSTER: Final = timedelta(hours=6)
 ZONE_FETCHES_PER_UPDATE: Final = 10
 # While some are still to read, the next update comes this soon.
 ZONE_CATCH_UP: Final = timedelta(minutes=1)
+# Rounds of past standings read per update for the position-by-round line (each is read once).
+POSITION_READS: Final = 10
+# Finished games' box scores read per update for the round's top performer (each is read once).
+BOX_READS: Final = 10
 
 
 def zone_store_key(entry_id: str) -> str:

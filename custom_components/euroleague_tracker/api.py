@@ -163,6 +163,18 @@ class EuroLeagueApi:
         params = {"seasonMode": "Single", "seasonCode": season_code, "statisticMode": "PerGame"}
         return await self._cached(f"teamtrad:{season_code}", CACHE_TEAM_STATS, url, params)
 
+    async def team_advanced(self, season_code: str) -> Any:
+        """Every club's shooting efficiency, rebound shares and ratios (eFG%, TS%, OREB%...)."""
+        url = f"{API_BASE}/v3/competitions/{self.competition}/statistics/teams/advanced"
+        params = {"seasonMode": "Single", "seasonCode": season_code, "statisticMode": "PerGame"}
+        return await self._cached(f"teamadv:{season_code}", CACHE_TEAM_STATS, url, params)
+
+    async def team_opponents(self, season_code: str) -> Any:
+        """What every club's opponents averaged against it: points allowed, their shooting..."""
+        url = f"{API_BASE}/v3/competitions/{self.competition}/statistics/teams/opponentsTraditional"
+        params = {"seasonMode": "Single", "seasonCode": season_code, "statisticMode": "PerGame"}
+        return await self._cached(f"teamopp:{season_code}", CACHE_TEAM_STATS, url, params)
+
     async def roster(self, season_code: str, club_code: str) -> list[dict[str, Any]]:
         """The club's people this season: players, coaches and staff."""
         data = await self._cached(

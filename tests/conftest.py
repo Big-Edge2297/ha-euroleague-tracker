@@ -39,7 +39,12 @@ def no_live_spacing(monkeypatch):
 
 
 def mock_api(
-    aioclient_mock, *, live: bool = False, games: dict | None = None, feeds: dict | None = None
+    aioclient_mock,
+    *,
+    live: bool = False,
+    games: dict | None = None,
+    feeds: dict | None = None,
+    standings_by_round: dict[int, dict] | None = None,
 ) -> None:
     """Register every endpoint the integration calls.
 
@@ -61,6 +66,8 @@ def mock_api(
     for past in ("E2025", "E2024"):
         aioclient_mock.get(f"{comp}/seasons/{past}/games", json=load(f"games_{past}.json"))
     v3 = f"{API_BASE}/v3/competitions/E"
+    for rnd, payload in (standings_by_round or {}).items():
+        aioclient_mock.get(f"{v3}/seasons/E2026/rounds/{rnd}/basicstandings", json=payload)
     aioclient_mock.get(
         re.compile(rf"{re.escape(v3)}/seasons/E2026/rounds/\d+/basicstandings"),
         json=load("standings_r14.json"),
@@ -68,6 +75,8 @@ def mock_api(
     aioclient_mock.get(f"{v3}/seasons/E2026/clubs/OLY/stats", json=load("team_stats_oly.json"))
     aioclient_mock.get(f"{v3}/statistics/players/leaders", json=load("leaders.json"))
     aioclient_mock.get(f"{v3}/statistics/teams/traditional", json=load("team_traditional.json"))
+    aioclient_mock.get(f"{v3}/statistics/teams/advanced", json=load("team_advanced.json"))
+    aioclient_mock.get(f"{v3}/statistics/teams/opponentsTraditional", json=load("team_opponents.json"))
     aioclient_mock.get(f"{v3}/statistics/players/traditional", json=load("players_traditional.json"))
     feeds = feeds or {}
     suffix = "live" if live else "final"

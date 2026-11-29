@@ -20,6 +20,7 @@ from homeassistant.util import dt as dt_util
 from . import parser
 from .api import EuroLeagueApi, EuroLeagueApiError, EuroLeagueAuthError
 from .const import (
+    BOX_READS,
     COMPETITIONS,
     CONF_COMPETITION,
     CONF_EVENT_DELAY,
@@ -40,6 +41,7 @@ from .const import (
     INTERVAL_IDLE,
     INTERVAL_POST_GAME,
     INTERVAL_PRE_GAME,
+    POSITION_READS,
     STATE_IN,
     STATE_NOT_FOUND,
     STATE_POST,
@@ -81,6 +83,8 @@ class TrackerData:
     league_table: dict[str, Any] = field(default_factory=dict)
     roster: dict[str, Any] = field(default_factory=dict)
     form: list[dict[str, Any]] = field(default_factory=list)
+    position_history: list[dict[str, Any]] = field(default_factory=list)
+    head_to_head: dict[str, Any] = field(default_factory=dict)
     shot_zones: dict[str, Any] | None = None
     scoreboard: dict[str, Any] = field(default_factory=dict)
     playoff_race: dict[str, Any] | None = None
@@ -144,6 +148,13 @@ class EuroLeagueCoordinator(DataUpdateCoordinator[TrackerData]):
         self._zones_loaded = False
         self._zones_pending = False
         self._past_games: dict[str, list[dict[str, Any]]] = {}
+        # The team's place in each finished round's table, from the API's standings for that round.
+        self._positions: dict[tuple[str, int], dict[str, Any]] = {}
+        self._positions_pending = False
+        # Each finished game's best PIR (from its box score), for the Round tab's top performer.
+        self._game_best: dict[tuple[str, int], dict[str, Any]] = {}
+        self._tops_pending = False
+        self._box_tries: dict[tuple[str, int], int] = {}
 
     # ------------------------------------------------------------- options
 
@@ -245,7 +256,16 @@ class EuroLeagueCoordinator(DataUpdateCoordinator[TrackerData]):
             # The game we followed live just ended: drop cached schedule,
             # standings and season stats so they reflect the result.
             if self._tracked_live_game == code and state == STATE_POST:
-                for prefix in ("games:", "standings:", "teamstats:", "teamtrad:", "playertrad:", "leaders:"):
+                for prefix in (
+                    "games:",
+                    "standings:",
+                    "teamstats:",
+                    "teamtrad:",
+                    "teamadv:",
+                    "teamopp:",
+                    "playertrad:",
+                    "leaders:",
+                ):
                     api.invalidate(prefix)
             self._tracked_live_game = code if state == STATE_IN else None
 
@@ -328,8 +348,12 @@ class EuroLeagueCoordinator(DataUpdateCoordinator[TrackerData]):
         centre = (game or {}).get("round") or standings_round
         # The whole season, so the Round tab can go back to round 1 and on to the last.
         scoreboard = parser.round_scoreboard(all_games, current=centre) if all_games else {}
+        if scoreboard and centre:
+            await self._round_tops(season_code, scoreboard, centre)
 
         traditional = await self._safe(api.team_traditional(season_code)) or {}
+        advanced = await self._safe(api.team_advanced(season_code)) or {}
+        opponents = await self._safe(api.team_opponents(season_code)) or {}
         # In a competition played in groups, the race and the lines are within the team's group.
         group = next((r.get("group") for r in standings_rows if r["code"] == self.team_code), None)
         group_rows = [r for r in standings_rows if r.get("group") == group] if group else standings_rows
@@ -359,9 +383,12 @@ class EuroLeagueCoordinator(DataUpdateCoordinator[TrackerData]):
             else None,
             league_ranks=parser.parse_league_ranks(traditional, self.team_code),
             attack_defence=parser.attack_defence(all_games, self.team_code),
-            league_table=parser.league_table(traditional, all_games),
+            league_table=parser.league_table(traditional, advanced, opponents),
             roster=roster,
             form=parser.season_form(played, self.team_code),
+            position_history=await self._position_history(season_code, standings_round, standings_rows),
+            # Every club's meetings with the team, for the Vs tab (the next opponent's is on the game too).
+            head_to_head=parser.head_to_head_all(await self._past_meetings(season) + played, self.team_code),
             shot_zones=await self._season_zones(season_code, played, fetch=state != STATE_IN),
             scoreboard=scoreboard,
             playoff_race=parser.playoff_race(group_rows, all_games, self.team_code, self.format),
@@ -387,7 +414,7 @@ class EuroLeagueCoordinator(DataUpdateCoordinator[TrackerData]):
             )
         remember_crests(self.hass, crests_from(data))
         self.update_interval = self._next_interval(state, game, now)
-        if self._zones_pending:
+        if self._zones_pending or self._positions_pending or self._tops_pending:
             # More finished games' shots still to read: come back soon for them.
             self.update_interval = min(self.update_interval, ZONE_CATCH_UP)
         return data
@@ -403,6 +430,82 @@ class EuroLeagueCoordinator(DataUpdateCoordinator[TrackerData]):
             payload = await self._safe(self.api.standings(season_code, rnd - 1)) or {}
             rows, rnd = parser.parse_standings(payload, self.format), rnd - 1
         return rows, rnd
+
+    async def _position_history(
+        self, season_code: str, upto: int | None, current_rows: list[dict[str, Any]]
+    ) -> list[dict[str, Any]]:
+        """Where the team stood after each round so far, as the API's standings for that round say.
+
+        A finished round's table is read once and kept; at most POSITION_READS
+        rounds are read per update, so a new season or a restart catches up
+        over a few minutes instead of all at once.
+        """
+        if not upto:
+            return []
+        place = parser.team_place(current_rows, self.team_code)
+        if place:
+            self._positions[(season_code, upto)] = place
+        reads = 0
+        for rnd in range(1, upto):
+            if (season_code, rnd) in self._positions or reads >= POSITION_READS:
+                continue
+            reads += 1
+            payload = await self._safe(self.api.standings(season_code, rnd))
+            if payload is None:
+                continue
+            place = parser.team_place(parser.parse_standings(payload, self.format), self.team_code)
+            # Before the team's first game it has no row: remember that too, so it isn't read again.
+            self._positions[(season_code, rnd)] = place or {}
+        self._positions_pending = any((season_code, r) not in self._positions for r in range(1, upto))
+        return [
+            {"round": rnd, **place}
+            for rnd in range(1, upto + 1)
+            if (place := self._positions.get((season_code, rnd)))
+        ]
+
+    async def _round_tops(self, season_code: str, board: dict[str, Any], centre: int) -> None:
+        """The best PIR of the team's round and the one before, from each finished game's box score.
+
+        Every finished game is read once (at most BOX_READS per update) and only
+        its best line is kept. Each round in the scoreboard that has any of them
+        gets "top_pir", with how many of its finished games it covers.
+        """
+        reads = 0
+        wanted = {centre - 1, centre}
+        for rnd in board.get("rounds") or []:
+            if rnd["round"] not in wanted:
+                continue
+            for game in rnd["games"]:
+                key = (season_code, game.get("game_code"))
+                if not game.get("played") or not isinstance(key[1], int) or key in self._game_best:
+                    continue
+                if reads >= BOX_READS:
+                    continue
+                reads += 1
+                box = await self._safe(self.api.boxscore(season_code, key[1]))
+                tries = self._box_tries.get(key, 0) + 1
+                self._box_tries[key] = tries
+                # No box score yet (just finished, or a feed hiccup): try again, three times at most.
+                if box or tries >= 3:
+                    self._game_best[key] = parser.best_line(box) or {}
+        self._tops_pending = any(
+            g.get("played") and (season_code, g.get("game_code")) not in self._game_best
+            for rnd in board.get("rounds") or []
+            if rnd["round"] in wanted
+            for g in rnd["games"]
+        )
+        for rnd in board.get("rounds") or []:
+            finished = [g for g in rnd["games"] if g.get("played")]
+            lines = [
+                line for g in finished if (line := self._game_best.get((season_code, g.get("game_code"))))
+            ]
+            if lines:
+                best = max(lines, key=lambda line: (line["pir"], line["points"]))
+                rnd["top_pir"] = {
+                    **best,
+                    "games": len(lines),
+                    "complete": len(lines) == len(rnd["games"]),
+                }
 
     async def _game_feeds(self, season_code: str, code: int, final: bool) -> Feeds:
         """Box score, play-by-play, shots and score flow. A finished game is fetched once."""

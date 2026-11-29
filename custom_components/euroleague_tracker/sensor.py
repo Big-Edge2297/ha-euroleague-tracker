@@ -162,6 +162,8 @@ class StatsSensor(_Base):
             "league_table",
             "roster",
             "form",
+            "position_history",
+            "head_to_head",
             "shot_zones",
         }
     )
@@ -189,6 +191,8 @@ class StatsSensor(_Base):
             "league_table": data.league_table or None,
             "roster": _roster_with_followed(data.roster, self.coordinator.followed),
             "form": data.form,
+            "position_history": data.position_history,
+            "head_to_head": data.head_to_head,
             "shot_zones": data.shot_zones,
         }
 

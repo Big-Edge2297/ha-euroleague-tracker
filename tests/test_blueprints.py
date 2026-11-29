@@ -30,6 +30,10 @@ INPUTS = {
         "tts": "tts.piper",
         "speaker": "media_player.kitchen",
     },
+    "game_day_reminder.yaml": {
+        "game": "sensor.olympiacos_piraeus_euroleague_game",
+        "phone": "abc123",
+    },
     "tipoff_reminder.yaml": {
         "next_game": "sensor.olympiacos_piraeus_euroleague_next_game",
         "phone": "abc123",
@@ -130,3 +134,57 @@ async def test_announce_speaks_runs_and_milestones(hass: HomeAssistant):
     ]
     assert spoken[0].data["media_player_entity_id"] == "media_player.kitchen"
     assert spoken[0].data["entity_id"] == ["tts.piper"]
+
+
+async def test_game_day_reminder_sends_the_opponent_time_and_both_places(hass: HomeAssistant, freezer):
+    from homeassistant.util import dt as dt_util
+    from pytest_homeassistant_custom_component.common import async_fire_time_changed, async_mock_service
+
+    await hass.config.async_set_time_zone("Asia/Nicosia")
+    freezer.move_to("2026-12-04T06:59:00+00:00")  # 08:59 in Nicosia, game day
+    blueprint = models.Blueprint(
+        load_yaml(FOLDER / "game_day_reminder.yaml"),
+        expected_domain="automation",
+        schema=AUTOMATION_BLUEPRINT_SCHEMA,
+    )
+    config = models.BlueprintInputs(
+        blueprint, {"use_blueprint": {"path": "x", "input": INPUTS["game_day_reminder.yaml"]}}
+    ).async_substitute()
+    config.pop("use_blueprint", None)
+    step = config["actions"][1]
+    config["actions"][1] = {
+        "action": "notify.notify",
+        "data": {"title": step["title"], "message": step["message"]},
+    }
+    sent = async_mock_service(hass, "notify", "notify")
+    game = INPUTS["game_day_reminder.yaml"]["game"]
+    attrs = {
+        "event_name": "ASVEL @ Olympiacos",
+        "date": "2026-12-04T19:15:00+00:00",
+        "venue": "SUNEL ARENA",
+        "team_name": "Olympiacos",
+        "team_position": 1,
+        "team_record": "11-3",
+        "team_homeaway": "home",
+        "opponent_name": "ASVEL",
+        "opponent_position": 19,
+        "opponent_record": "4-10",
+    }
+    hass.states.async_set(game, "PRE", attrs)
+    assert await async_setup_component(hass, "homeassistant", {})
+    assert await async_setup_component(hass, "automation", {"automation": [config]})
+    await hass.async_block_till_done()
+
+    freezer.move_to("2026-12-04T07:00:00+00:00")
+    async_fire_time_changed(hass, dt_util.utcnow())
+    await hass.async_block_till_done()
+    assert len(sent) == 1
+    assert sent[0].data["title"] == "Game day: ASVEL @ Olympiacos"
+    assert sent[0].data["message"] == "Olympiacos (1st, 11-3) vs ASVEL (19th, 4-10) at 21:15, Sunel Arena"
+
+    # Not game day: nothing.
+    hass.states.async_set(game, "PRE", {**attrs, "date": "2026-12-11T19:15:00+00:00"})
+    freezer.move_to("2026-12-05T07:00:00+00:00")
+    async_fire_time_changed(hass, dt_util.utcnow())
+    await hass.async_block_till_done()
+    assert len(sent) == 1

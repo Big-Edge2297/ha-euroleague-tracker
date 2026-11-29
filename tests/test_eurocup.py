@@ -98,6 +98,8 @@ def mock_eurocup(aioclient_mock) -> None:
     aioclient_mock.get(f"{v3}/seasons/U2026/clubs/JER/stats", json=[])
     aioclient_mock.get(f"{v3}/statistics/players/leaders", json={})
     aioclient_mock.get(f"{v3}/statistics/teams/traditional", json={})
+    aioclient_mock.get(f"{v3}/statistics/teams/advanced", json={})
+    aioclient_mock.get(f"{v3}/statistics/teams/opponentsTraditional", json={})
     aioclient_mock.get(f"{v3}/statistics/players/traditional", json={})
     for feed in ("Header", "Boxscore", "PlayByPlay", "Points", "Evolution"):
         aioclient_mock.get(f"{LIVE_BASE}/{feed}", json={})

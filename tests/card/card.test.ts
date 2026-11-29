@@ -391,7 +391,7 @@ test("standings_rows shows a window around your team", async () => {
 
 // ---------------------------------------------------------------------- stats
 
-test("stats · team: attack, defence and league average", async () => {
+test("stats · team: five boxes, every figure from the API with its rank", async () => {
   const el = await mount({ view: "stats" });
   assert.deepEqual($$(el, ".subtabs button").map(text), [
     "Team",
@@ -400,83 +400,68 @@ test("stats · team: attack, defence and league average", async () => {
     "Shots",
     "Vs",
   ]);
-  // No boxes: the ranks are in the bar's labels.
-  assert.equal($(el, ".facts.two"), null);
-  assert.match(cardText(el), /Points per game Net \+9\.1/);
-  const chart = $$(el, "svg.chart")[0];
-  assert.match(
-    chart.getAttribute("aria-label")!,
-    /90\.4 scored · 4th, 81\.3 allowed · 5th, league average 87\.1/,
-  );
-  const [allowed, scored] = [...chart.querySelectorAll("text.label")];
-  assert.equal(text(allowed), "81.3 allowed · 5th");
-  assert.equal(text(scored), "90.4 scored · 4th");
-  // Scored is higher, so it sits on the right and its label grows to the right.
-  assert.equal(allowed.getAttribute("text-anchor"), "end");
-  assert.equal(scored.getAttribute("text-anchor"), "start");
   assert.match(text($(el, ".head")), /Olympiacos · 2026-27 After round 14/);
-});
-
-test("stats · team: every stat's league rank on a worst-to-best bar", async () => {
-  const el = await mount({ view: "stats" });
-  const rows = $$(el, ".rankbars .rb").map((n) => n.getAttribute("aria-label"));
-  assert.deepEqual(rows, [
-    "Points 90.4, 4th of 20",
-    "Rebounds 36.6, 8th of 20",
-    "Assists 20.6, 2nd of 20",
-    "Steals 7.4, 3rd of 20",
-    "Turnovers 12.9, 8th of 20",
-    "Blocks 2.4, 12th of 20",
-    "PIR 107, 2nd of 20",
-    "2P% 60.2, 1st of 20",
-    "3P% 34, 15th of 20",
-    "FT% 76.6, 10th of 20",
-    "FT attempted 19.6, 11th of 20",
-    "Fouls committed 18.4, 1st of 20",
-    "Fouls drawn 20.5, 13th of 20",
-  ]);
-  // 2P% is the league's best: the dot sits at the right end.
-  const dot = (i: number) =>
-    ($$(el, ".rankbars .rb .p")[i] as HTMLElement).style.left;
-  assert.equal(dot(7), "100%");
-  // Turnovers are flipped: 12.9 against a worst of 14.4 and a best of 10.5.
-  assert.equal(
-    dot(4),
-    `${(((12.9 - 14.4) / (10.5 - 14.4)) * 100).toFixed(1)}%`,
+  assert.deepEqual(
+    $$(el, ".sbox").map((b) => b.getAttribute("aria-label")),
+    ["Summary", "Offence", "Rebounds", "Defence", "Other"],
   );
-  assert.deepEqual($$(el, ".rankbars .r.top").map(text), [
-    "2nd",
-    "3rd",
-    "2nd",
-    "1st",
-    "1st",
-  ]);
-  assert.equal(text($$(el, ".rankbars .v")[6]), "107");
-  // Fouls are flipped like turnovers: the fewest in the league sits at the right end.
-  assert.equal(dot(11), "100%");
+  const rows = $$(el, ".sbox-r").map((n) => n.getAttribute("aria-label"));
+  assert.equal(rows.length, 33);
+  // Sofascore agrees: 3-pointers made 16th, effective FG% 6th, true shooting 5th.
+  for (const r of [
+    "Points 90.4, 4th of 20",
+    "Points allowed 81.3, 4th of 20",
+    "Assists per turnover 1.6, 4th of 20",
+    "PIR 107, 2nd of 20",
+    "2-pointers made 24.0, 1st of 20",
+    "3-pointers made 9.1, 16th of 20",
+    "3-point % 34%, 15th of 20",
+    "Effective field goal % 56.5%, 6th of 20",
+    "True shooting % 60%, 5th of 20",
+    "Offensive rebound % 35.9%, 3rd of 20",
+    "Turnovers forced 15.1, 1st of 20",
+    "Opponents' 3-point % 35.2%, 10th of 20",
+    "Fouls committed 18.4, 1st of 20",
+    "Blocks against 1.4, 1st of 20",
+  ]) {
+    assert.ok(rows.includes(r), r);
+  }
+  // Ranks 1–3 in the team colour.
+  const summary = $$(el, ".sbox")[0];
+  assert.deepEqual(
+    [...summary.querySelectorAll(".rk")].map((n) => [text(n), n.classList.contains("top")]),
+    [["4", false], ["4", false], ["2", true], ["4", false], ["2", true]],
+  );
+  // No bars, no worked-out figures.
+  assert.equal($(el, ".rb"), null);
+  assert.equal($(el, "svg.chart"), null);
 });
 
-test("stats · team: a team that allows more than it scores has the labels the other way round", async () => {
+test("stats · team: a figure the API doesn't have is left out, and an empty box with it", async () => {
   const hass = makeHass();
-  hass.states[IDS.stats].attributes.attack_defence = {
-    ...hass.states[IDS.stats].attributes.attack_defence,
-    scored: 80.2,
-    allowed: 86.9,
-    net: -6.7,
+  const table = hass.states[IDS.stats].attributes.league_table;
+  const strip = (keep: string[]) =>
+    Object.fromEntries(
+      Object.entries(table.clubs).map(([c, v]: [string, any]) => [
+        c,
+        Object.fromEntries(Object.entries(v).filter(([k]) => keep.includes(k))),
+      ]),
+    );
+  hass.states[IDS.stats].attributes.league_table = {
+    ...table,
+    clubs: strip(["points", "assists", "steals"]),
   };
   const el = await mount({ view: "stats" }, hass);
-  const [allowed, scored] = [
-    ...$$(el, "svg.chart")[0].querySelectorAll("text.label"),
-  ];
-  assert.equal(allowed.getAttribute("text-anchor"), "start");
-  assert.equal(scored.getAttribute("text-anchor"), "end");
-  assert.match(cardText(el), /Net −6\.7/);
+  assert.deepEqual(
+    $$(el, ".sbox").map((b) => b.getAttribute("aria-label")),
+    ["Summary", "Defence"],
+  );
+  assert.equal($$(el, ".sbox-r").length, 3);
 });
 
-test("stats · team: without league ranks it falls back to the season averages", async () => {
+test("stats · team: without the league table it falls back to the season averages", async () => {
   const hass = makeHass();
-  hass.states[IDS.stats].attributes.league_ranks = {};
-  hass.states[IDS.stats].attributes.attack_defence = null;
+  hass.states[IDS.stats].attributes.league_table = null;
   const el = await mount({ view: "stats" }, hass);
   assert.deepEqual($$(el, ".tiles .tile").map(text), [
     "Points 90.4",
@@ -842,8 +827,8 @@ test("stats and standings find their sensors even when renamed", async () => {
     20,
   );
   assert.equal(
-    $$(await mount({ view: "stats" }, hass), ".rankbars .rb").length,
-    13,
+    $$(await mount({ view: "stats" }, hass), ".sbox-r").length,
+    33,
   );
   assert.equal($$(await mount({ view: "round" }, hass), ".bgame").length, 10);
 });
@@ -867,7 +852,7 @@ test("tabs switch between game, standings, stats and round", async () => {
 
   ($$(el, ".tabs button")[2] as HTMLElement).click();
   await el.updateComplete;
-  assert.equal($$(el, ".rankbars .rb").length, 13);
+  assert.equal($$(el, ".sbox-r").length, 33);
 
   ($$(el, ".tabs button")[3] as HTMLElement).click();
   await el.updateComplete;
@@ -1363,42 +1348,32 @@ test("stats · vs: the last tab, opening on the next opponent", async () => {
   assert.equal(text($(el, ".vs-side .vs-sub")), "1st · 11-3");
 });
 
-test("stats · vs: mirrored rows with fixed rank columns and the better side in bold", async () => {
+test("stats · vs: the same five boxes, mirrored, the better side in bold", async () => {
   const el = await statsTab("Vs");
-  const grid = $$(el, ".vs-grid")[1];
-  // Five cells a row: value, rank, label, rank, value.
-  assert.equal(grid.children.length, 13 * 5);
-  const row = (i: number) =>
-    [...grid.children].slice(i * 5, i * 5 + 5).map(text);
-  assert.deepEqual(row(0), ["90.4", "4th", "Points", "8th", "87.6"]);
-  assert.deepEqual(row(2), ["20.6", "2nd", "Assists", "1st", "21.4"]);
-  assert.deepEqual(row(6), ["107", "2nd", "PIR", "14th", "93"]);
+  assert.deepEqual(
+    $$(el, ".vs .sbox").map((b) => b.getAttribute("aria-label")),
+    ["Summary", "Offence", "Rebounds", "Defence", "Other"],
+  );
+  assert.equal(text($(el, ".vs .sbox-h")), "OLY Summary ASV");
+  const rows = $$(el, ".vsrow");
+  assert.equal(rows.length, 33);
+  const cells = (i: number) => [...rows[i].children].map(text);
+  // Value, rank, label, rank, value.
+  assert.deepEqual(cells(0), ["90.4", "4", "Points", "8", "87.6"]);
+  assert.deepEqual(cells(1), ["81.3", "4", "Points allowed", "20", "95.9"]);
+  assert.deepEqual(cells(2), ["20.6", "2", "Assists", "1", "21.4"]);
   const bold = (i: number) =>
-    [...grid.children]
-      .slice(i * 5, i * 5 + 5)
-      .filter((c) => c.classList.contains("b"))
-      .map(text);
+    [...rows[i].children].filter((c) => c.classList.contains("b")).map(text);
   assert.deepEqual(bold(0), ["90.4"]);
+  // Fewer points allowed is better.
+  assert.deepEqual(bold(1), ["81.3"]);
   assert.deepEqual(bold(2), ["21.4"]);
-  // Fewer fouls is better: Olympiacos's 18.4 is bold.
-  assert.deepEqual(bold(11), ["18.4"]);
-  assert.match(cardText(el), /Ahead: OLY 10 · ASV 3/);
-});
-
-test("stats · vs: points per game, with fewer allowed counting as better", async () => {
-  const el = await statsTab("Vs");
-  const grid = $$(el, ".vs-grid")[0];
-  const cells = [...grid.children].map(text);
-  assert.deepEqual(cells.slice(0, 5), ["90.4", "4th", "Scored", "8th", "87.6"]);
-  assert.deepEqual(cells.slice(5, 10), [
-    "81.3",
-    "5th",
-    "Allowed",
-    "20th",
-    "95.9",
-  ]);
-  assert.deepEqual([cells[10], cells[12], cells[14]], ["+9.1", "Net", "−8.3"]);
-  assert.ok(grid.children[5].classList.contains("b"));
+  const fouls = rows.find((r) => /Fouls committed/.test(text(r)))!;
+  assert.equal(fouls.querySelector(".vv.b")?.textContent?.trim(), "18.4");
+  assert.equal(
+    rows[0].getAttribute("aria-label"),
+    "Points: OLY 90.4, 4th; ASV 87.6, 8th",
+  );
 });
 
 test("stats · vs: pick any club from the list", async () => {
@@ -1420,11 +1395,11 @@ test("stats · vs: pick any club from the list", async () => {
   await el.updateComplete;
   assert.equal($(el, ".vs-list"), null);
   assert.match(text($(el, ".vs-pick .vs-name")), /^Real Madrid/);
-  assert.deepEqual([...$$(el, ".vs-grid")[1].children].slice(0, 5).map(text), [
+  assert.deepEqual([...$$(el, ".vsrow")[0].children].map(text), [
     "90.4",
-    "4th",
+    "4",
     "Points",
-    "1st",
+    "1",
     "96.1",
   ]);
   // The choice stays when switching tabs and back.
@@ -1879,8 +1854,7 @@ test("stats · vs: the other club's top-3 ranks are in its own colour, kept visi
   // ASVEL's green (#00843D), a shade lighter to read on the dark panel.
   assert.match(vs.getAttribute("style")!, /--elt-vs-other:#26965A/);
   // Assists: Olympiacos 2nd (accent), ASVEL 1st (their colour).
-  const grid = $$(el, ".vs-grid")[1];
-  const row = [...grid.children].slice(10, 15);
+  const row = [...$$(el, ".vsrow")[2].children];
   assert.ok(row[1].classList.contains("l") && row[1].classList.contains("top"));
   assert.ok(row[3].classList.contains("r") && row[3].classList.contains("top"));
   // On the team theme the card is Olympiacos red: no other club colour there.
@@ -1888,4 +1862,57 @@ test("stats · vs: the other club's top-3 ranks are in its own colour, kept visi
   (team as any)._statsTab = "vs";
   await team.updateComplete;
   assert.equal(($(team, ".vs") as HTMLElement).getAttribute("style") ?? "", "");
+});
+
+// ------------------------------------------------------------ v0.8.0
+
+test("stats · form: position by round, from each round's table, 1st at the top", async () => {
+  const el = await statsTab("Form");
+  const svgEl = $(el, "svg.chart.pos")!;
+  assert.match(
+    svgEl.getAttribute("aria-label")!,
+    /^Position by round: round 1 2nd, round 2 5th, .*round 14 1st$/,
+  );
+  assert.equal(svgEl.querySelectorAll("circle.dot").length, 14);
+  // 1st is at the top: round 14's dot sits above round 2's.
+  const dots = [...svgEl.querySelectorAll("circle.dot")];
+  assert.ok(Number(dots[13].getAttribute("cy")) < Number(dots[1].getAttribute("cy")));
+  // The playoff (6) and play-in (10) lines, dashed.
+  assert.equal(svgEl.querySelectorAll("line.grid").length, 2);
+  assert.match(cardText(el), /Position by round 1st after round 14/);
+  assert.match(cardText(el), /Best: 1st\./);
+});
+
+test("stats · form: no position line with fewer than two rounds", async () => {
+  const hass = makeHass();
+  hass.states[IDS.stats].attributes.position_history = [{ round: 1, position: 3, wins: 1, losses: 0 }];
+  const el = await statsTab("Form", hass);
+  assert.equal($(el, "svg.chart.pos"), null);
+});
+
+test("round: the round's top PIR, marked 'so far' until every game is in", async () => {
+  const el = await mount({ view: "round" }, makeHass("final"));
+  const top = $(el, ".round-top")!;
+  assert.equal(
+    text(top),
+    "Top PIR Cory Joseph (OLY) · 31 PIR · 27 pts, 1 reb, 3 ast · so far, 1 of 10 games",
+  );
+  // Round 15 (not played) has none.
+  ($$(el, ".nav")[1] as HTMLElement).click();
+  await el.updateComplete;
+  assert.equal($(el, ".round-top"), null);
+});
+
+test("stats · vs: head to head with the picked club, above the boxes", async () => {
+  const el = await statsTab("Vs");
+  const vs = $(el, ".vs")!;
+  // ASVEL, the next opponent: the same meetings as the Game tab.
+  assert.match(text(vs), /Head to head · last 4 OLY leads 3-1/);
+  const rows = vs.querySelectorAll(".h2h-row");
+  assert.equal(rows.length, 4);
+  assert.ok(rows[0].compareDocumentPosition(vs.querySelector(".sbox")!) & 4);
+  // A club with no meetings on record: no section.
+  (el as any)._vsCode = "PAN";
+  await el.updateComplete;
+  assert.equal($$(el, ".vs .h2h-row").length, 0);
 });

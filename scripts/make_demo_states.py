@@ -56,13 +56,41 @@ STANDINGS_POINTS = {  # points for / against after 14 games, from the standings
 
 
 def demo_league_table():
-    """Points scored from the stats table, points allowed from the standings (Olympiacos's from the schedule)."""
-    table = parser.league_table(load("team_traditional.json"), [])
-    for code, (_, pa) in STANDINGS_POINTS.items():
-        club = table["clubs"][code]
-        club.update(scored=club["points"], allowed=round(pa / 14, 1))
-    table["clubs"][TEAM].update(scored=90.4, allowed=81.3)
-    return table
+    """All 20 clubs from the API's three team tables after round 14 (29 Nov 2026), as the integration builds it."""
+    return parser.league_table(
+        load("team_traditional.json"), load("team_advanced.json"), load("team_opponents.json")
+    )
+
+
+# Olympiacos's place after each round of 2026-27, from the API's table for that round (29 Nov 2026).
+POSITION_HISTORY = [
+    {"round": r, "position": p, "wins": won, "losses": lost}
+    for r, p, won, lost in [
+        (1, 2, 1, 0),
+        (2, 5, 2, 0),
+        (3, 5, 2, 1),
+        (4, 3, 3, 1),
+        (5, 4, 4, 1),
+        (6, 3, 5, 1),
+        (7, 4, 5, 2),
+        (8, 5, 6, 2),
+        (9, 2, 7, 2),
+        (10, 5, 7, 3),
+        (11, 3, 8, 3),
+        (12, 2, 9, 3),
+        (13, 2, 10, 3),
+        (14, 1, 11, 3),
+    ]
+]
+
+
+def demo_scoreboard():
+    """Rounds 13-15; round 14's top performer from the one box score on file (so: 1 game so far)."""
+    board = parser.round_scoreboard(load("games.json")["data"], [13, 14, 15], current=14)
+    best = parser.best_line(load("boxscore_140.json"))
+    r14 = next(r for r in board["rounds"] if r["round"] == 14)
+    r14["top_pir"] = {**best, "games": 1, "complete": False}
+    return board
 
 
 def demo_roster():
@@ -78,16 +106,16 @@ def demo_roster():
 
 
 def demo_attack_defence():
-    """The Team tab's points bar, from the same demo table as the Vs tab, so the two agree."""
+    """The attack_defence attribute (kept for scripts), from the same demo tables."""
     clubs = demo_league_table()["clubs"]
     me = clubs[TEAM]
     return {
-        "scored": me["scored"],
+        "scored": me["points"],
         "allowed": me["allowed"],
-        "net": round(me["scored"] - me["allowed"], 1),
-        "scored_rank": 1 + sum(1 for c in clubs.values() if c["scored"] > me["scored"]),
+        "net": round(me["points"] - me["allowed"], 1),
+        "scored_rank": 1 + sum(1 for c in clubs.values() if c["points"] > me["points"]),
         "allowed_rank": 1 + sum(1 for c in clubs.values() if c["allowed"] < me["allowed"]),
-        "league_average": round(sum(c["scored"] for c in clubs.values()) / len(clubs), 1),
+        "league_average": round(sum(c["points"] for c in clubs.values()) / len(clubs), 1),
         "teams": len(clubs),
     }
 
@@ -181,7 +209,7 @@ standings = {
         "season": "E2026",
         "round": 14,
         "table": rows,
-        "scoreboard": parser.round_scoreboard(load("games.json")["data"], [13, 14, 15]),
+        "scoreboard": demo_scoreboard(),
         "playoff_race": {
             **parser.playoff_race(rows, load("games.json")["data"], TEAM),
             # The fixtures hold a few rounds; the real regular season ends on 18 Apr 2027.
@@ -212,6 +240,16 @@ stats = {
         # The real roster; Vezenkov is the followed player in the demo.
         "roster": demo_roster(),
         "form": parser.season_form([g for g in games() if g.get("played")], TEAM),
+        "position_history": POSITION_HISTORY,
+        "head_to_head": parser.head_to_head_all(
+            parser.team_games(
+                load("games_E2024.json")["data"]
+                + load("games_E2025.json")["data"]
+                + load("games.json")["data"],
+                TEAM,
+            ),
+            TEAM,
+        ),
         "shot_zones": parser.merge_zones(
             [
                 {

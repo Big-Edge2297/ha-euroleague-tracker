@@ -742,65 +742,6 @@ export const styles = css`
     font-weight: 500;
     color: var(--elt-fg);
   }
-  .rankbars {
-    display: grid;
-    /* The label column fits the longest label ("Fouls committed") on one line. */
-    grid-template-columns: max-content 42px minmax(0, 1fr) 36px;
-    gap: 8px 10px;
-    align-items: center;
-    font-size: 14px;
-    font-variant-numeric: tabular-nums;
-  }
-  .rankbars .k {
-    color: var(--elt-fg2);
-    white-space: nowrap;
-  }
-  .rankbars .v {
-    font-weight: 700;
-    text-align: right;
-  }
-  .rankbars .r {
-    text-align: right;
-    font-weight: 700;
-  }
-  .rankbars .r.top {
-    color: var(--elt-accent);
-  }
-  .rankbars .r.low {
-    color: var(--elt-fg2);
-    font-weight: 500;
-  }
-  .rb {
-    position: relative;
-    height: 16px;
-  }
-  .rb .t {
-    position: absolute;
-    left: 0;
-    right: 0;
-    top: 7px;
-    height: 2px;
-    border-radius: 1px;
-    background: var(--elt-divider);
-  }
-  .rb .a {
-    position: absolute;
-    top: 2px;
-    width: 2px;
-    height: 12px;
-    margin-left: -1px;
-    background: var(--elt-muted);
-  }
-  .rb .p {
-    position: absolute;
-    top: 2px;
-    width: 12px;
-    height: 12px;
-    margin-left: -6px;
-    border-radius: 50%;
-    background: var(--elt-accent);
-    box-shadow: 0 0 0 2px var(--elt-bg);
-  }
   .leaders {
     display: flex;
     flex-direction: column;
@@ -1308,6 +1249,9 @@ export const styles = css`
   .officials .k {
     color: var(--elt-fg2);
   }
+  .round-top .so-far {
+    color: var(--elt-fg2);
+  }
   .score {
     position: relative;
   }
@@ -1588,44 +1532,121 @@ export const styles = css`
     letter-spacing: 0.04em;
     padding: 6px 10px 4px;
   }
-  .vs-grid {
+  /* The Stats boxes (Team and Vs): a panel per group, value and rank on each row. */
+  .sbox {
+    background: var(--elt-surface);
+    border-radius: 12px;
+    padding: 10px 14px 8px;
+    display: flex;
+    flex-direction: column;
+  }
+  .sbox-h {
     display: grid;
-    grid-template-columns: 44px 30px 1fr 30px 44px;
-    gap: 9px 8px;
-    align-items: baseline;
-  }
-  .vs-grid.panel {
-    padding: 12px 14px;
-  }
-  .vs-grid .vv {
-    text-align: right;
-    font-size: 15px;
-    font-variant-numeric: tabular-nums;
+    grid-template-columns: minmax(0, 1fr) 64px 28px;
+    column-gap: 14px;
+    align-items: center;
+    min-height: 30px;
+    font-size: 12px;
     color: var(--elt-fg2);
   }
-  .vs-grid .vv.b {
+  .sbox-h .t {
+    font-size: 15px;
     font-weight: 700;
     color: var(--elt-fg);
   }
-  .vs-grid .vk {
+  .sbox-h .c:first-of-type {
+    text-align: right;
+  }
+  .sbox-h .c:last-child {
+    text-align: center;
+  }
+  .sbox-h.vs3 {
+    grid-template-columns: 1fr auto 1fr;
+  }
+  .sbox-h.vs3 .r {
+    text-align: right;
+  }
+  .sbox-r {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 64px 28px;
+    column-gap: 14px;
+    align-items: center;
+    min-height: 34px;
+    font-size: 14px;
+  }
+  .sbox-r .v {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+  /* A rank in a ring: 1–3 in the team colour, the rest quiet. */
+  .rk {
+    width: 28px;
+    height: 28px;
+    box-sizing: border-box;
+    border-radius: 50%;
+    border: 1.5px solid var(--elt-divider);
+    color: var(--elt-fg2);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 12px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
+  .rk.top {
+    border-color: var(--elt-accent);
+    color: var(--elt-accent);
+  }
+  /* The other club in its own colour; without one, bold in the text colour. */
+  .rk.top.r {
+    border-color: var(--elt-vs-other, var(--elt-fg));
+    color: var(--elt-vs-other, var(--elt-fg));
+  }
+  .vsrow {
+    display: grid;
+    grid-template-columns: 52px 26px minmax(0, 1fr) 26px 52px;
+    column-gap: 8px;
+    align-items: center;
+    min-height: 34px;
+    font-size: 14px;
+    font-variant-numeric: tabular-nums;
+  }
+  .vsrow .rk {
+    width: 26px;
+    height: 26px;
+  }
+  .vsrow .vv {
+    color: var(--elt-fg2);
+  }
+  .vsrow .vv.r {
+    text-align: right;
+  }
+  .vsrow .vv.b {
+    font-weight: 700;
+    color: var(--elt-fg);
+  }
+  .vsrow .vk {
     text-align: center;
     font-size: 13px;
     color: var(--elt-fg2);
   }
-  .vs-grid .vr {
-    font-size: 11px;
-    color: var(--elt-fg2);
-  }
-  .vs-grid > .vr:nth-child(5n + 4) {
-    text-align: right;
-  }
-  .vs-grid .vr.top {
-    color: var(--elt-accent);
-    font-weight: 700;
-  }
-  /* The other club in its own colour; without one, bold in the text colour. */
-  .vs-grid .vr.top.r {
-    color: var(--elt-vs-other, var(--elt-fg));
+  /* A phone: tighter columns so "Effective field goal %" fits between the ranks. */
+  @container (max-width: 400px) {
+    .sbox {
+      padding: 8px 10px 6px;
+    }
+    .vsrow {
+      grid-template-columns: 46px 24px minmax(0, 1fr) 24px 46px;
+      column-gap: 6px;
+    }
+    .vsrow .rk {
+      width: 24px;
+      height: 24px;
+      font-size: 11px;
+    }
+    .vsrow .vk {
+      font-size: 12px;
+    }
   }
   .roster {
     display: flex;

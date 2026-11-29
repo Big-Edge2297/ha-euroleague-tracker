@@ -455,35 +455,40 @@ def test_round_scoreboard_has_the_whole_season_by_default():
 # ---------------------------------------------------------------- v0.6.0
 
 
-def test_league_table_has_every_club_and_points_from_the_schedule():
-    games = [
-        {
-            "played": True,
-            "local": {"club": {"code": "OLY"}, "score": 90},
-            "road": {"club": {"code": "MAD"}, "score": 80},
-        },
-        {
-            "played": True,
-            "local": {"club": {"code": "MAD"}, "score": 101},
-            "road": {"club": {"code": "OLY"}, "score": 95},
-        },
-        {
-            "played": False,
-            "local": {"club": {"code": "OLY"}, "score": 0},
-            "road": {"club": {"code": "MAD"}, "score": 0},
-        },
-    ]
-    table = parser.league_table(load("team_traditional.json"), games)
+def test_league_table_takes_every_figure_from_the_three_api_tables():
+    table = parser.league_table(
+        load("team_traditional.json"), load("team_advanced.json"), load("team_opponents.json")
+    )
     assert len(table["clubs"]) == 20
-    assert table["clubs"]["MAD"]["points"] == 96.1 and table["clubs"]["MAD"]["ft_pct"] == 84.0
-    assert table["clubs"]["OLY"]["scored"] == 92.5 and table["clubs"]["OLY"]["allowed"] == 90.5
-    assert table["clubs"]["MAD"]["scored"] == 90.5
-    # Only clubs the stats table has get the full set; the card ranks with whatever is there.
-    assert "scored" not in table["clubs"]["BAR"]
-    assert set(table["lower_is_better"]) == {"turnovers", "fouls", "allowed"}
+    oly = table["clubs"]["OLY"]
+    # Traditional, advanced and opponents tables, as the API gives them (Sofascore agrees).
+    assert (oly["points"], oly["fg2m"], oly["fg3m"], oly["oreb"], oly["blocks_against"]) == (
+        90.4,
+        24.0,
+        9.1,
+        12.4,
+        1.4,
+    )
+    assert (oly["efg_pct"], oly["ts_pct"], oly["ast_to"], oly["oreb_pct"]) == (56.5, 60.0, 1.6, 35.9)
+    assert (oly["allowed"], oly["opp_fg3_pct"], oly["forced_turnovers"]) == (81.3, 35.2, 15.1)
+    assert set(table["lower_is_better"]) == {
+        "allowed",
+        "opp_fg2_pct",
+        "opp_fg3_pct",
+        "turnovers",
+        "tov_ratio",
+        "fouls",
+        "blocks_against",
+    }
     # Each club's own colour, for the other side of the Vs tab.
     assert table["colors"]["PAN"] == "#007A33" and table["colors"]["OLY"] == "#C62828"
-    assert parser.league_table({}, []) == {}
+    # A table that isn't there (the EuroCup's advanced one, say): its figures are simply left out.
+    only_traditional = parser.league_table(load("team_traditional.json"))
+    assert (
+        "efg_pct" not in only_traditional["clubs"]["OLY"]
+        and only_traditional["clubs"]["OLY"]["fg2_pct"] == 60.2
+    )
+    assert parser.league_table({}) == {}
 
 
 def _roster(**kw):
