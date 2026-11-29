@@ -22,6 +22,7 @@ from .const import (
     CONF_COMPETITION,
     CONF_EVENT_DELAY,
     CONF_FETCH_LEADERS,
+    CONF_FOLLOWED,
     CONF_LIVE_INTERVAL,
     CONF_POST_GAME_HOURS,
     CONF_TEAM_CODE,
@@ -69,6 +70,8 @@ class TrackerData:
     games_behind_play_in: float | None = None
     league_ranks: dict[str, Any] = field(default_factory=dict)
     attack_defence: dict[str, Any] | None = None
+    league_table: dict[str, Any] = field(default_factory=dict)
+    roster: dict[str, Any] = field(default_factory=dict)
     form: list[dict[str, Any]] = field(default_factory=list)
     shot_zones: dict[str, Any] | None = None
     scoreboard: dict[str, Any] = field(default_factory=dict)
@@ -80,6 +83,11 @@ class TrackerData:
 def signal_scored(entry_id: str) -> str:
     """Dispatcher signal for each basket (after the configured delay)."""
     return f"{DOMAIN}_{entry_id}_scored"
+
+
+def signal_player(entry_id: str) -> str:
+    """Dispatcher signal for a followed player's baskets and milestones."""
+    return f"{DOMAIN}_{entry_id}_player"
 
 
 def signal_game_event(entry_id: str) -> str:
@@ -113,6 +121,10 @@ class EuroLeagueCoordinator(DataUpdateCoordinator[TrackerData]):
         self._last_seq: int = 0
         # Per game: milestones and close-game/overtime periods already announced.
         self._milestones_seen: dict[int, set[tuple[str, str]]] = {}
+        # Followed players' line in their latest game, by player code.
+        self.player_lines: dict[str, dict[str, Any]] = {}
+        self._lines_tried: set[int] = set()
+        self._followed_by_name: dict[str, str] = {}
         self._periods_seen: dict[int, set[str]] = {}
         self._pending: list[CALLBACK_TYPE] = []
         # Season shot zones per finished game, and our games from past seasons.
@@ -136,6 +148,11 @@ class EuroLeagueCoordinator(DataUpdateCoordinator[TrackerData]):
     @property
     def fetch_leaders(self) -> bool:
         return self.config_entry.options.get(CONF_FETCH_LEADERS, DEFAULT_FETCH_LEADERS)
+
+    @property
+    def followed(self) -> list[str]:
+        """Player codes picked in the options."""
+        return [str(c) for c in self.config_entry.options.get(CONF_FOLLOWED, []) if c]
 
     @property
     def event_delay(self) -> float:
@@ -210,7 +227,7 @@ class EuroLeagueCoordinator(DataUpdateCoordinator[TrackerData]):
             # The game we followed live just ended: drop cached schedule,
             # standings and season stats so they reflect the result.
             if self._tracked_live_game == code and state == STATE_POST:
-                for prefix in ("games:", "standings:", "teamstats:", "teamtrad:", "leaders:"):
+                for prefix in ("games:", "standings:", "teamstats:", "teamtrad:", "playertrad:", "leaders:"):
                     api.invalidate(prefix)
             self._tracked_live_game = code if state == STATE_IN else None
 
@@ -292,6 +309,14 @@ class EuroLeagueCoordinator(DataUpdateCoordinator[TrackerData]):
         centre = (game or {}).get("round") or standings_round
         scoreboard = parser.round_scoreboard(all_games, [centre - 1, centre, centre + 1]) if centre else {}
 
+        traditional = await self._safe(api.team_traditional(season_code)) or {}
+        roster = parser.parse_roster(
+            await self._safe(api.roster(season_code, self.team_code)) or [],
+            await self._safe(api.player_traditional(season_code)) or {},
+            self.team_code,
+            parser.game_start(mine[0]) if mine else None,
+        )
+        await self._update_player_lines(season_code, roster, game, state, box, played)
         data = TrackerData(
             state=state,
             game=game_attrs,
@@ -305,10 +330,10 @@ class EuroLeagueCoordinator(DataUpdateCoordinator[TrackerData]):
             streak=current_streak,
             games_behind_playoffs=parser.games_behind(standings_rows, self.team_code, PLAYOFF_SPOTS),
             games_behind_play_in=parser.games_behind(standings_rows, self.team_code, PLAY_IN_SPOTS),
-            league_ranks=parser.parse_league_ranks(
-                await self._safe(api.team_traditional(season_code)) or {}, self.team_code
-            ),
+            league_ranks=parser.parse_league_ranks(traditional, self.team_code),
             attack_defence=parser.attack_defence(all_games, self.team_code),
+            league_table=parser.league_table(traditional, all_games),
+            roster=roster,
             form=parser.season_form(played, self.team_code),
             shot_zones=await self._season_zones(season_code, played, fetch=state != STATE_IN),
             scoreboard=scoreboard,
@@ -516,6 +541,56 @@ class EuroLeagueCoordinator(DataUpdateCoordinator[TrackerData]):
             self._milestones_seen.pop(old, None)
         return new if following else []
 
+    # ------------------------------------------------------------- players
+
+    async def _update_player_lines(
+        self,
+        season_code: str,
+        roster: dict[str, Any],
+        game: dict[str, Any] | None,
+        state: str,
+        box: dict[str, Any] | None,
+        played: list[dict[str, Any]],
+    ) -> None:
+        """Keep each followed player's line from their latest game.
+
+        During and after a game it comes from that game's box score. Before a
+        game (after a restart, say) the previous game's box score is read once.
+        """
+        followed = set(self.followed)
+        names = {p["name"]: p["code"] for p in roster.get("players", []) if p["code"] in followed}
+        self._followed_by_name = names
+        if not followed:
+            self.player_lines = {}
+            return
+        source = game if state in (STATE_IN, STATE_POST) and box else None
+        if source is None and played and any(c not in self.player_lines for c in followed):
+            last = played[-1]
+            code = last.get("gameCode")
+            if code is not None and code not in self._lines_tried:
+                self._lines_tried.add(code)
+                box = await self._safe(self.api.boxscore(season_code, code))
+                source = last if box else None
+        if source is None:
+            return
+        summary = parser.summarize_game(source, self.team_code)
+        for line in parser.player_lines(box, self.team_code):
+            code = line["code"] if line["code"] in followed else names.get(line["name"])
+            if code:
+                self.player_lines[code] = {
+                    **line,
+                    "code": code,
+                    "game_code": source.get("gameCode"),
+                    "date": summary.get("date"),
+                    "opponent_abbr": summary.get("opponent_abbr"),
+                    "live": state == STATE_IN and source is game,
+                }
+
+    def _followed_code(self, code: str | None, name: str | None) -> str | None:
+        if code and code in self.followed:
+            return code
+        return self._followed_by_name.get(name or "")
+
     # -------------------------------------------------------------- events
 
     def _schedule(self, func, *args: Any) -> None:
@@ -597,6 +672,12 @@ class EuroLeagueCoordinator(DataUpdateCoordinator[TrackerData]):
         data = {**self._base(game), **extra}
         self.hass.bus.async_fire(EVENT_NAME, {"type": kind, **data})
         async_dispatcher_send(self.hass, signal_game_event(self.config_entry.entry_id), kind, data)
+        if kind == "milestone":
+            followed = self._followed_code(extra.get("player_code"), extra.get("player"))
+            if followed:
+                async_dispatcher_send(
+                    self.hass, signal_player(self.config_entry.entry_id), followed, extra["kind"], data
+                )
 
     @callback
     def _send_basket(self, basket: dict[str, Any], game: dict[str, Any]) -> None:
@@ -616,6 +697,13 @@ class EuroLeagueCoordinator(DataUpdateCoordinator[TrackerData]):
         async_dispatcher_send(
             self.hass, signal_scored(self.config_entry.entry_id), basket["side"], basket["type"], data
         )
+        followed = basket["side"] == "team" and self._followed_code(
+            basket.get("player_code"), basket["player"]
+        )
+        if followed:
+            async_dispatcher_send(
+                self.hass, signal_player(self.config_entry.entry_id), followed, basket["type"], data
+            )
 
 
 def _streak_with_final(earlier: list[dict[str, Any]], team_code: str, won: bool | None) -> str | None:

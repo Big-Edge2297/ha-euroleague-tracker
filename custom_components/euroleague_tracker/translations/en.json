@@ -31,10 +31,12 @@
           "live_interval": "Update interval during live games",
           "post_game_hours": "Keep showing the final result for",
           "fetch_leaders": "Fetch league leaders (larger download, refreshed twice a day)",
-          "event_delay": "Delay live events by"
+          "event_delay": "Delay live events by",
+          "followed_players": "Players to follow"
         },
         "data_description": {
-          "event_delay": "Baskets, lead changes and other live events wait this long before firing, so lights and notifications match a TV or stream that runs behind the live data. Usually 20–60 s; 0 fires them straight away."
+          "event_delay": "Baskets, lead changes and other live events wait this long before firing, so lights and notifications match a TV or stream that runs behind the live data. Usually 20–60 s; 0 fires them straight away.",
+          "followed_players": "Each player you pick gets a sensor with their points in the latest game (live during it) and their season averages, and an event entity for their baskets and milestones."
         }
       }
     }
@@ -91,6 +93,9 @@
       },
       "games_behind_playoffs": {
         "name": "Games behind playoffs"
+      },
+      "player": {
+        "name": "{player}"
       }
     },
     "binary_sensor": {
@@ -136,6 +141,22 @@
               "overtime": "Overtime",
               "milestone": "Player milestone",
               "game_final": "Final"
+            }
+          }
+        }
+      },
+      "player_events": {
+        "name": "{player} events",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "free_throw": "Free throw",
+              "two_pointer": "Two-pointer",
+              "three_pointer": "Three-pointer",
+              "20_points": "20 points",
+              "30_points": "30 points",
+              "double_double": "Double-double",
+              "triple_double": "Triple-double"
             }
           }
         }

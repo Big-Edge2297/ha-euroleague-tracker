@@ -12,7 +12,13 @@ from homeassistant.components.event import EventEntity
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
 
-from .coordinator import EuroLeagueConfigEntry, EuroLeagueCoordinator, signal_game_event, signal_scored
+from .coordinator import (
+    EuroLeagueConfigEntry,
+    EuroLeagueCoordinator,
+    signal_game_event,
+    signal_player,
+    signal_scored,
+)
 from .entity import EuroLeagueEntityMixin
 
 try:  # Home Assistant 2025.2+
@@ -33,6 +39,8 @@ GAME_EVENT_TYPES = [
     "milestone",
     "game_final",
 ]
+MILESTONE_TYPES = ["20_points", "30_points", "double_double", "triple_double"]
+PLAYER_EVENT_TYPES = [*SHOT_TYPES, *MILESTONE_TYPES]
 
 
 async def async_setup_entry(
@@ -46,6 +54,7 @@ async def async_setup_entry(
             ScoredEvent(coordinator, "team"),
             ScoredEvent(coordinator, "opponent"),
             GameEvent(coordinator),
+            *(PlayerEvent(coordinator, code) for code in coordinator.followed),
         ]
     )
 
@@ -93,6 +102,32 @@ class GameEvent(_Base):
 
     @callback
     def _event(self, kind: str, data: dict[str, Any]) -> None:
+        self._trigger_event(kind, _attributes(data))
+        self.async_write_ha_state()
+
+
+class PlayerEvent(_Base):
+    """A followed player's baskets and milestones."""
+
+    _attr_event_types = PLAYER_EVENT_TYPES
+    _attr_icon = "mdi:account-star"
+
+    def __init__(self, coordinator: EuroLeagueCoordinator, code: str) -> None:
+        super().__init__(coordinator, f"player_{code}_events")
+        self._code = code
+        self._attr_translation_key = "player_events"
+        players = (coordinator.data.roster or {}).get("players", []) if coordinator.data else []
+        name = next((p["name"] for p in players if p["code"] == code), code)
+        self._attr_translation_placeholders = {"player": name}
+
+    async def async_added_to_hass(self) -> None:
+        signal = signal_player(self.coordinator.config_entry.entry_id)
+        self.async_on_remove(async_dispatcher_connect(self.hass, signal, self._event))
+
+    @callback
+    def _event(self, code: str, kind: str, data: dict[str, Any]) -> None:
+        if code != self._code or kind not in PLAYER_EVENT_TYPES:
+            return
         self._trigger_event(kind, _attributes(data))
         self.async_write_ha_state()
 

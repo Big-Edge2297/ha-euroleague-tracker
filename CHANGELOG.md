@@ -1,5 +1,28 @@
 # Changelog
 
+## v0.6.0 (2026-11-29)
+
+### Roster and players
+- **The Players tab is now the roster**: the whole squad best-first by PIR (top 8, then "Show all"), with number, position, country, height, games, minutes and points, rebounds, assists and PIR per game. Tap a column to sort. League-leader ranks sit under the player's name, mid-season signings are tagged NEW with the date they joined, and the coaching staff is listed at the bottom.
+- **Follow players**: a new "Players to follow" option. Each player you pick gets a sensor with their points in the latest game (live during it), that game's line and their season averages, and an event entity for their baskets and 20- and 30-point games, double- and triple-doubles. Followed players have a star in the roster.
+- The score-lights blueprint works with a followed player's events, to flash only for their baskets.
+- Players who leave the club drop off the roster; a followed player keeps their entities, marked `on_roster: false`.
+
+### Stats
+- **Vs tab** (the last tab): your team side by side with any club, picked from a list that opens on your next opponent. Points per game and the 13 league-rank stats, mirrored with the ranks in fixed columns and the better side in bold.
+- **Form tab**: streak, last 5, last 10, home and away as one strip without boxes; away games are outlined bars; the chart shows 10 games and you swipe back for the earlier ones.
+
+### Standings
+- The playoff line, play-in line and games left boxes are gone; the lines stay in the table, and the playoff race stays on the standings sensor.
+
+### Sensors
+- The season stats sensor has `league_table` and `roster`.
+- Baskets and milestones carry the player's code (`player_code`).
+
+### Development
+- The league table in the tests is the real one for every club (only the Olympiacos row was real before).
+- New fixtures for the roster and the players' averages, from the real responses.
+
 ## v0.5.1 (2026-11-28)
 
 ### Stats

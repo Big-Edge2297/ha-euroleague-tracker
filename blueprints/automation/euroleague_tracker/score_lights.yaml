@@ -12,7 +12,9 @@ blueprint:
   input:
     scored:
       name: Team scored
-      description: The *Team scored* event entity of the team you follow (or *Opponent scored*).
+      description: >-
+        The *Team scored* event entity of the team you follow, *Opponent scored*,
+        or a followed player's events to flash only for their baskets.
       selector:
         entity:
           filter:

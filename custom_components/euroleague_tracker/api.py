@@ -20,6 +20,7 @@ from .const import (
     CACHE_CLUBS,
     CACHE_GAMES,
     CACHE_LEADERS,
+    CACHE_ROSTER,
     CACHE_ROUNDS,
     CACHE_SEASONS,
     CACHE_STANDINGS,
@@ -161,6 +162,21 @@ class EuroLeagueApi:
         url = f"{API_BASE}/v3/competitions/{self.competition}/statistics/teams/traditional"
         params = {"seasonMode": "Single", "seasonCode": season_code, "statisticMode": "PerGame"}
         return await self._cached(f"teamtrad:{season_code}", CACHE_TEAM_STATS, url, params)
+
+    async def roster(self, season_code: str, club_code: str) -> list[dict[str, Any]]:
+        """The club's people this season: players, coaches and staff."""
+        data = await self._cached(
+            f"roster:{season_code}:{club_code}",
+            CACHE_ROSTER,
+            f"{self._comp}/seasons/{season_code}/clubs/{club_code}/people",
+        )
+        return data if isinstance(data, list) else []
+
+    async def player_traditional(self, season_code: str) -> Any:
+        """Per-game averages for every player in the league (~200 KB), for the roster."""
+        url = f"{API_BASE}/v3/competitions/{self.competition}/statistics/players/traditional"
+        params = {"seasonMode": "Single", "seasonCode": season_code, "statisticMode": "PerGame", "limit": 500}
+        return await self._cached(f"playertrad:{season_code}", CACHE_TEAM_STATS, url, params)
 
     async def standings(self, season_code: str, round_number: int, *, force=False) -> dict:
         key = f"standings:{season_code}:{round_number}"

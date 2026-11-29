@@ -614,14 +614,62 @@ export const styles = css`
   .chart .loss {
     fill: var(--elt-other);
   }
-  .chart .away {
-    fill-opacity: 0.45;
+  .chart .win.away {
+    fill: none;
+    stroke: var(--elt-accent);
+    stroke-width: 2;
+  }
+  .chart .loss.away {
+    fill: none;
+    stroke: var(--elt-other);
+    stroke-width: 2;
   }
   .legend i.home-key {
     background: var(--elt-fg2);
   }
   .legend i.away-key {
-    background: color-mix(in srgb, var(--elt-fg2) 45%, transparent);
+    background: none;
+    border: 2px solid var(--elt-fg2);
+    box-sizing: border-box;
+  }
+  .legend .earlier {
+    color: var(--elt-fg2);
+  }
+  .fstrip {
+    display: flex;
+  }
+  .fstrip .fs {
+    flex: 1;
+    text-align: center;
+    padding: 2px 0;
+  }
+  .fstrip .fs + .fs {
+    border-left: 1px solid var(--elt-divider);
+  }
+  .fstrip .k {
+    font-size: 12px;
+    color: var(--elt-fg2);
+  }
+  .fstrip .v {
+    font-size: 20px;
+    font-weight: 700;
+    margin-top: 2px;
+  }
+  .fscroll {
+    overflow-x: auto;
+    scrollbar-width: none;
+    overscroll-behavior-x: contain;
+  }
+  .fscroll::-webkit-scrollbar {
+    display: none;
+  }
+  .fscroll.more {
+    -webkit-mask-image: linear-gradient(to right, transparent 0, #000 36px);
+    mask-image: linear-gradient(to right, transparent 0, #000 36px);
+  }
+  .fscroll .chart {
+    display: block;
+    max-width: none;
   }
   .chart .avg {
     stroke: var(--elt-muted);
@@ -994,12 +1042,6 @@ export const styles = css`
     flex: 1;
     border-top: 1px dashed var(--elt-muted);
   }
-  .tile.race.clinched .v {
-    color: var(--elt-accent);
-  }
-  .tile.race.eliminated .v {
-    color: var(--elt-fg2);
-  }
   .tile .note:empty {
     display: none;
   }
@@ -1334,6 +1376,277 @@ export const styles = css`
     .confetti {
       display: none;
     }
+  }
+  .vs {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+  .vs-teams {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    align-items: center;
+    gap: 8px;
+  }
+  .vs-side {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+    padding: 6px 10px;
+    text-align: left;
+  }
+  button.vs-side {
+    font: inherit;
+    color: inherit;
+    width: 100%;
+    justify-content: flex-end;
+    text-align: right;
+    background: var(--elt-surface);
+    border: 1px solid var(--elt-divider);
+    border-radius: 10px;
+    cursor: pointer;
+  }
+  .vs .plate {
+    width: 40px;
+    height: 40px;
+  }
+  .vs .plate .crest {
+    width: 32px;
+    height: 32px;
+  }
+  .vs .crest-fallback {
+    width: 40px;
+    height: 40px;
+    font-size: 12px;
+    flex: none;
+  }
+  .vs-name {
+    font-size: 15px;
+    font-weight: 700;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .vs-sub {
+    font-size: 12px;
+    color: var(--elt-fg2);
+  }
+  .vs-mid {
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--elt-fg2);
+  }
+  .vs-pick {
+    position: relative;
+    min-width: 0;
+  }
+  .vs-scrim {
+    position: fixed;
+    inset: 0;
+    z-index: 3;
+  }
+  .vs-list {
+    position: absolute;
+    right: 0;
+    top: calc(100% + 6px);
+    z-index: 4;
+    width: 260px;
+    max-height: 340px;
+    overflow-y: auto;
+    background: var(--elt-surface-solid, var(--elt-surface));
+    border: 1px solid var(--elt-divider);
+    border-radius: 12px;
+    padding: 6px;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+  }
+  .vs-list button {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    padding: 7px 10px;
+    border: 0;
+    border-radius: 8px;
+    background: none;
+    color: inherit;
+    font: inherit;
+    font-size: 14px;
+    text-align: left;
+    cursor: pointer;
+  }
+  .vs-list button.on {
+    background: var(--elt-divider);
+    font-weight: 700;
+  }
+  .vs-list .pos {
+    width: 20px;
+    text-align: right;
+    font-size: 12px;
+    color: var(--elt-fg2);
+  }
+  .vs-list .plate {
+    width: 26px;
+    height: 26px;
+  }
+  .vs-list .plate img {
+    width: 20px;
+    height: 20px;
+    object-fit: contain;
+  }
+  .vs-list .nm {
+    flex: 1;
+  }
+  .vs-list .when {
+    font-size: 12px;
+    color: var(--elt-fg2);
+  }
+  .vs-group {
+    font-size: 11px;
+    color: var(--elt-fg2);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    padding: 6px 10px 4px;
+  }
+  .vs-grid {
+    display: grid;
+    grid-template-columns: 44px 30px 1fr 30px 44px;
+    gap: 9px 8px;
+    align-items: baseline;
+  }
+  .vs-grid.panel {
+    padding: 12px 14px;
+  }
+  .vs-grid .vv {
+    text-align: right;
+    font-size: 15px;
+    font-variant-numeric: tabular-nums;
+    color: var(--elt-fg2);
+  }
+  .vs-grid .vv.b {
+    font-weight: 700;
+    color: var(--elt-fg);
+  }
+  .vs-grid .vk {
+    text-align: center;
+    font-size: 13px;
+    color: var(--elt-fg2);
+  }
+  .vs-grid .vr {
+    font-size: 11px;
+    color: var(--elt-fg2);
+  }
+  .vs-grid > .vr:nth-child(5n + 4) {
+    text-align: right;
+  }
+  .vs-grid .vr.top {
+    color: var(--elt-accent);
+    font-weight: 700;
+  }
+  .roster {
+    display: flex;
+    flex-direction: column;
+  }
+  .rrow {
+    display: grid;
+    grid-template-columns: 36px minmax(0, 1fr) 38px 38px 38px 42px;
+    gap: 8px;
+    align-items: center;
+    padding: 8px 4px;
+    border-top: 1px solid var(--elt-divider);
+  }
+  .rrow.rhead {
+    border-top: 0;
+    padding-top: 0;
+  }
+  .rhead button {
+    border: 0;
+    background: none;
+    color: var(--elt-fg2);
+    font: inherit;
+    font-size: 11px;
+    letter-spacing: 0.04em;
+    text-align: right;
+    padding: 4px 0;
+    cursor: pointer;
+  }
+  .rhead button.on {
+    color: var(--elt-fg);
+    font-weight: 700;
+  }
+  .roster .head-shot {
+    width: 36px;
+    height: 36px;
+  }
+  .rwho {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .rname {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+    font-size: 14px;
+    font-weight: 500;
+    min-width: 0;
+  }
+  .rname > span:first-child {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .rname .star {
+    color: var(--elt-accent);
+    font-size: 13px;
+  }
+  .rname .new {
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    padding: 1px 5px;
+    border-radius: 4px;
+    border: 1px solid var(--elt-fg2);
+    color: var(--elt-fg2);
+  }
+  .rsub {
+    font-size: 11px;
+    color: var(--elt-fg2);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .rbadge {
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--elt-accent);
+  }
+  .rv {
+    text-align: right;
+    font-size: 14px;
+    font-variant-numeric: tabular-nums;
+  }
+  .rv.b {
+    font-weight: 700;
+  }
+  .rv.none {
+    color: var(--elt-muted);
+  }
+  .rmore {
+    border: 0;
+    border-top: 1px solid var(--elt-divider);
+    background: none;
+    color: var(--elt-accent);
+    font: inherit;
+    font-size: 14px;
+    font-weight: 500;
+    padding: 10px;
+    cursor: pointer;
+  }
+  .officials.staff {
+    border-top: 0;
+    padding-top: 0;
   }
   .empty-state {
     font-size: 14px;

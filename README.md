@@ -14,7 +14,7 @@
   <img src="docs/images/banner.png" alt="EuroLeague Tracker: live scores, standings and stats for your team, in Home Assistant" width="100%">
 </p>
 
-Follow your **EuroLeague** or **EuroCup** basketball team in Home Assistant: live score and play-by-play, the next game with a countdown and head to head, the standings with the playoff race, the whole round's scoreboard, season stats ranked against the league, and the play-in, playoffs and Final Four as a bracket. The season's games also appear in your Home Assistant calendar. A dashboard card ships with the integration, with no separate install.
+Follow your **EuroLeague** or **EuroCup** basketball team in Home Assistant: live score and play-by-play, the next game with a countdown and head to head, the standings with the playoff race, the whole round's scoreboard, season stats ranked against the league, your squad, any club side by side with yours, and the play-in, playoffs and Final Four as a bracket. The season's games also appear in your Home Assistant calendar. A dashboard card ships with the integration, with no separate install.
 
 > [!NOTE]
 > This is an unofficial project, not affiliated with or endorsed by Euroleague Basketball. It reads the same public data feeds as the EuroLeague website.
@@ -25,11 +25,13 @@ Follow your **EuroLeague** or **EuroCup** basketball team in Home Assistant: liv
 - **Live games**: score, quarter and clock, quarter-by-quarter scores, a score-flow chart, play-by-play with the current scoring run, timeouts left, team fouls this quarter and who is in the bonus, top players by PIR. The card pulses when your team scores and throws confetti when they win.
 - **Final result**: score flow with the biggest leads, top performers, a team comparison, the game's shot chart, the coaches and the referees.
 - **Next game**: tip-off in your time zone, countdown, both teams' league position, last 5, home/away record, last 10, point difference and the last meetings between the two teams.
-- **Standings**: the full table, with your team's position as the sensor state, playoff/play-in zones and the playoff race: how many games clear of (or behind) the playoff and play-in lines, and when a place is clinched or out of reach.
+- **Standings**: the full table, with your team's position as the sensor state and the playoff and play-in lines. The standings sensor also has the playoff race for automations: how many games clear of (or behind) each line, and when a place is clinched or out of reach.
 - **Play-in, playoffs and Final Four**: proper round names ("Playoffs · Game 3"), the best-of-five series score, seeds, and the Final Four's neutral venue. Once the regular season ends, the Standings view becomes a bracket.
 - **Calendar**: every game of the season in Home Assistant's calendar, with the results added as they come in.
 - **Round scoreboard**: every game of the round, with arrows to the rounds before and after.
-- **Season stats**: where your team ranks in the league for each stat, points scored and allowed per game, a Form tab (streak, last 5 and 10, home and away records, every game's margin), your players among the league leaders (with headshots), and the season's shooting by court zone.
+- **Season stats**: where your team ranks in the league for each stat, points scored and allowed per game, a Form tab (streak, last 5 and 10, home and away records, and every game's margin, 10 at a time with away games outlined), the season's shooting by court zone, and a Vs tab that puts your team side by side with any club.
+- **Roster**: the Players tab lists the whole squad best-first by PIR (top 8, then "Show all"), with number, position, country, height, games, minutes and points, rebounds, assists and PIR per game (tap a column to sort), their league-leader ranks, mid-season signings tagged NEW, and the coaching staff.
+- **Follow players**: pick players in the options; each gets a sensor with their points in the latest game (live during it) and their season, and an event entity for their baskets and 20- and 30-point games, double- and triple-doubles.
 - **An event for every basket**: *Team scored* and *Opponent scored* fire once per free throw, two- or three-pointer, with the player and the score, ready to flash your lights. A delay option lines them up with a TV stream that runs behind.
 - **Game events** for tip-off, quarter ends, lead changes, scoring runs, close games, overtime, player milestones and the final buzzer.
 - **Entities for everything you'd automate on**: next game (a timestamp), game status, live on/off, both scores, the opponent, plus last result, record, streak, point difference and games behind the playoffs.
@@ -79,6 +81,7 @@ Open the integration and click **Configure**:
 | Keep showing the final result for | 24 h | How long the game sensor stays on `POST` before switching to the next game. |
 | Delay live events by | 0 s | Holds baskets, lead changes and other live events back, so lights and notifications match a TV or stream that runs behind the live data. Usually 20–60 s. |
 | Fetch league leaders | on | League leader rankings (a larger download, refreshed twice a day). |
+| Players to follow | none | Pick players from the roster; each gets a sensor and an event entity (see below). A player who leaves the club keeps their entities, marked `on_roster: false`. |
 
 ## Entities
 
@@ -86,7 +89,7 @@ Each team adds a device. For Olympiacos in the EuroLeague (entity ids start with
 
 | Entity | Example state | Notes |
 |---|---|---|
-| `event.…_team_scored` | `three_pointer` | Fires once per basket: `free_throw`, `two_pointer` or `three_pointer`, with `player`, `points`, `team_score`, `opponent_score`, `quarter`, `clock` |
+| `event.…_team_scored` | `three_pointer` | Fires once per basket: `free_throw`, `two_pointer` or `three_pointer`, with `player`, `player_code`, `points`, `team_score`, `opponent_score`, `quarter`, `clock` |
 | `event.…_opponent_scored` | `two_pointer` | The same for the other team |
 | `event.…_game_events` | `lead_change` | `game_started`, `quarter_end`, `lead_change`, `scoring_run`, `close_game`, `overtime`, `milestone`, `game_final` (with `won`). See [Game events](#game-events) |
 | `sensor.…_game` | `PRE` / `IN` / `POST` / `NOT_FOUND` | teamtracker-compatible; every game detail as attributes |
@@ -97,7 +100,9 @@ Each team adds a device. For Olympiacos in the EuroLeague (entity ids start with
 | `sensor.…_opponent` | ASVEL | With the opponent's crest on a light disc as its picture, so dark crests show on any theme |
 | `calendar.…_schedule` | on during a game | Every game of the season; results in the description (installed before v0.4.2: `calendar.…_games`) |
 | `sensor.…_standings_position` | 1 | The full table, the playoff race, the round scoreboard and, in the postseason, the bracket |
-| `sensor.…_season_stats` | 90.4 pts/game | Per-game averages, league ranks, attack and defence, form, shot zones and league leader ranks |
+| `sensor.…_season_stats` | 90.4 pts/game | Per-game averages, league ranks, attack and defence, form, shot zones, league leader ranks, every club's figures and the roster |
+| `sensor.…_sasha_vezenkov` | 21 pts | One per followed player: points in the latest game (live during it), with `game` (that game's line), `season` (averages), number, position and headshot |
+| `event.…_sasha_vezenkov_events` | `three_pointer` | One per followed player: `free_throw`, `two_pointer`, `three_pointer`, `20_points`, `30_points`, `double_double`, `triple_double` |
 | `sensor.…_last_result` | W 104-79 vs HTA | |
 | `sensor.…_record` | 11-3 | |
 | `sensor.…_streak` * | W4 | |
@@ -115,18 +120,18 @@ Each team adds a device. For Olympiacos in the EuroLeague (entity ids start with
 
 **Live details (v0.5.0):** `timeouts_left` and `quarter_fouls` (each `{team, opponent}`; fouls count for the current quarter, and overtime carries on from the 4th), `bonus` (`team`, `opponent`, `both` or empty: the side that shoots free throws from the opponent's 5th foul), `run` (`{side, points}` from 5-0), `coaches` (`{team, opponent}`) and `referees`. Timeouts, fouls, bonus and run are only filled in during a game; `team_fouls` and `opponent_fouls` stay the game totals.
 
-**Season stats sensor:** `per_game`, `league_ranks` (value, rank, league worst, best and average for points, rebounds, assists, steals, turnovers, blocks, PIR, 2P%, 3P%, FT%, free throws attempted, fouls committed and fouls drawn), `attack_defence` (points scored and allowed per game, with ranks and the league average), `form` (every game's margin), `shot_zones` (made and attempted at the rim, in the paint, mid-range, corner threes and above-the-break threes), `team_leader_ranks`, `league_leaders`.
+**Season stats sensor:** `per_game`, `league_ranks` (value, rank, league worst, best and average for points, rebounds, assists, steals, turnovers, blocks, PIR, 2P%, 3P%, FT%, free throws attempted, fouls committed and fouls drawn), `attack_defence` (points scored and allowed per game, with ranks and the league average), `form` (every game's margin), `shot_zones` (made and attempted at the rim, in the paint, mid-range, corner threes and above-the-break threes), `team_leader_ranks`, `league_leaders`, `league_table` (every club's per-game figures and points scored and allowed, for the Vs tab), `roster` (players with `code`, `name`, `number`, `position`, `country`, `height`, `headshot`, `joined` for mid-season signings, `followed` and season `stats`; `head_coach`; `assistants`).
 
 **Standings sensor:** `table`; `scoreboard`: every game of the current round and the rounds either side, with the clubs' crests; `playoff_race`: for the playoff (6th) and play-in (10th) lines, whether the team is inside, how many games clear or behind, the rival on the other side of the line and `clinched` / `eliminated` once it is certain; `bracket`: the play-in, the four playoff series and the Final Four, from the moment they are on the schedule.
 
-The bulky attributes (`play_by_play`, `top_players`, `game_stats`, `quarter_scores`, `shots`, `score_flow`, `head_to_head`, `series`, the standings `table`, `scoreboard`, `playoff_race` and `bracket`, and the season stats lists) are left out of the recorder so they don't fill your database.
+The bulky attributes (`play_by_play`, `top_players`, `game_stats`, `quarter_scores`, `shots`, `score_flow`, `head_to_head`, `series`, the standings `table`, `scoreboard`, `playoff_race` and `bracket`, the season stats lists, the league table and the roster) are left out of the recorder so they don't fill your database.
 
 </details>
 
 <details>
 <summary>How the season stats are worked out</summary>
 
-- **League ranks** come from EuroLeague's per-game averages for every club. Rank 1 is the best; for turnovers and fouls committed that means the fewest.
+- **League ranks** come from EuroLeague's per-game averages for every club. The Vs tab ranks both clubs from the same figures. Rank 1 is the best; for turnovers and fouls committed that means the fewest.
 - **Points per game** (scored and allowed, with their ranks) are worked out from every game played this season, so overtime counts (the standings leave it out).
 - **Clinched and eliminated** are worked out from wins alone, counting every tie against your team, so they never appear too early.
 - **Shot zones** add up the shot locations from each of your team's finished games. Each game is read once, ten at a time a minute apart, and saved, so after the first start the zones are complete within a few minutes and a restart doesn't read them again. While they fill in, the card says how many games are in so far ("10 of 14 games"). They are not read during a live game.
@@ -177,6 +182,7 @@ It takes `entity`, `theme` and `team_color`.
 | Stats · Team | ![](docs/images/stats-dark.png) | ![](docs/images/stats-light.png) | ![](docs/images/stats-team.png) |
 | Stats · Form | ![](docs/images/stats-form-dark.png) | ![](docs/images/stats-form-light.png) | ![](docs/images/stats-form-team.png) |
 | Stats · Players | ![](docs/images/stats-players-dark.png) | ![](docs/images/stats-players-light.png) | ![](docs/images/stats-players-team.png) |
+| Stats · Vs | ![](docs/images/stats-vs-dark.png) | ![](docs/images/stats-vs-light.png) | ![](docs/images/stats-vs-team.png) |
 | Stats · Shots | ![](docs/images/stats-shots-dark.png) | ![](docs/images/stats-shots-light.png) | ![](docs/images/stats-shots-team.png) |
 | Round | ![](docs/images/round-dark.png) | ![](docs/images/round-light.png) | ![](docs/images/round-team.png) |
 | Playoff game | ![](docs/images/playoff-game-dark.png) | ![](docs/images/playoff-game-light.png) | ![](docs/images/playoff-game-team.png) |
@@ -194,7 +200,7 @@ Import one, pick your entities and you're done:
 
 | Blueprint | What it does | |
 |---|---|---|
-| Flash the lights when your team scores | Flashes lights in a colour you pick, on threes only or any basket | [![Import blueprint](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FBig-Edge2297%2Fha-euroleague-tracker%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Feuroleague_tracker%2Fscore_lights.yaml) |
+| Flash the lights when your team scores | Flashes lights in a colour you pick, on threes only or any basket; pick a followed player's events to flash for their baskets only | [![Import blueprint](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FBig-Edge2297%2Fha-euroleague-tracker%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Feuroleague_tracker%2Fscore_lights.yaml) |
 | Final score notification | Sends the result to your phone at the final buzzer | [![Import blueprint](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FBig-Edge2297%2Fha-euroleague-tracker%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Feuroleague_tracker%2Ffinal_score.yaml) |
 | Tip-off reminder | A notification a set time before the next game | [![Import blueprint](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FBig-Edge2297%2Fha-euroleague-tracker%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Feuroleague_tracker%2Ftipoff_reminder.yaml) |
 | Announce the game on a speaker | Says scoring runs, close games, overtime, milestones and the final score out loud, through any text-to-speech | [![Import blueprint](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FBig-Edge2297%2Fha-euroleague-tracker%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Feuroleague_tracker%2Fannounce.yaml) |

@@ -1,0 +1,734 @@
+[
+ {
+  "person": {
+   "code": "007143",
+   "name": "PAPPAS, CHRISTOS",
+   "country": {
+    "code": "GRE",
+    "name": "Greece"
+   },
+   "height": 0,
+   "birthDate": "1963-06-29T00:00:00",
+   "images": {}
+  },
+  "type": "A",
+  "typeName": "Assitant coach",
+  "active": true,
+  "startDate": "2026-09-15T07:41:55.381",
+  "endDate": "2027-06-30T00:00:00",
+  "dorsal": "",
+  "position": 0,
+  "positionName": null,
+  "images": {},
+  "club": {
+   "code": "OLY"
+  },
+  "season": {
+   "code": "E2026",
+   "startDate": "2026-07-01T00:00:00"
+  }
+ },
+ {
+  "person": {
+   "code": "015402",
+   "name": "KONCHAR, JOHN",
+   "country": {
+    "code": "USA",
+    "name": "United States of America"
+   },
+   "height": 196,
+   "birthDate": "1996-03-22T00:00:00",
+   "images": {}
+  },
+  "type": "J",
+  "typeName": "Player",
+  "active": true,
+  "startDate": "2026-10-28T16:56:35.525",
+  "endDate": "2027-06-30T00:00:00",
+  "dorsal": "55",
+  "position": 2,
+  "positionName": "Forward",
+  "images": {
+   "headshot": "https://media-cdn.cortextech.io/1dU3kpCqReRp93/1BSdBWIjHHNTLp/c59147d1-f042-4594-82ed-d016b978b1ad.png"
+  },
+  "club": {
+   "code": "OLY"
+  },
+  "season": {
+   "code": "E2026",
+   "startDate": "2026-07-01T00:00:00"
+  }
+ },
+ {
+  "person": {
+   "code": "003048",
+   "name": "DUNSTON, BRYANT",
+   "country": {
+    "code": "USA",
+    "name": "United States of America"
+   },
+   "height": 203,
+   "birthDate": "1986-05-28T00:00:00",
+   "images": {}
+  },
+  "type": "J",
+  "typeName": "Player",
+  "active": true,
+  "startDate": "2026-09-28T15:48:38.031",
+  "endDate": "2027-06-30T00:00:00",
+  "dorsal": "42",
+  "position": 3,
+  "positionName": "Center",
+  "images": {
+   "headshot": "https://media-cdn.cortextech.io/1dU3kpCqReRp93/1BSdBWIjHGF4pc/ea3c9fd8-d587-4406-814b-41560411dd42.png"
+  },
+  "club": {
+   "code": "OLY"
+  },
+  "season": {
+   "code": "E2026",
+   "startDate": "2026-07-01T00:00:00"
+  }
+ },
+ {
+  "person": {
+   "code": "TF1",
+   "name": "STATHARAS, GEORGIOS",
+   "country": {
+    "code": "GRE",
+    "name": "Greece"
+   },
+   "height": 0,
+   "birthDate": "2000-02-01T00:00:00",
+   "images": {}
+  },
+  "type": "F",
+  "typeName": "Team_Follower",
+  "active": true,
+  "startDate": "2026-09-15T07:41:59.628",
+  "endDate": "2027-06-30T00:00:00",
+  "dorsal": "",
+  "position": 0,
+  "positionName": null,
+  "images": {},
+  "club": {
+   "code": "OLY"
+  },
+  "season": {
+   "code": "E2026",
+   "startDate": "2026-07-01T00:00:00"
+  }
+ },
+ {
+  "person": {
+   "code": "010091",
+   "name": "PLOTAS, NIKOLAOS",
+   "country": {
+    "code": "GRE",
+    "name": "Greece"
+   },
+   "height": 195,
+   "birthDate": "2004-06-12T00:00:00",
+   "images": {}
+  },
+  "type": "J",
+  "typeName": "Player",
+  "active": true,
+  "startDate": "2026-09-17T14:32:49.259",
+  "endDate": "2027-06-30T00:00:00",
+  "dorsal": "9",
+  "position": 1,
+  "positionName": "Guard",
+  "images": {
+   "headshot": "https://media-cdn.cortextech.io/1dU3kpCqReRp93/1BSdBWIjCjnOO0/6ba557e8-0f34-4739-b5b3-2faacce3ce58.png"
+  },
+  "club": {
+   "code": "OLY"
+  },
+  "season": {
+   "code": "E2026",
+   "startDate": "2026-07-01T00:00:00"
+  }
+ },
+ {
+  "person": {
+   "code": "001869",
+   "name": "BARTZOKAS, GEORGIOS",
+   "country": {
+    "code": "GRE",
+    "name": "Greece"
+   },
+   "height": 0,
+   "birthDate": "1965-06-11T00:00:00",
+   "images": {}
+  },
+  "type": "E",
+  "typeName": "Coach",
+  "active": true,
+  "startDate": "2026-09-16T05:40:48.849",
+  "endDate": "2027-06-30T00:00:00",
+  "dorsal": "",
+  "position": 0,
+  "positionName": null,
+  "images": {},
+  "club": {
+   "code": "OLY"
+  },
+  "season": {
+   "code": "E2026",
+   "startDate": "2026-07-01T00:00:00"
+  }
+ },
+ {
+  "person": {
+   "code": "013141",
+   "name": "BOURNELES, GEORGIOS",
+   "country": {
+    "code": "GRE",
+    "name": "Greece"
+   },
+   "height": 192,
+   "birthDate": "2007-03-04T00:00:00",
+   "images": {}
+  },
+  "type": "J",
+  "typeName": "Player",
+  "active": true,
+  "startDate": "2026-09-15T07:43:21.76",
+  "endDate": "2027-06-30T00:00:00",
+  "dorsal": "4",
+  "position": 1,
+  "positionName": "Guard",
+  "images": {
+   "headshot": "https://media-cdn.cortextech.io/1dU3kpCqReRp93/1BSdBWIjCjnONx/e3fda869-382f-4c71-9ffd-ed32ee5c5485.png"
+  },
+  "club": {
+   "code": "OLY"
+  },
+  "season": {
+   "code": "E2026",
+   "startDate": "2026-07-01T00:00:00"
+  }
+ },
+ {
+  "person": {
+   "code": "BZQ",
+   "name": "KALAMPOKIS, GIANNIS",
+   "country": {
+    "code": "GRE",
+    "name": "Greece"
+   },
+   "height": 0,
+   "birthDate": "1978-08-15T00:00:00",
+   "images": {}
+  },
+  "type": "A",
+  "typeName": "Assitant coach",
+  "active": true,
+  "startDate": "2026-09-15T07:41:56.282",
+  "endDate": "2027-06-30T00:00:00",
+  "dorsal": "",
+  "position": 0,
+  "positionName": null,
+  "images": {},
+  "club": {
+   "code": "OLY"
+  },
+  "season": {
+   "code": "E2026",
+   "startDate": "2026-07-01T00:00:00"
+  }
+ },
+ {
+  "person": {
+   "code": "008028",
+   "name": "TRIANTAFYLLOS, STEFANOS",
+   "country": {
+    "code": "GRE",
+    "name": "Greece"
+   },
+   "height": 0,
+   "birthDate": "1982-01-21T00:00:00",
+   "images": {}
+  },
+  "type": "A",
+  "typeName": "Assitant coach",
+  "active": true,
+  "startDate": "2026-09-15T07:41:56.007",
+  "endDate": "2027-06-30T00:00:00",
+  "dorsal": "",
+  "position": 0,
+  "positionName": null,
+  "images": {},
+  "club": {
+   "code": "OLY"
+  },
+  "season": {
+   "code": "E2026",
+   "startDate": "2026-07-01T00:00:00"
+  }
+ },
+ {
+  "person": {
+   "code": "008027",
+   "name": "BOZIKAS, GEORGIOS",
+   "country": {
+    "code": "GRE",
+    "name": "Greece"
+   },
+   "height": 0,
+   "birthDate": "1976-06-03T00:00:00",
+   "images": {}
+  },
+  "type": "A",
+  "typeName": "Assitant coach",
+  "active": true,
+  "startDate": "2026-09-15T07:41:55.658",
+  "endDate": "2027-06-30T00:00:00",
+  "dorsal": "",
+  "position": 0,
+  "positionName": null,
+  "images": {},
+  "club": {
+   "code": "OLY"
+  },
+  "season": {
+   "code": "E2026",
+   "startDate": "2026-07-01T00:00:00"
+  }
+ },
+ {
+  "person": {
+   "code": "015126",
+   "name": "KARAGIANNIDIS, ANTONIS",
+   "country": {
+    "code": "GRE",
+    "name": "Greece"
+   },
+   "height": 206,
+   "birthDate": "2002-04-13T00:00:00",
+   "images": {}
+  },
+  "type": "J",
+  "typeName": "Player",
+  "active": true,
+  "startDate": "2026-09-15T06:53:00.244",
+  "endDate": "2027-06-30T00:00:00",
+  "dorsal": "29",
+  "position": 3,
+  "positionName": "Center",
+  "images": {
+   "headshot": "https://media-cdn.cortextech.io/1dU3kpCqReRp93/1BSdBWIjCjnONx/c7f1ce27-dd93-4e42-870e-005f5cb1bcb0.png"
+  },
+  "club": {
+   "code": "OLY"
+  },
+  "season": {
+   "code": "E2026",
+   "startDate": "2026-07-01T00:00:00"
+  }
+ },
+ {
+  "person": {
+   "code": "010042",
+   "name": "MONTERO, JEAN",
+   "country": {
+    "code": "DOM",
+    "name": "Dominican Republic"
+   },
+   "height": 188,
+   "birthDate": "2003-07-03T00:00:00",
+   "images": {}
+  },
+  "type": "J",
+  "typeName": "Player",
+  "active": true,
+  "startDate": "2026-09-15T06:52:59.686",
+  "endDate": "2027-06-30T00:00:00",
+  "dorsal": "8",
+  "position": 1,
+  "positionName": "Guard",
+  "images": {
+   "headshot": "https://media-cdn.cortextech.io/1dU3kpCqReRp93/1BSdBWIjCjnONx/2d90adc8-c13b-4da8-9b68-e07b39953bf2.png"
+  },
+  "club": {
+   "code": "OLY"
+  },
+  "season": {
+   "code": "E2026",
+   "startDate": "2026-07-01T00:00:00"
+  }
+ },
+ {
+  "person": {
+   "code": "012731",
+   "name": "NDIAYE, MBAYE",
+   "country": {
+    "code": "SEN",
+    "name": "Senegal"
+   },
+   "height": 204,
+   "birthDate": "1999-01-04T00:00:00",
+   "images": {}
+  },
+  "type": "J",
+  "typeName": "Player",
+  "active": true,
+  "startDate": "2026-09-11T13:24:43.272",
+  "endDate": "2027-06-30T00:00:00",
+  "dorsal": "24",
+  "position": 2,
+  "positionName": "Forward",
+  "images": {
+   "headshot": "https://media-cdn.cortextech.io/1dU3kpCqReRp93/1BSdBWIjCjnONx/c454d847-af62-4eb6-b7e3-b118b86efbb2.png"
+  },
+  "club": {
+   "code": "OLY"
+  },
+  "season": {
+   "code": "E2026",
+   "startDate": "2026-07-01T00:00:00"
+  }
+ },
+ {
+  "person": {
+   "code": "009048",
+   "name": "MILLER-MCINTYRE, CODI",
+   "country": {
+    "code": "BUL",
+    "name": "Bulgaria"
+   },
+   "height": 191,
+   "birthDate": "1994-06-01T00:00:00",
+   "images": {}
+  },
+  "type": "J",
+  "typeName": "Player",
+  "active": true,
+  "startDate": "2026-09-11T13:24:43.003",
+  "endDate": "2027-06-30T00:00:00",
+  "dorsal": "0",
+  "position": 1,
+  "positionName": "Guard",
+  "images": {
+   "headshot": "https://media-cdn.cortextech.io/1dU3kpCqReRp93/1BSdBWIjCjnONx/019ea32f-ff90-43cc-b453-9ff2f68012b3.png"
+  },
+  "club": {
+   "code": "OLY"
+  },
+  "season": {
+   "code": "E2026",
+   "startDate": "2026-07-01T00:00:00"
+  }
+ },
+ {
+  "person": {
+   "code": "001255",
+   "name": "PAPANIKOLAOU, KOSTAS",
+   "country": {
+    "code": "GRE",
+    "name": "Greece"
+   },
+   "height": 204,
+   "birthDate": "1990-07-31T00:00:00",
+   "images": {}
+  },
+  "type": "J",
+  "typeName": "Player",
+  "active": true,
+  "startDate": "2026-09-07T11:52:45.117",
+  "endDate": "2027-06-30T00:00:00",
+  "dorsal": "16",
+  "position": 2,
+  "positionName": "Forward",
+  "images": {
+   "headshot": "https://media-cdn.cortextech.io/1dU3kpCqReRp93/1BSdBWIjCjnONx/c96fd3a3-635b-46b9-9a3a-aa416da84968.png"
+  },
+  "club": {
+   "code": "OLY"
+  },
+  "season": {
+   "code": "E2026",
+   "startDate": "2026-07-01T00:00:00"
+  }
+ },
+ {
+  "person": {
+   "code": "013380",
+   "name": "FOURNIER, EVAN",
+   "country": {
+    "code": "FRA",
+    "name": "France"
+   },
+   "height": 200,
+   "birthDate": "1992-10-29T00:00:00",
+   "images": {}
+  },
+  "type": "J",
+  "typeName": "Player",
+  "active": true,
+  "startDate": "2026-08-28T13:38:50.772",
+  "endDate": "2027-06-30T00:00:00",
+  "dorsal": "94",
+  "position": 2,
+  "positionName": "Forward",
+  "images": {
+   "headshot": "https://media-cdn.cortextech.io/1dU3kpCqReRp93/1BSdBWIjCjnONx/eff31705-1ec2-40d5-aaf6-3c83f603b456.png"
+  },
+  "club": {
+   "code": "OLY"
+  },
+  "season": {
+   "code": "E2026",
+   "startDate": "2026-07-01T00:00:00"
+  }
+ },
+ {
+  "person": {
+   "code": "011981",
+   "name": "JONES, TYRIQUE",
+   "country": {
+    "code": "USA",
+    "name": "United States of America"
+   },
+   "height": 206,
+   "birthDate": "1997-05-03T00:00:00",
+   "images": {}
+  },
+  "type": "J",
+  "typeName": "Player",
+  "active": true,
+  "startDate": "2026-08-12T08:03:29.375",
+  "endDate": "2027-06-30T00:00:00",
+  "dorsal": "88",
+  "position": 3,
+  "positionName": "Center",
+  "images": {
+   "headshot": "https://media-cdn.cortextech.io/1dU3kpCqReRp93/1BSdBWIjCjnONx/9ac987d0-0116-44c0-8a42-6d4cbe18ed01.png"
+  },
+  "club": {
+   "code": "OLY"
+  },
+  "season": {
+   "code": "E2026",
+   "startDate": "2026-07-01T00:00:00"
+  }
+ },
+ {
+  "person": {
+   "code": "011196",
+   "name": "HALL, DONTA",
+   "country": {
+    "code": "USA",
+    "name": "United States of America"
+   },
+   "height": 208,
+   "birthDate": "1997-08-07T00:00:00",
+   "images": {}
+  },
+  "type": "J",
+  "typeName": "Player",
+  "active": true,
+  "startDate": "2026-08-12T08:03:29.12",
+  "endDate": "2027-06-30T00:00:00",
+  "dorsal": "45",
+  "position": 3,
+  "positionName": "Center",
+  "images": {
+   "headshot": "https://media-cdn.cortextech.io/1dU3kpCqReRp93/1BSdBWIjCjnONx/32f569ac-f713-4611-9550-2c6a8da3522f.png"
+  },
+  "club": {
+   "code": "OLY"
+  },
+  "season": {
+   "code": "E2026",
+   "startDate": "2026-07-01T00:00:00"
+  }
+ },
+ {
+  "person": {
+   "code": "014316",
+   "name": "JOSEPH, CORY",
+   "country": {
+    "code": "CAN",
+    "name": "Canada"
+   },
+   "height": 188,
+   "birthDate": "1991-08-20T00:00:00",
+   "images": {}
+  },
+  "type": "J",
+  "typeName": "Player",
+  "active": true,
+  "startDate": "2026-08-12T08:03:28.635",
+  "endDate": "2027-06-30T00:00:00",
+  "dorsal": "34",
+  "position": 1,
+  "positionName": "Guard",
+  "images": {
+   "headshot": "https://media-cdn.cortextech.io/1dU3kpCqReRp93/1BSdBWIjCjnONx/52eb1824-f9f5-4265-bb98-b2d7fa918c4f.png"
+  },
+  "club": {
+   "code": "OLY"
+  },
+  "season": {
+   "code": "E2026",
+   "startDate": "2026-07-01T00:00:00"
+  }
+ },
+ {
+  "person": {
+   "code": "003941",
+   "name": "MILUTINOV, NIKOLA",
+   "country": {
+    "code": "SRB",
+    "name": "Serbia"
+   },
+   "height": 213,
+   "birthDate": "1994-12-30T00:00:00",
+   "images": {}
+  },
+  "type": "J",
+  "typeName": "Player",
+  "active": true,
+  "startDate": "2026-08-12T08:03:28.322",
+  "endDate": "2027-06-30T00:00:00",
+  "dorsal": "33",
+  "position": 3,
+  "positionName": "Center",
+  "images": {
+   "headshot": "https://media-cdn.cortextech.io/1dU3kpCqReRp93/1BSdBWIjCjnONx/330baf1d-0d04-4b6f-8362-6eaf34724d32.png"
+  },
+  "club": {
+   "code": "OLY"
+  },
+  "season": {
+   "code": "E2026",
+   "startDate": "2026-07-01T00:00:00"
+  }
+ },
+ {
+  "person": {
+   "code": "009849",
+   "name": "DORSEY, TYLER",
+   "country": {
+    "code": "GRE",
+    "name": "Greece"
+   },
+   "height": 196,
+   "birthDate": "1996-02-18T00:00:00",
+   "images": {}
+  },
+  "type": "J",
+  "typeName": "Player",
+  "active": true,
+  "startDate": "2026-08-12T08:03:28.09",
+  "endDate": "2027-06-30T00:00:00",
+  "dorsal": "22",
+  "position": 1,
+  "positionName": "Guard",
+  "images": {
+   "headshot": "https://media-cdn.cortextech.io/1dU3kpCqReRp93/1BSdBWIjCjnONx/c91b4e96-3343-4333-bf46-498697194c2f.png"
+  },
+  "club": {
+   "code": "OLY"
+  },
+  "season": {
+   "code": "E2026",
+   "startDate": "2026-07-01T00:00:00"
+  }
+ },
+ {
+  "person": {
+   "code": "014122",
+   "name": "NETZIPOGLOU, OMIROS",
+   "country": {
+    "code": "GRE",
+    "name": "Greece"
+   },
+   "height": 193,
+   "birthDate": "2002-11-18T00:00:00",
+   "images": {}
+  },
+  "type": "J",
+  "typeName": "Player",
+  "active": true,
+  "startDate": "2026-08-12T08:03:27.854",
+  "endDate": "2027-06-30T00:00:00",
+  "dorsal": "21",
+  "position": 1,
+  "positionName": "Guard",
+  "images": {
+   "headshot": "https://media-cdn.cortextech.io/1dU3kpCqReRp93/1BSdBWIjCjnONx/4266125c-54d5-4824-8f50-2906c194c6b2.png"
+  },
+  "club": {
+   "code": "OLY"
+  },
+  "season": {
+   "code": "E2026",
+   "startDate": "2026-07-01T00:00:00"
+  }
+ },
+ {
+  "person": {
+   "code": "003469",
+   "name": "VEZENKOV, SASHA",
+   "country": {
+    "code": "GRE",
+    "name": "Greece"
+   },
+   "height": 206,
+   "birthDate": "1995-08-06T00:00:00",
+   "images": {}
+  },
+  "type": "J",
+  "typeName": "Player",
+  "active": true,
+  "startDate": "2026-08-12T08:03:27.538",
+  "endDate": "2027-06-30T00:00:00",
+  "dorsal": "14",
+  "position": 2,
+  "positionName": "Forward",
+  "images": {
+   "headshot": "https://media-cdn.cortextech.io/1dU3kpCqReRp93/1BSdBWIjCjnONx/cdb64620-0a73-4980-8325-da950d4aeaed.png"
+  },
+  "club": {
+   "code": "OLY"
+  },
+  "season": {
+   "code": "E2026",
+   "startDate": "2026-07-01T00:00:00"
+  }
+ },
+ {
+  "person": {
+   "code": "012610",
+   "name": "WARD, TYSON",
+   "country": {
+    "code": "USA",
+    "name": "United States of America"
+   },
+   "height": 198,
+   "birthDate": "1997-07-26T00:00:00",
+   "images": {}
+  },
+  "type": "J",
+  "typeName": "Player",
+  "active": true,
+  "startDate": "2026-08-12T08:03:26.749",
+  "endDate": "2027-06-30T00:00:00",
+  "dorsal": "3",
+  "position": 2,
+  "positionName": "Forward",
+  "images": {
+   "headshot": "https://media-cdn.cortextech.io/1dU3kpCqReRp93/1BSdBWIjCjnONx/e73b9650-5c67-4a0a-be28-6412173ac60b.png"
+  },
+  "club": {
+   "code": "OLY"
+  },
+  "season": {
+   "code": "E2026",
+   "startDate": "2026-07-01T00:00:00"
+  }
+ }
+]

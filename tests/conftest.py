@@ -57,6 +57,7 @@ def mock_api(
     aioclient_mock.get(f"{comp}/seasons/E2026/clubs", json=load("clubs.json"))
     aioclient_mock.get(f"{comp}/seasons/E2026/rounds", json=load("rounds.json"))
     aioclient_mock.get(f"{comp}/seasons/E2026/games", json=games)
+    aioclient_mock.get(f"{comp}/seasons/E2026/clubs/OLY/people", json=load("roster_oly.json"))
     for past in ("E2025", "E2024"):
         aioclient_mock.get(f"{comp}/seasons/{past}/games", json=load(f"games_{past}.json"))
     v3 = f"{API_BASE}/v3/competitions/E"
@@ -67,6 +68,7 @@ def mock_api(
     aioclient_mock.get(f"{v3}/seasons/E2026/clubs/OLY/stats", json=load("team_stats_oly.json"))
     aioclient_mock.get(f"{v3}/statistics/players/leaders", json=load("leaders.json"))
     aioclient_mock.get(f"{v3}/statistics/teams/traditional", json=load("team_traditional.json"))
+    aioclient_mock.get(f"{v3}/statistics/players/traditional", json=load("players_traditional.json"))
     feeds = feeds or {}
     suffix = "live" if live else "final"
     aioclient_mock.get(f"{LIVE_BASE}/Header", json=feeds.get("Header", load(f"header_140_{suffix}.json")))

@@ -23,7 +23,7 @@ const ATTRIBUTION_PREFIX = "Data provided by the EuroLeague API";
 
 type View = "tabs" | "game" | "standings" | "stats" | "round" | "compact";
 type Tab = "game" | "standings" | "stats" | "round";
-type StatsTab = "team" | "form" | "players" | "shots";
+type StatsTab = "team" | "form" | "players" | "shots" | "vs";
 const POSTSEASON = ["PI", "PO", "FF"];
 
 interface CardConfig {
@@ -73,6 +73,19 @@ const STAT_LABELS: Record<string, string> = {
   fouls_drawn: "Fouls drawn",
 };
 
+/** How many players the roster shows before "Show all". */
+const ROSTER_VISIBLE = 8;
+type RosterSort = "points" | "rebounds" | "assists" | "pir";
+const ROSTER_COLUMNS: [RosterSort, string][] = [
+  ["points", "PTS"],
+  ["rebounds", "REB"],
+  ["assists", "AST"],
+  ["pir", "PIR"],
+];
+
+/** How many games the season form chart shows before it scrolls. */
+const FORM_VISIBLE = 10;
+
 const ZONES: [string, string][] = [
   ["rim", "At the rim"],
   ["paint", "Paint"],
@@ -103,6 +116,10 @@ export class EuroLeagueTrackerCard extends LitElement {
     _broken: { state: true },
     _pulse: { state: true },
     _confetti: { state: true },
+    _vsCode: { state: true },
+    _vsOpen: { state: true },
+    _rosterSort: { state: true },
+    _rosterAll: { state: true },
   };
 
   hass: any;
@@ -117,6 +134,11 @@ export class EuroLeagueTrackerCard extends LitElement {
   private _confettiTimer?: ReturnType<typeof setTimeout>;
   private _round: number | null = null;
   private _broken: Set<string> = new Set();
+  /** The club picked on the Vs tab; null = the next opponent. Kept while the card is open. */
+  private _vsCode: string | null = null;
+  private _vsOpen = false;
+  private _rosterSort: RosterSort = "pir";
+  private _rosterAll = false;
 
   // ------------------------------------------------------------- HA hooks
 
@@ -277,6 +299,26 @@ export class EuroLeagueTrackerCard extends LitElement {
       typeof window.matchMedia === "function" &&
       window.matchMedia("(prefers-reduced-motion: reduce)").matches
     );
+  }
+
+  /** The form chart opens on the latest games; the fade on the left shows only while there's more there. */
+  private _onFormScroll = (e: Event) => {
+    const el = e.currentTarget as HTMLElement;
+    el.classList.toggle("more", el.scrollLeft > 2);
+  };
+
+  protected updated(changed: PropertyValues): void {
+    super.updated?.(changed);
+    if (
+      changed.has("_statsTab") ||
+      changed.has("_tab") ||
+      changed.has("_config")
+    ) {
+      const box = this.renderRoot?.querySelector?.(
+        ".fscroll",
+      ) as HTMLElement | null;
+      if (box) box.scrollLeft = box.scrollWidth;
+    }
   }
 
   disconnectedCallback(): void {
@@ -1210,46 +1252,6 @@ export class EuroLeagueTrackerCard extends LitElement {
       : html`<span class="mini-crest fallback" aria-hidden="true"></span>`;
   }
 
-  private _renderRace(st: Attrs) {
-    const race: Attrs | null = st.playoff_race ?? null;
-    if (!race?.playoffs) return nothing;
-    const tile = (k: string, line: Attrs | null) => {
-      if (!line) return nothing;
-      const n = line.games;
-      const games = `${Number.isInteger(n) ? n : n.toFixed(1)} game${n === 1 ? "" : "s"}`;
-      const main =
-        line.status === "clinched"
-          ? "Clinched"
-          : line.status === "eliminated"
-            ? "Out of reach"
-            : line.inside
-              ? n === 0
-                ? "On the line"
-                : `${games} clear`
-              : `${games} behind`;
-      const sub =
-        line.status === "clinched" || line.status === "eliminated"
-          ? ""
-          : `${line.inside ? "of" : ""} ${line.line + (line.inside ? 1 : 0)}${ordinalSuffix(line.line + (line.inside ? 1 : 0))} (${line.rival})`;
-      return html`<div class="tile small race ${line.status}">
-        <div class="k">${k}</div>
-        <div class="v">${main}</div>
-        <div class="note">${sub.trim()}</div>
-      </div>`;
-    };
-    return html`<div class="facts" style="margin-top:0">
-      ${tile("Playoff line", race.playoffs)}
-      ${tile("Play-in line", race.play_in)}
-      <div class="tile small">
-        <div class="k">Games left</div>
-        <div class="v">${race.games_remaining}</div>
-        <div class="note">
-          ${race.last_game_date ? `until ${this._fmtShort(race.last_game_date)}` : ""}
-        </div>
-      </div>
-    </div>`;
-  }
-
   // ----------------------------------------------------------- standings
 
   private _renderStandings(a: Attrs) {
@@ -1294,7 +1296,7 @@ export class EuroLeagueTrackerCard extends LitElement {
                   </button>`,
               )}
             </div>`
-          : this._renderRace(at)
+          : nothing
       }
       ${showBracket ? this._renderBracket({ ...at, team_abbr: a.team_abbr ?? at.team_abbr }) : this._renderTable(a, at, table)}
     `;
@@ -1501,16 +1503,19 @@ export class EuroLeagueTrackerCard extends LitElement {
         ? at.shot_zones.total_games > at.shot_zones.games
           ? `${at.shot_zones.games} of ${at.shot_zones.total_games} games · ${at.shot_zones.attempts} shots`
           : `${at.shot_zones.games} games · ${at.shot_zones.attempts} shots`
-        : this._statsTab === "form" && row
-          ? `${row.wins}-${row.losses} · ${row.position}${ordinalSuffix(row.position)}`
-          : pg.games_played
-            ? `Per game · ${pg.games_played} GP`
-            : "";
+        : this._statsTab === "players" && at.roster?.players?.length
+          ? `${at.roster.players.length} players · per game`
+          : this._statsTab === "form" && row
+            ? `${row.wins}-${row.losses} · ${row.position}${ordinalSuffix(row.position)}`
+            : pg.games_played
+              ? `Per game · ${pg.games_played} GP`
+              : "";
     const tabs: [StatsTab, string][] = [
       ["team", "Team"],
       ["form", "Form"],
       ["players", "Players"],
       ["shots", "Shots"],
+      ["vs", "Vs"],
     ];
     return html`
       <div class="head">
@@ -1534,13 +1539,220 @@ export class EuroLeagueTrackerCard extends LitElement {
       ${
         this._statsTab === "form"
           ? this._statsForm(at)
-          : this._statsTab === "players"
-            ? this._statsPlayers(at)
-            : this._statsTab === "shots"
-              ? this._statsShots(at)
-              : this._statsTeam(at)
+          : this._statsTab === "vs"
+            ? this._statsVs(at, a, standings.table ?? [])
+            : this._statsTab === "players"
+              ? this._statsPlayers(at)
+              : this._statsTab === "shots"
+                ? this._statsShots(at)
+                : this._statsTeam(at)
       }
     `;
+  }
+
+  /** Your team against any club: points per game and every league-rank stat, side by side. */
+  private _statsVs(at: Attrs, a: Attrs, standings: Attrs[]) {
+    const table: Attrs = at.league_table ?? {};
+    const clubs: Record<string, Attrs> = table.clubs ?? {};
+    const me: string = a.team_abbr ?? at.team_abbr;
+    if (!me || !clubs[me] || Object.keys(clubs).length < 2) {
+      return html`<div class="empty-state">
+        The league table isn't available yet.
+      </div>`;
+    }
+    const lower = new Set<string>(table.lower_is_better ?? []);
+    const info = (code: string) => standings.find((r) => r.code === code);
+    const byPosition = Object.keys(clubs)
+      .filter((c) => c !== me)
+      .sort(
+        (x, y) =>
+          (info(x)?.position ?? 99) - (info(y)?.position ?? 99) ||
+          x.localeCompare(y),
+      );
+    // The next opponent: this game's until it ends, then the following one.
+    const upcoming: Attrs =
+      this._state(this._config.entity)?.state === "POST"
+        ? (a.next_game ?? {})
+        : a;
+    const next =
+      upcoming.opponent_abbr &&
+      upcoming.opponent_abbr !== me &&
+      clubs[upcoming.opponent_abbr]
+        ? (upcoming.opponent_abbr as string)
+        : null;
+    const opp =
+      this._vsCode && this._vsCode !== me && clubs[this._vsCode]
+        ? this._vsCode
+        : (next ?? byPosition[0]);
+    const name = (code: string) => info(code)?.name ?? code;
+    const sub = (code: string) => {
+      const r = info(code);
+      return r
+        ? `${r.position}${ordinalSuffix(r.position)} · ${r.wins}-${r.losses}`
+        : "";
+    };
+    const rank = (code: string, key: string) => {
+      const mine = clubs[code]?.[key];
+      if (typeof mine !== "number") return null;
+      const better = Object.values(clubs).filter(
+        (c) =>
+          typeof c[key] === "number" &&
+          (lower.has(key) ? c[key] < mine : c[key] > mine),
+      ).length;
+      return better + 1;
+    };
+    const fmt = (key: string, v: number) =>
+      key === "pir" ? String(Math.round(v)) : v.toFixed(1);
+    const cells = (
+      key: string,
+      label: string,
+      digits?: (v: number) => string,
+    ) => {
+      const l = clubs[me][key];
+      const r = clubs[opp][key];
+      if (typeof l !== "number" || typeof r !== "number") return null;
+      const show = digits ?? ((v: number) => fmt(key, v));
+      const lBetter = lower.has(key) ? l < r : l > r;
+      const rBetter = lower.has(key) ? r < l : r > l;
+      const rk = (n: number | null) =>
+        n
+          ? html`<span class="vr ${n <= 3 ? "top" : ""}"
+              >${n}${ordinalSuffix(n)}</span
+            >`
+          : html`<span></span>`;
+      return {
+        lBetter,
+        rBetter,
+        tpl: html`<span class="vv ${lBetter ? "b" : ""}">${show(l)}</span
+          >${rk(rank(me, key))}<span class="vk">${label}</span
+          >${rk(rank(opp, key))}<span class="vv ${rBetter ? "b" : ""}"
+            >${show(r)}</span
+          >`,
+      };
+    };
+    const points = [
+      cells("scored", "Scored"),
+      cells("allowed", "Allowed"),
+    ].filter(Boolean) as {
+      tpl: TemplateResult;
+    }[];
+    const net = (code: string) =>
+      typeof clubs[code].scored === "number" &&
+      typeof clubs[code].allowed === "number"
+        ? Math.round((clubs[code].scored - clubs[code].allowed) * 10) / 10
+        : null;
+    const nl = net(me);
+    const nr = net(opp);
+    const stats = Object.entries(STAT_LABELS)
+      .map(([key, label]) => cells(key, label))
+      .filter(Boolean) as {
+      lBetter: boolean;
+      rBetter: boolean;
+      tpl: TemplateResult;
+    }[];
+    const aheadL = stats.filter((x) => x.lBetter).length;
+    const aheadR = stats.filter((x) => x.rBetter).length;
+    const pick = (code: string) => {
+      this._vsCode = code;
+      this._vsOpen = false;
+    };
+    const option = (code: string, pos: string, when = "") =>
+      html`<button
+        role="option"
+        aria-selected=${code === opp ? "true" : "false"}
+        class=${code === opp ? "on" : ""}
+        @click=${() => pick(code)}
+      >
+        <span class="pos">${pos}</span
+        >${this._crest(info(code)?.crest, code, "")}<span class="nm"
+          >${name(code)}</span
+        >${when ? html`<span class="when">${when}</span>` : nothing}
+      </button>`;
+    return html`<div class="vs">
+      <div class="vs-teams">
+        <div class="vs-side">
+          ${this._crest(info(me)?.crest, me)}
+          <div>
+            <div class="vs-name">${name(me)}</div>
+            <div class="vs-sub">${sub(me)}</div>
+          </div>
+        </div>
+        <span class="vs-mid">VS</span>
+        <div class="vs-pick">
+          <button
+            class="vs-side right"
+            aria-haspopup="listbox"
+            aria-expanded=${this._vsOpen ? "true" : "false"}
+            aria-label=${`Compare with ${name(opp)}. Change club`}
+            @click=${() => (this._vsOpen = !this._vsOpen)}
+          >
+            <div>
+              <div class="vs-name">
+                ${name(opp)} <span aria-hidden="true">▾</span>
+              </div>
+              <div class="vs-sub">${sub(opp)}</div>
+            </div>
+            ${this._crest(info(opp)?.crest, opp)}
+          </button>
+          ${
+            this._vsOpen
+              ? html`<div
+                    class="vs-scrim"
+                    @click=${() => (this._vsOpen = false)}
+                  ></div>
+                  <div
+                    class="vs-list"
+                    role="listbox"
+                    aria-label="Clubs"
+                    @keydown=${(e: KeyboardEvent) => e.key === "Escape" && (this._vsOpen = false)}
+                  >
+                    ${
+                      next
+                        ? html`<div class="vs-group">Next opponent</div>
+                            ${option(next, "", upcoming.date ? this._fmtDay(upcoming.date) : "")}`
+                        : nothing
+                    }
+                    <div class="vs-group">By table position</div>
+                    ${byPosition.map((c) => option(c, String(info(c)?.position ?? "")))}
+                  </div>`
+              : nothing
+          }
+        </div>
+      </div>
+      ${
+        points.length
+          ? html`<div>
+              <div class="section-title">Points per game</div>
+              <div class="vs-grid">
+                ${points.map((x) => x.tpl)}
+                ${
+                  nl !== null && nr !== null
+                    ? html`<span class="vv ${nl > nr ? "b" : ""}"
+                          >${signed(nl)}</span
+                        ><span></span><span class="vk">Net</span><span></span
+                        ><span class="vv ${nr > nl ? "b" : ""}"
+                          >${signed(nr)}</span
+                        >`
+                    : nothing
+                }
+              </div>
+            </div>`
+          : nothing
+      }
+      <div>
+        <div class="head" style="margin-bottom:6px">
+          <span class="section-title" style="margin:0">League rank</span>
+          <span style="font-size:13px"
+            >Ahead: ${me} <b>${aheadL}</b> · ${opp} <b>${aheadR}</b></span
+          >
+        </div>
+        <div class="vs-grid panel">${stats.map((x) => x.tpl)}</div>
+        <div class="foot">
+          The better side of each row is bold; for turnovers, fouls and points
+          allowed, fewer is better.
+        </div>
+      </div>
+    </div>`;
   }
 
   private _statsTeam(at: Attrs) {
@@ -1695,8 +1907,125 @@ export class EuroLeagueTrackerCard extends LitElement {
     return parts;
   }
 
+  /** The squad, best first, with each player's league-leader ranks under the name. */
+  private _statsRoster(roster: Attrs, ranks: Attrs[]) {
+    const players: Attrs[] = roster.players;
+    const key = this._rosterSort;
+    const sorted = [...players].sort(
+      (x, y) => (y.stats?.[key] ?? -Infinity) - (x.stats?.[key] ?? -Infinity),
+    );
+    const shown = this._rosterAll ? sorted : sorted.slice(0, ROSTER_VISIBLE);
+    const badges = (name: string) =>
+      ranks
+        .filter((r) => r.name === name)
+        .sort((x, y) => x.rank - y.rank)
+        .slice(0, 2)
+        .map(
+          (r) =>
+            `${STAT_LABELS[r.category] ?? titleCase(r.category)} ${r.rank}${ordinalSuffix(r.rank)}`,
+        )
+        .join(" · ");
+    const v = (n: number | null | undefined, bold = false) =>
+      html`<span class="rv ${bold ? "b" : ""} ${n == null ? "none" : ""}"
+        >${n == null ? "–" : n.toFixed(1)}</span
+      >`;
+    const row = (p: Attrs) => {
+      const st: Attrs = p.stats ?? {};
+      const detail = [
+        p.number != null ? `#${p.number}` : null,
+        p.position ? String(p.position)[0] : null,
+        p.country,
+        p.height ? `${p.height} cm` : null,
+      ]
+        .filter(Boolean)
+        .join(" · ");
+      const games = [
+        st.games ? `${st.games} GP · ${st.minutes ?? "–"} min` : "–",
+        p.joined ? `joined ${this._fmtShort(p.joined)}` : null,
+      ]
+        .filter(Boolean)
+        .join(" · ");
+      const badge = badges(p.name);
+      return html`<div class="rrow">
+        ${
+          p.headshot && !this._broken.has(p.headshot)
+            ? html`<img
+                class="head-shot"
+                src=${p.headshot}
+                alt=""
+                loading="lazy"
+                referrerpolicy="no-referrer"
+                @error=${() => (this._broken = new Set([...this._broken, p.headshot]))}
+              />`
+            : html`<span class="head-shot fallback" aria-hidden="true"
+                >${initials(p.name)}</span
+              >`
+        }
+        <div class="rwho">
+          <div class="rname">
+            <span>${p.name}</span>${
+              p.followed
+                ? html`<span class="star" role="img" aria-label="Followed"
+                    >★</span
+                  >`
+                : nothing
+            }${p.joined ? html`<span class="new">NEW</span>` : nothing}
+          </div>
+          <div class="rsub">${detail}</div>
+          <div class="rsub">${games}</div>
+          ${badge ? html`<div class="rbadge">${badge}</div>` : nothing}
+        </div>
+        ${ROSTER_COLUMNS.map(([k]) => v(st[k], k === key))}
+      </div>`;
+    };
+    const staff = [
+      roster.head_coach ? ["Head coach", roster.head_coach] : null,
+      roster.assistants?.length
+        ? ["Assistants", roster.assistants.join(", ")]
+        : null,
+    ].filter(Boolean) as [string, string][];
+    return html`<div class="roster">
+        <div class="rrow rhead">
+          <span></span><span></span>
+          ${ROSTER_COLUMNS.map(
+            ([k, label]) =>
+              html`<button
+                class=${k === key ? "on" : ""}
+                aria-pressed=${k === key ? "true" : "false"}
+                aria-label=${`Sort by ${label}`}
+                @click=${() => (this._rosterSort = k)}
+              >
+                ${label}${k === key ? " ▾" : ""}
+              </button>`,
+          )}
+        </div>
+        ${shown.map(row)}
+        ${
+          players.length > ROSTER_VISIBLE
+            ? html`<button
+                class="rmore"
+                @click=${() => (this._rosterAll = !this._rosterAll)}
+              >
+                ${this._rosterAll ? "Show fewer" : `Show all ${players.length} players`}
+              </button>`
+            : nothing
+        }
+      </div>
+      ${
+        staff.length
+          ? html`<div>
+              <div class="section-title">Coaching staff</div>
+              <div class="officials staff">
+                ${staff.map(([k, name]) => html`<span class="k">${k}</span><span>${name}</span>`)}
+              </div>
+            </div>`
+          : nothing
+      }`;
+  }
+
   private _statsPlayers(at: Attrs) {
     const ranks: Attrs[] = at.team_leader_ranks ?? [];
+    if (at.roster?.players?.length) return this._statsRoster(at.roster, ranks);
     const league: Attrs = at.league_leaders ?? {};
     const parts: TemplateResult[] = [];
     if (ranks.length) {
@@ -1765,33 +2094,34 @@ export class EuroLeagueTrackerCard extends LitElement {
       if (g.margin > 0 !== last.margin > 0) break;
       streak += 1;
     }
-    const tile = (k: string, v: string) =>
-      html`<div class="tile">
+    const cell = (k: string, v: string) =>
+      html`<div class="fs">
         <div class="k">${k}</div>
         <div class="v">${v}</div>
       </div>`;
+    // One strip of five numbers, no boxes.
     parts.push(
-      html`<div class="tiles">
-          ${tile("Streak", `${last.margin > 0 ? "W" : "L"}${streak}`)}
-          ${tile("Last 5", record(form.slice(-5)))}
-          ${tile("Last 10", record(form.slice(-10)))}
-        </div>
-        <div class="facts two" style="margin-top:-6px">
-          ${tile("Home", record(form.filter((g) => g.homeaway === "home")))}
-          ${tile("Away", record(form.filter((g) => g.homeaway !== "home")))}
-        </div>`,
+      html`<div class="fstrip">
+        ${cell("Streak", `${last.margin > 0 ? "W" : "L"}${streak}`)}
+        ${cell("Last 5", record(form.slice(-5)))}
+        ${cell("Last 10", record(form.slice(-10)))}
+        ${cell("Home", record(form.filter((g) => g.homeaway === "home")))}
+        ${cell("Away", record(form.filter((g) => g.homeaway !== "home")))}
+      </div>`,
     );
     if (form.length) {
-      const W = 400;
+      // Ten games fill the width; earlier ones scroll in from the left.
+      const shown = Math.min(form.length, FORM_VISIBLE);
+      const bw = 400 / shown;
+      const W = bw * form.length;
+      const earlier = form.length - shown;
       // Room above for the biggest win, below for the biggest loss (labels included).
       const up = Math.max(5, ...form.map((g) => g.margin));
       const down = Math.max(5, ...form.map((g) => -g.margin));
       const k = 110 / (up + down);
       const mid = 16 + up * k;
       const H = mid + down * k + 16;
-      const bw = W / form.length;
       const avg = form.reduce((s, g) => s + g.margin, 0) / form.length;
-      const showOpp = form.length <= 20;
       parts.push(
         html`<div>
           <div class="head" style="margin-bottom:6px">
@@ -1802,27 +2132,41 @@ export class EuroLeagueTrackerCard extends LitElement {
               >Avg <b>${signed(Math.round(avg * 10) / 10)}</b></span
             >
           </div>
-          <svg
-            class="chart"
-            viewBox="0 0 ${W} ${H + (showOpp ? 14 : 0)}"
-            role="img"
-            aria-label=${`Point margin in ${form.length} games: ${form.filter((g) => g.margin > 0).length} wins, ${form.filter((g) => g.margin < 0).length} losses`}
+          <div
+            class="fscroll ${earlier ? "more" : ""}"
+            @scroll=${this._onFormScroll}
           >
-            <line class="zero" x1="0" y1=${mid} x2=${W} y2=${mid}></line>
-            ${form.map((g, i) => {
-              const h = Math.max(1.5, Math.abs(g.margin) * k);
-              const x = i * bw + bw * 0.15;
-              const w = bw * 0.7;
-              const top = g.margin > 0 ? mid - h : mid;
-              const cx = x + w / 2;
-              return svg`<rect class="${g.margin > 0 ? "win" : "loss"} ${g.homeaway === "home" ? "" : "away"}" x=${x.toFixed(1)} y=${top.toFixed(1)} width=${w.toFixed(1)} height=${h.toFixed(1)} rx="2"><title>${`R${g.round} ${g.homeaway === "home" ? "vs" : "@"} ${g.opponent_abbr} ${g.team_score}-${g.opponent_score}`}</title></rect>
-              ${form.length <= 24 ? svg`<text class="val" x=${cx.toFixed(1)} y=${(g.margin > 0 ? top - 4 : top + h + 11).toFixed(1)} text-anchor="middle">${signed(g.margin)}</text>` : nothing}
-              ${showOpp ? svg`<text class="axis" x=${cx.toFixed(1)} y=${H + 12} text-anchor="middle">${g.opponent_abbr}</text>` : nothing}`;
-            })}
-          </svg>
-          <div class="legend" style="margin-top:4px">
-            <span><i class="home-key"></i>Home</span>
-            <span><i class="away-key"></i>Away</span>
+            <svg
+              class="chart"
+              viewBox="0 0 ${W.toFixed(1)} ${H + 14}"
+              style=${`width:${((form.length / shown) * 100).toFixed(2)}%`}
+              role="img"
+              aria-label=${`Point margin in ${form.length} games: ${form.filter((g) => g.margin > 0).length} wins, ${form.filter((g) => g.margin < 0).length} losses`}
+            >
+              <line class="zero" x1="0" y1=${mid} x2=${W} y2=${mid}></line>
+              ${form.map((g, i) => {
+                const away = g.homeaway !== "home";
+                // Away games are outlined: a little taller at the least, so a +2 still shows its outline.
+                const h = Math.max(away ? 5 : 1.5, Math.abs(g.margin) * k);
+                const x = i * bw + bw * 0.15 + (away ? 1 : 0);
+                const w = bw * 0.7 - (away ? 2 : 0);
+                const top = g.margin > 0 ? mid - h : mid;
+                const cx = x + w / 2;
+                return svg`<rect class="${g.margin > 0 ? "win" : "loss"} ${away ? "away" : ""}" x=${x.toFixed(1)} y=${top.toFixed(1)} width=${w.toFixed(1)} height=${h.toFixed(1)} rx="2"><title>${`R${g.round} ${g.homeaway === "home" ? "vs" : "@"} ${g.opponent_abbr} ${g.team_score}-${g.opponent_score}`}</title></rect>
+              <text class="val" x=${cx.toFixed(1)} y=${(g.margin > 0 ? top - 4 : top + h + 11).toFixed(1)} text-anchor="middle">${signed(g.margin)}</text>
+              <text class="axis" x=${cx.toFixed(1)} y=${H + 12} text-anchor="middle">${g.opponent_abbr}</text>`;
+              })}
+            </svg>
+          </div>
+          <div
+            class="legend"
+            style="margin-top:4px;justify-content:space-between"
+          >
+            <span style="display:flex;gap:14px">
+              <span><i class="home-key"></i>Home</span>
+              <span><i class="away-key"></i>Away</span>
+            </span>
+            ${earlier ? html`<span class="earlier">‹ ${earlier} earlier · swipe</span>` : nothing}
           </div>
         </div>`,
       );

@@ -1,0 +1,181 @@
+{
+ "players": [
+  {
+   "player": {
+    "code": "013380",
+    "name": "FOURNIER, EVAN",
+    "team": {
+     "code": "OLY",
+     "name": "Olympiacos Piraeus"
+    }
+   },
+   "gamesPlayed": 11.0,
+   "minutesPlayed": 26.736,
+   "pointsScored": 14.9,
+   "totalRebounds": 2.0,
+   "assists": 4.1,
+   "pir": 11.5
+  },
+  {
+   "player": {
+    "code": "012731",
+    "name": "NDIAYE, MBAYE",
+    "team": {
+     "code": "OLY",
+     "name": "Olympiacos Piraeus"
+    }
+   },
+   "gamesPlayed": 14.0,
+   "minutesPlayed": 16.198,
+   "pointsScored": 7.8,
+   "totalRebounds": 3.4,
+   "assists": 1.1,
+   "pir": 9.6
+  },
+  {
+   "player": {
+    "code": "012610",
+    "name": "WARD, TYSON",
+    "team": {
+     "code": "OLY",
+     "name": "Olympiacos Piraeus"
+    }
+   },
+   "gamesPlayed": 14.0,
+   "minutesPlayed": 23.602,
+   "pointsScored": 8.1,
+   "totalRebounds": 3.7,
+   "assists": 2.1,
+   "pir": 9.0
+  },
+  {
+   "player": {
+    "code": "009048",
+    "name": "MILLER-MCINTYRE, CODI",
+    "team": {
+     "code": "OLY",
+     "name": "Olympiacos Piraeus"
+    }
+   },
+   "gamesPlayed": 13.0,
+   "minutesPlayed": 22.486,
+   "pointsScored": 7.7,
+   "totalRebounds": 2.8,
+   "assists": 5.1,
+   "pir": 8.7
+  },
+  {
+   "player": {
+    "code": "011196",
+    "name": "HALL, DONTA",
+    "team": {
+     "code": "OLY",
+     "name": "Olympiacos Piraeus"
+    }
+   },
+   "gamesPlayed": 13.0,
+   "minutesPlayed": 14.188,
+   "pointsScored": 4.6,
+   "totalRebounds": 3.2,
+   "assists": 0.8,
+   "pir": 8.5
+  },
+  {
+   "player": {
+    "code": "011981",
+    "name": "JONES, TYRIQUE",
+    "team": {
+     "code": "OLY",
+     "name": "Olympiacos Piraeus"
+    }
+   },
+   "gamesPlayed": 14.0,
+   "minutesPlayed": 14.118,
+   "pointsScored": 7.2,
+   "totalRebounds": 3.4,
+   "assists": 1.1,
+   "pir": 8.4
+  },
+  {
+   "player": {
+    "code": "003941",
+    "name": "MILUTINOV, NIKOLA",
+    "team": {
+     "code": "OLY",
+     "name": "Olympiacos Piraeus"
+    }
+   },
+   "gamesPlayed": 8.0,
+   "minutesPlayed": 13.925,
+   "pointsScored": 3.2,
+   "totalRebounds": 5.5,
+   "assists": 0.9,
+   "pir": 8.2
+  },
+  {
+   "player": {
+    "code": "014316",
+    "name": "JOSEPH, CORY",
+    "team": {
+     "code": "OLY",
+     "name": "Olympiacos Piraeus"
+    }
+   },
+   "gamesPlayed": 13.0,
+   "minutesPlayed": 19.523,
+   "pointsScored": 7.0,
+   "totalRebounds": 0.8,
+   "assists": 1.8,
+   "pir": 6.6
+  },
+  {
+   "player": {
+    "code": "001255",
+    "name": "PAPANIKOLAOU, KOSTAS",
+    "team": {
+     "code": "OLY",
+     "name": "Olympiacos Piraeus"
+    }
+   },
+   "gamesPlayed": 13.0,
+   "minutesPlayed": 15.376,
+   "pointsScored": 3.1,
+   "totalRebounds": 2.2,
+   "assists": 1.1,
+   "pir": 3.3
+  },
+  {
+   "player": {
+    "code": "003469",
+    "name": "VEZENKOV, SASHA",
+    "team": {
+     "code": "OLY",
+     "name": "Olympiacos Piraeus"
+    }
+   },
+   "gamesPlayed": 14.0,
+   "minutesPlayed": 27.89,
+   "pointsScored": 20.2,
+   "totalRebounds": 6.1,
+   "assists": 1.1,
+   "pir": 23.9
+  },
+  {
+   "player": {
+    "code": "PRS001",
+    "name": "PLAYER, OTHER",
+    "team": {
+     "code": "PRS",
+     "name": "Paris Basketball"
+    }
+   },
+   "gamesPlayed": 14.0,
+   "minutesPlayed": 30.0,
+   "pointsScored": 10.0,
+   "totalRebounds": 3.0,
+   "assists": 3.0,
+   "pir": 10.0
+  }
+ ],
+ "total": 11
+}

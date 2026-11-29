@@ -25,11 +25,11 @@ from homeassistant.components.http import HomeAssistantView
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
-from .const import DOMAIN
+from .const import DOMAIN, IMAGE_HOSTS
 
 CREST_PATH = f"/api/{DOMAIN}/crest"
 CODE = re.compile(r"^[A-Z0-9]{2,5}$")
-ALLOWED_HOSTS = ("media-cdn.incrowdsports.com", "media-cdn.cortextech.io")
+ALLOWED_HOSTS = IMAGE_HOSTS
 MAX_BYTES = 512 * 1024
 CACHE_SECONDS = 24 * 3600
 TIMEOUT = aiohttp.ClientTimeout(total=10)

@@ -322,9 +322,9 @@ def test_humanize():
 
 def test_league_ranks_read_percent_strings_and_flip_turnovers():
     ranks = parser.parse_league_ranks(load("team_traditional.json"), "OLY")
-    assert ranks["fg3_pct"]["rank"] == 16 and ranks["fg3_pct"]["value"] == 34.0
+    assert ranks["fg3_pct"]["rank"] == 15 and ranks["fg3_pct"]["value"] == 34.0
     to = ranks["turnovers"]
-    assert to["lower_is_better"] is True and to["best"] < to["worst"] and to["rank"] == 9
+    assert to["lower_is_better"] is True and to["best"] < to["worst"] and to["rank"] == 8
     # Fouls committed: fewer is better (Olympiacos commit the fewest); fouls drawn: more is better.
     assert ranks["fouls"] == {
         "value": 18.4,
@@ -427,3 +427,114 @@ def test_round_scoreboard():
     assert r15[0]["home_score"] is None
     assert [g["date"] for g in r15] == sorted(g["date"] for g in r15)
     assert len(board["crests"]) == 20
+
+
+# ---------------------------------------------------------------- v0.6.0
+
+
+def test_league_table_has_every_club_and_points_from_the_schedule():
+    games = [
+        {
+            "played": True,
+            "local": {"club": {"code": "OLY"}, "score": 90},
+            "road": {"club": {"code": "MAD"}, "score": 80},
+        },
+        {
+            "played": True,
+            "local": {"club": {"code": "MAD"}, "score": 101},
+            "road": {"club": {"code": "OLY"}, "score": 95},
+        },
+        {
+            "played": False,
+            "local": {"club": {"code": "OLY"}, "score": 0},
+            "road": {"club": {"code": "MAD"}, "score": 0},
+        },
+    ]
+    table = parser.league_table(load("team_traditional.json"), games)
+    assert len(table["clubs"]) == 20
+    assert table["clubs"]["MAD"]["points"] == 96.1 and table["clubs"]["MAD"]["ft_pct"] == 84.0
+    assert table["clubs"]["OLY"]["scored"] == 92.5 and table["clubs"]["OLY"]["allowed"] == 90.5
+    assert table["clubs"]["MAD"]["scored"] == 90.5
+    # Only clubs the stats table has get the full set; the card ranks with whatever is there.
+    assert "scored" not in table["clubs"]["BAR"]
+    assert set(table["lower_is_better"]) == {"turnovers", "fouls", "allowed"}
+    assert parser.league_table({}, []) == {}
+
+
+def _roster(**kw):
+    return parser.parse_roster(
+        kw.get("people", load("roster_oly.json")),
+        kw.get("stats", load("players_traditional.json")),
+        "OLY",
+        datetime(2026, 9, 24, 18, tzinfo=UTC),
+        datetime(2026, 11, 29, tzinfo=UTC),
+    )
+
+
+def test_roster_players_best_first_with_averages_and_the_staff():
+    roster = _roster()
+    players = roster["players"]
+    assert len(players) == 18
+    assert players[0] == {
+        "code": "003469",
+        "name": "Sasha Vezenkov",
+        "number": "14",
+        "position": "Forward",
+        "country": "GRE",
+        "height": 206,
+        "headshot": "https://media-cdn.cortextech.io/1dU3kpCqReRp93/1BSdBWIjCjnONx/cdb64620-0a73-4980-8325-da950d4aeaed.png",
+        "joined": None,
+        "stats": {
+            "games": 14,
+            "minutes": 27.9,
+            "points": 20.2,
+            "rebounds": 6.1,
+            "assists": 1.1,
+            "steals": None,
+            "blocks": None,
+            "pir": 23.9,
+        },
+    }
+    assert [p["name"] for p in players[:3]] == ["Sasha Vezenkov", "Evan Fournier", "Mbaye Ndiaye"]
+    # Players without averages come last, by number; another club's players never show up.
+    assert [p["number"] for p in players[10:]] == ["4", "8", "9", "21", "22", "29", "42", "55"]
+    assert "PLAYER" not in " ".join(p["name"].upper() for p in players)
+    # Staff other than the coaches (team followers, score crew…) are left out.
+    assert roster["head_coach"] == "Georgios Bartzokas"
+    assert roster["assistants"] == [
+        "Christos Pappas",
+        "Giannis Kalampokis",
+        "Stefanos Triantafyllos",
+        "Georgios Bozikas",
+    ]
+    assert "Georgios Statharas" not in str(roster)
+
+
+def test_roster_marks_signings_and_drops_departures():
+    joined = {p["name"]: p["joined"] for p in _roster()["players"] if p["joined"]}
+    # Signed after the season's first game (24 Sep).
+    assert joined == {"Bryant Dunston": "2026-09-28", "John Konchar": "2026-10-28"}
+    people = load("roster_oly.json")
+    for e in people:
+        if e["person"]["name"] == "WARD, TYSON":
+            e["endDate"] = "2026-11-20T00:00:00"
+        if e["person"]["name"] == "JONES, TYRIQUE":
+            e["active"] = False
+    names = [p["name"] for p in _roster(people=people)["players"]]
+    assert "Tyson Ward" not in names and "Tyrique Jones" not in names and len(names) == 16
+
+
+def test_roster_is_careful_with_what_it_passes_on():
+    people = load("roster_oly.json")
+    people[1]["images"] = {"headshot": "javascript:alert(1)"}
+    people[4]["images"] = {"headshot": "https://evil.example/x.png"}
+    people[2]["person"]["code"] = "../../x"
+    roster = _roster(people=people, stats={})
+    assert all(
+        p["headshot"] is None or p["headshot"].startswith("https://media-cdn.cortextech.io/")
+        for p in roster["players"]
+    )
+    assert sum(1 for p in roster["players"] if p["headshot"] is None) == 2
+    assert len(roster["players"]) == 17
+    assert all("stats" not in p for p in roster["players"])
+    assert parser.parse_roster([], {}, "OLY", None) == {}

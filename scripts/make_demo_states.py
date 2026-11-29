@@ -31,6 +31,67 @@ ATTRIBUTION = const.ATTRIBUTION
 TEAM = "OLY"
 
 
+STANDINGS_POINTS = {  # points for / against after 14 games, from the standings
+    "OLY": (1226, 1110),
+    "PAM": (1304, 1203),
+    "PAN": (1188, 1091),
+    "ULK": (1163, 1082),
+    "DUB": (1183, 1175),
+    "MAD": (1335, 1245),
+    "RED": (1155, 1129),
+    "BAR": (1226, 1205),
+    "PAR": (1089, 1072),
+    "ZAL": (1208, 1202),
+    "PRS": (1256, 1276),
+    "HTA": (1254, 1242),
+    "IST": (1208, 1209),
+    "VIR": (1226, 1253),
+    "BES": (1208, 1244),
+    "MIL": (1158, 1220),
+    "MUN": (1235, 1316),
+    "TEL": (1170, 1254),
+    "ASV": (1227, 1342),
+    "BAS": (1128, 1277),
+}
+
+
+def demo_league_table():
+    """Points scored from the stats table, points allowed from the standings (Olympiacos's from the schedule)."""
+    table = parser.league_table(load("team_traditional.json"), [])
+    for code, (_, pa) in STANDINGS_POINTS.items():
+        club = table["clubs"][code]
+        club.update(scored=club["points"], allowed=round(pa / 14, 1))
+    table["clubs"][TEAM].update(scored=90.4, allowed=81.3)
+    return table
+
+
+def demo_roster():
+    roster = parser.parse_roster(
+        load("roster_oly.json"),
+        load("players_traditional.json"),
+        TEAM,
+        datetime(2026, 9, 24, 18, tzinfo=UTC),
+        datetime(2026, 11, 27, 15, tzinfo=UTC),
+    )
+    roster["players"] = [{**p, "followed": p["code"] == "003469"} for p in roster["players"]]
+    return roster
+
+
+def demo_attack_defence():
+    """The Team tab's points bar, from the same demo table as the Vs tab, so the two agree."""
+    clubs = demo_league_table()["clubs"]
+    me = clubs[TEAM]
+    return {
+        "scored": me["scored"],
+        "allowed": me["allowed"],
+        "net": round(me["scored"] - me["allowed"], 1),
+        "scored_rank": 1 + sum(1 for c in clubs.values() if c["scored"] > me["scored"]),
+        "allowed_rank": 1 + sum(1 for c in clubs.values() if c["allowed"] < me["allowed"]),
+        "league_average": round(sum(c["scored"] for c in clubs.values()) / len(clubs), 1),
+        "teams": len(clubs),
+    }
+
+
 def load(name):
     return json.loads((FIX / name).read_text())
 
@@ -142,17 +203,14 @@ stats = {
         "team_leader_ranks": leaders["team"],
         "league_leaders": leaders["league"],
         "league_ranks": parser.parse_league_ranks(load("team_traditional.json"), TEAM),
-        # Real season figures (27 Nov 2026, from all 140 games played so far
-        # and the 934 Olympiacos shots); the fixtures only hold a few games.
-        "attack_defence": {
-            "scored": 90.4,
-            "allowed": 81.3,
-            "net": 9.1,
-            "scored_rank": 4,
-            "allowed_rank": 4,
-            "league_average": 87.1,
-            "teams": 20,
-        },
+        # Real season figures (27 Nov 2026); the fixtures only hold a few games.
+        "attack_defence": demo_attack_defence(),
+        # Every club's numbers for the Vs tab. The fixtures hold only a few games, so points
+        # scored and allowed are the real standings figures (28 Nov 2026), and Olympiacos's
+        # the real schedule figures above.
+        "league_table": demo_league_table(),
+        # The real roster; Vezenkov is the followed player in the demo.
+        "roster": demo_roster(),
         "form": parser.season_form([g for g in games() if g.get("played")], TEAM),
         "shot_zones": parser.merge_zones(
             [

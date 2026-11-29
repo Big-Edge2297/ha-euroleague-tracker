@@ -6,17 +6,30 @@ import { beforeEach, test } from "node:test";
 import { EuroLeagueTrackerCard } from "../../src/euroleague-tracker-card";
 import { IDS, gameState, makeHass, type GameKey } from "./fixture";
 
-type Card = EuroLeagueTrackerCard & { hass: any; updateComplete: Promise<boolean>; shadowRoot: ShadowRoot };
+type Card = EuroLeagueTrackerCard & {
+  hass: any;
+  updateComplete: Promise<boolean>;
+  shadowRoot: ShadowRoot;
+};
 
-async function mount(config: Record<string, unknown> = {}, hass: any = makeHass()): Promise<Card> {
+async function mount(
+  config: Record<string, unknown> = {},
+  hass: any = makeHass(),
+): Promise<Card> {
   const el = document.createElement("euroleague-tracker-card") as Card;
-  el.setConfig({ type: "custom:euroleague-tracker-card", entity: IDS.game, view: "game", ...config } as any);
+  el.setConfig({
+    type: "custom:euroleague-tracker-card",
+    entity: IDS.game,
+    view: "game",
+    ...config,
+  } as any);
   el.hass = hass;
   document.body.appendChild(el);
   await el.updateComplete;
   return el;
 }
-const game = (key: GameKey, config: Record<string, unknown> = {}) => mount(config, makeHass(key));
+const game = (key: GameKey, config: Record<string, unknown> = {}) =>
+  mount(config, makeHass(key));
 const $ = (el: Card, sel: string) => el.shadowRoot.querySelector(sel);
 const $$ = (el: Card, sel: string) => [...el.shadowRoot.querySelectorAll(sel)];
 /** Visible text, with a space between separate elements (grid cells, spans). */
@@ -26,7 +39,11 @@ function text(node: Node | null): string {
   const walk = (n: Node) => {
     if (n.nodeType === 3) parts.push(n.textContent ?? "");
     else if (n.nodeType === 1 || n.nodeType === 11) {
-      if (n.nodeType === 1 && ["STYLE", "SCRIPT"].includes((n as Element).tagName)) return;
+      if (
+        n.nodeType === 1 &&
+        ["STYLE", "SCRIPT"].includes((n as Element).tagName)
+      )
+        return;
       parts.push(" ");
       n.childNodes.forEach(walk);
       parts.push(" ");
@@ -45,7 +62,10 @@ beforeEach(() => {
 
 test("setConfig needs the game sensor", () => {
   const el = document.createElement("euroleague-tracker-card") as Card;
-  assert.throws(() => el.setConfig({ type: "custom:euroleague-tracker-card" } as any), /game sensor/);
+  assert.throws(
+    () => el.setConfig({ type: "custom:euroleague-tracker-card" } as any),
+    /game sensor/,
+  );
 });
 
 test("a missing entity shows a warning instead of breaking the dashboard", async () => {
@@ -55,7 +75,11 @@ test("a missing entity shows a warning instead of breaking the dashboard", async
 
 test("the card picker stub finds the integration's game sensor", () => {
   const hass = makeHass();
-  hass.states["sensor.something_else"] = { entity_id: "sensor.something_else", state: "1", attributes: {} };
+  hass.states["sensor.something_else"] = {
+    entity_id: "sensor.something_else",
+    state: "1",
+    attributes: {},
+  };
   const stub = (EuroLeagueTrackerCard as any).getStubConfig(hass);
   assert.equal(stub.entity, IDS.game);
   assert.equal(stub.theme, "auto");
@@ -64,7 +88,8 @@ test("the card picker stub finds the integration's game sensor", () => {
 test("the visual editor offers every option", () => {
   const form = (EuroLeagueTrackerCard as any).getConfigForm();
   const names: string[] = [];
-  const walk = (items: any[]) => items.forEach((i) => (i.schema ? walk(i.schema) : names.push(i.name)));
+  const walk = (items: any[]) =>
+    items.forEach((i) => (i.schema ? walk(i.schema) : names.push(i.name)));
   walk(form.schema);
   assert.deepEqual(names.sort(), [
     "animations",
@@ -85,13 +110,32 @@ test("the visual editor offers every option", () => {
 test("it only re-renders when one of its own sensors changes", async () => {
   const el = await mount();
   const hass = makeHass();
-  const unrelated = { ...hass, states: { ...el.hass.states, "light.kitchen": { state: "on", attributes: {} } } };
-  assert.equal((el as any).shouldUpdate(new Map([["hass", undefined]])), true, "the first hass always renders");
+  const unrelated = {
+    ...hass,
+    states: {
+      ...el.hass.states,
+      "light.kitchen": { state: "on", attributes: {} },
+    },
+  };
+  assert.equal(
+    (el as any).shouldUpdate(new Map([["hass", undefined]])),
+    true,
+    "the first hass always renders",
+  );
   el.hass = unrelated;
-  assert.equal((el as any).shouldUpdate(new Map([["hass", { states: unrelated.states }]])), false);
-  const changed = { ...unrelated.states, [IDS.game]: { ...unrelated.states[IDS.game], state: "IN" } };
+  assert.equal(
+    (el as any).shouldUpdate(new Map([["hass", { states: unrelated.states }]])),
+    false,
+  );
+  const changed = {
+    ...unrelated.states,
+    [IDS.game]: { ...unrelated.states[IDS.game], state: "IN" },
+  };
   el.hass = { ...unrelated, states: changed };
-  assert.equal((el as any).shouldUpdate(new Map([["hass", { states: unrelated.states }]])), true);
+  assert.equal(
+    (el as any).shouldUpdate(new Map([["hass", { states: unrelated.states }]])),
+    true,
+  );
 });
 
 // ------------------------------------------------------------------ next game
@@ -101,24 +145,42 @@ test("next game: kick-off in the user's time zone, positions, records and countd
   const t = cardText(el);
   assert.match(t, /EuroLeague · Round 15/);
   assert.match(text($(el, ".pill")), /^in 7 days$/);
-  assert.match(text($(el, ".when")), /Fri 4 Dec 21:15/, "19:15 UTC is 21:15 in Nicosia");
+  assert.match(
+    text($(el, ".when")),
+    /Fri 4 Dec 21:15/,
+    "19:15 UTC is 21:15 in Nicosia",
+  );
   const teams = $$(el, ".team").map(text);
-  assert.deepEqual(teams, ["Olympiacos 1st · 11-3", "ASVEL 19th · 4-10"], "crests are images, so no code text");
+  assert.deepEqual(
+    teams,
+    ["Olympiacos 1st · 11-3", "ASVEL 19th · 4-10"],
+    "crests are images, so no code text",
+  );
   assert.match(t, /Sunel Arena · 8,300 seats/);
 });
 
 test("next game: last five (oldest first), home and away records, last ten and point difference", async () => {
   const el = await game("pre");
-  const forms = $$(el, ".compare .form").map((f) => [...f.querySelectorAll(".chip")].map((c) => c.textContent).join(""));
+  const forms = $$(el, ".compare .form").map((f) =>
+    [...f.querySelectorAll(".chip")].map((c) => c.textContent).join(""),
+  );
   assert.deepEqual(forms, ["LWWWW", "LLLLL"]);
   const compare = text($(el, ".compare"));
-  assert.match(compare, /5-2 Home \/ Away 1-5/, "Olympiacos at home, ASVEL away");
+  assert.match(
+    compare,
+    /5-2 Home \/ Away 1-5/,
+    "Olympiacos at home, ASVEL away",
+  );
   assert.match(compare, /8-2 Last 10 2-8/);
   assert.match(compare, /\+116 Point diff −115/);
 });
 
 test("next game in 12-hour time when the user prefers it", async () => {
-  const hass = makeHass("pre", { hass: { locale: { language: "en-US", time_format: "12", time_zone: "server" } } });
+  const hass = makeHass("pre", {
+    hass: {
+      locale: { language: "en-US", time_format: "12", time_zone: "server" },
+    },
+  });
   const el = await mount({}, hass);
   // No leading zero in 12-hour time.
   assert.match(text($(el, ".when .time")), /^9:15\s?PM$/i);
@@ -132,7 +194,23 @@ test("live: score, clock and the quarter in play", async () => {
   assert.equal(text($(el, ".score")), "63 – 58");
   const cells = $$(el, ".quarters span").map(text);
   // header row, then OLY and HTA rows: Q1, Q2, Q3 (in play), Q4 not started
-  assert.deepEqual(cells, ["", "Q1", "Q2", "Q3", "Q4", "OLY", "32", "17", "14", "–", "HTA", "29", "15", "14", "–"]);
+  assert.deepEqual(cells, [
+    "",
+    "Q1",
+    "Q2",
+    "Q3",
+    "Q4",
+    "OLY",
+    "32",
+    "17",
+    "14",
+    "–",
+    "HTA",
+    "29",
+    "15",
+    "14",
+    "–",
+  ]);
   assert.deepEqual(
     $$(el, ".quarters .current").map(text),
     ["Q3", "14", "14"],
@@ -150,7 +228,10 @@ test("live: play-by-play, newest first, with the score on scoring plays", async 
 });
 
 test("live: play_by_play_rows sets how many plays show, 0 hides them", async () => {
-  assert.equal($$(await game("live", { play_by_play_rows: 2 }), ".play").length, 2);
+  assert.equal(
+    $$(await game("live", { play_by_play_rows: 2 }), ".play").length,
+    2,
+  );
   const none = await game("live", { play_by_play_rows: 0 });
   assert.equal($$(none, ".play").length, 0);
   assert.doesNotMatch(cardText(none), /Play-by-play/);
@@ -168,27 +249,55 @@ test("final: result pill, score and quarter scores", async () => {
   assert.ok($(el, ".pill.win"));
   assert.equal(text($(el, ".score")), "104 – 79");
   const cells = $$(el, ".quarters span").map(text);
-  assert.deepEqual(cells.slice(5), ["OLY", "32", "17", "23", "32", "HTA", "29", "15", "22", "13"]);
+  assert.deepEqual(cells.slice(5), [
+    "OLY",
+    "32",
+    "17",
+    "23",
+    "32",
+    "HTA",
+    "29",
+    "15",
+    "22",
+    "13",
+  ]);
 });
 
 test("final: top performers by PIR from the box score", async () => {
   const el = await game("final");
   const players = text($(el, ".players"));
-  assert.match(players, /^Player PTS REB AST PIR Cory Joseph #34 27 1 3 31 Evan Fournier #94 23 1 11 27/);
+  assert.match(
+    players,
+    /^Player PTS REB AST PIR Cory Joseph #34 27 1 3 31 Evan Fournier #94 23 1 11 27/,
+  );
   assert.equal($$(el, ".players .pname").length, 4);
 });
 
 test("final: team comparison bars, our share drawn in the accent", async () => {
   const el = await game("final");
   const labels = $$(el, ".bar-label").map(text);
-  assert.deepEqual(labels, ["2P%", "3P%", "FT%", "Rebounds", "Assists", "Turnovers"]);
+  assert.deepEqual(labels, [
+    "2P%",
+    "3P%",
+    "FT%",
+    "Rebounds",
+    "Assists",
+    "Turnovers",
+  ]);
   const rebounds = $$(el, ".bar .us")[3] as HTMLElement;
-  assert.equal(rebounds.getAttribute("style"), "width:60.0%", "36 of 60 rebounds");
+  assert.equal(
+    rebounds.getAttribute("style"),
+    "width:60.0%",
+    "36 of 60 rebounds",
+  );
   assert.match(text($(el, ".bars")), /^65\.0 2P% 60\.9/);
 });
 
 test("final: the footer points to the next game", async () => {
-  assert.match(cardText(await game("final")), /6,337 fans · Next: vs ASV, Fri 4 Dec/);
+  assert.match(
+    cardText(await game("final")),
+    /6,337 fans · Next: vs ASV, Fri 4 Dec/,
+  );
 });
 
 test("final: a loss shows L", async () => {
@@ -209,17 +318,31 @@ test("the home team is always on the left, whichever team you follow", async () 
       [a[key], a[other]] = [a[other], a[key]];
     }
   }
-  a.quarter_scores = { team: a.quarter_scores.opponent, opponent: a.quarter_scores.team };
+  a.quarter_scores = {
+    team: a.quarter_scores.opponent,
+    opponent: a.quarter_scores.team,
+  };
   const el = await mount({}, makeHass("final", { game: away }));
-  assert.deepEqual($$(el, ".team-name").map(text), ["Olympiacos", "Hapoel TLV"]);
+  assert.deepEqual($$(el, ".team-name").map(text), [
+    "Olympiacos",
+    "Hapoel TLV",
+  ]);
   assert.equal(text($(el, ".score")), "104 – 79");
   assert.deepEqual($$(el, ".quarters .name").map(text), ["OLY", "HTA"]);
 });
 
 test("no game this season shows the sensor's message", async () => {
-  const none = { state: "NOT_FOUND", attributes: { api_message: "No game found for this team in the current season" } };
+  const none = {
+    state: "NOT_FOUND",
+    attributes: {
+      api_message: "No game found for this team in the current season",
+    },
+  };
   const el = await mount({}, makeHass("pre", { game: none }));
-  assert.match(cardText(el), /No game found for this team in the current season/);
+  assert.match(
+    cardText(el),
+    /No game found for this team in the current season/,
+  );
 });
 
 // ------------------------------------------------------------------ standings
@@ -246,8 +369,17 @@ test("standings_rows shows a window around your team", async () => {
 
   const asvel = gameState("pre");
   Object.assign(asvel.attributes, { team_abbr: "ASV" });
-  const bottom = await mount({ view: "standings", standings_rows: 5 }, makeHass("pre", { game: asvel }));
-  assert.deepEqual($$(bottom, ".srow:not(.header) .pos").map(text), ["16", "17", "18", "19", "20"]);
+  const bottom = await mount(
+    { view: "standings", standings_rows: 5 },
+    makeHass("pre", { game: asvel }),
+  );
+  assert.deepEqual($$(bottom, ".srow:not(.header) .pos").map(text), [
+    "16",
+    "17",
+    "18",
+    "19",
+    "20",
+  ]);
   assert.equal(text($(bottom, ".srow.me .tn")), "ASVEL");
 });
 
@@ -255,17 +387,23 @@ test("standings_rows shows a window around your team", async () => {
 
 test("stats · team: attack, defence and league average", async () => {
   const el = await mount({ view: "stats" });
-  assert.deepEqual(
-    $$(el, ".subtabs button").map(text),
-    ["Team", "Form", "Players", "Shots"],
-  );
+  assert.deepEqual($$(el, ".subtabs button").map(text), [
+    "Team",
+    "Form",
+    "Players",
+    "Shots",
+    "Vs",
+  ]);
   // No boxes: the ranks are in the bar's labels.
   assert.equal($(el, ".facts.two"), null);
   assert.match(cardText(el), /Points per game Net \+9\.1/);
   const chart = $$(el, "svg.chart")[0];
-  assert.match(chart.getAttribute("aria-label")!, /90\.4 scored · 4th, 81\.3 allowed · 4th, league average 87\.1/);
+  assert.match(
+    chart.getAttribute("aria-label")!,
+    /90\.4 scored · 4th, 81\.3 allowed · 5th, league average 87\.1/,
+  );
   const [allowed, scored] = [...chart.querySelectorAll("text.label")];
-  assert.equal(text(allowed), "81.3 allowed · 4th");
+  assert.equal(text(allowed), "81.3 allowed · 5th");
   assert.equal(text(scored), "90.4 scored · 4th");
   // Scored is higher, so it sits on the right and its label grows to the right.
   assert.equal(allowed.getAttribute("text-anchor"), "end");
@@ -278,28 +416,35 @@ test("stats · team: every stat's league rank on a worst-to-best bar", async () 
   const rows = $$(el, ".rankbars .rb").map((n) => n.getAttribute("aria-label"));
   assert.deepEqual(rows, [
     "Points 90.4, 4th of 20",
-    "Rebounds 36.6, 10th of 20",
-    "Assists 20.6, 3rd of 20",
-    "Steals 7.4, 5th of 20",
-    "Turnovers 12.9, 9th of 20",
-    "Blocks 2.4, 14th of 20",
+    "Rebounds 36.6, 8th of 20",
+    "Assists 20.6, 2nd of 20",
+    "Steals 7.4, 3rd of 20",
+    "Turnovers 12.9, 8th of 20",
+    "Blocks 2.4, 12th of 20",
     "PIR 107, 2nd of 20",
     "2P% 60.2, 1st of 20",
-    "3P% 34, 16th of 20",
+    "3P% 34, 15th of 20",
     "FT% 76.6, 10th of 20",
     "FT attempted 19.6, 11th of 20",
     "Fouls 18.4, 1st of 20",
     "Fouls drawn 20.5, 13th of 20",
   ]);
   // 2P% is the league's best: the dot sits at the right end.
-  const dot = (i: number) => ($$(el, ".rankbars .rb .p")[i] as HTMLElement).style.left;
+  const dot = (i: number) =>
+    ($$(el, ".rankbars .rb .p")[i] as HTMLElement).style.left;
   assert.equal(dot(7), "100%");
   // Turnovers are flipped: 12.9 against a worst of 14.4 and a best of 10.5.
-  assert.equal(dot(4), `${(((12.9 - 14.4) / (10.5 - 14.4)) * 100).toFixed(1)}%`);
-  assert.deepEqual(
-    $$(el, ".rankbars .r.top").map(text),
-    ["3rd", "2nd", "1st", "1st"],
+  assert.equal(
+    dot(4),
+    `${(((12.9 - 14.4) / (10.5 - 14.4)) * 100).toFixed(1)}%`,
   );
+  assert.deepEqual($$(el, ".rankbars .r.top").map(text), [
+    "2nd",
+    "3rd",
+    "2nd",
+    "1st",
+    "1st",
+  ]);
   assert.equal(text($$(el, ".rankbars .v")[6]), "107");
   // Fouls are flipped like turnovers: the fewest in the league sits at the right end.
   assert.equal(dot(11), "100%");
@@ -314,7 +459,9 @@ test("stats · team: a team that allows more than it scores has the labels the o
     net: -6.7,
   };
   const el = await mount({ view: "stats" }, hass);
-  const [allowed, scored] = [...$$(el, "svg.chart")[0].querySelectorAll("text.label")];
+  const [allowed, scored] = [
+    ...$$(el, "svg.chart")[0].querySelectorAll("text.label"),
+  ];
   assert.equal(allowed.getAttribute("text-anchor"), "start");
   assert.equal(scored.getAttribute("text-anchor"), "end");
   assert.match(cardText(el), /Net −6\.7/);
@@ -337,7 +484,9 @@ test("stats · team: without league ranks it falls back to the season averages",
 
 async function statsTab(name: string, hass = makeHass()) {
   const el = await mount({ view: "stats" }, hass);
-  const btn = $$(el, ".subtabs button").find((b) => text(b) === name) as HTMLElement;
+  const btn = $$(el, ".subtabs button").find(
+    (b) => text(b) === name,
+  ) as HTMLElement;
   btn.click();
   await el.updateComplete;
   return el;
@@ -345,22 +494,43 @@ async function statsTab(name: string, hass = makeHass()) {
 
 test("stats · form: season form, one bar per game", async () => {
   const el = await statsTab("Form");
-  assert.equal($$(el, ".subtabs button")[1].getAttribute("aria-selected"), "true");
+  assert.equal(
+    $$(el, ".subtabs button")[1].getAttribute("aria-selected"),
+    "true",
+  );
   assert.equal($$(el, "svg.chart rect.win").length, 11);
   assert.equal($$(el, "svg.chart rect.loss").length, 3);
-  assert.deepEqual(
-    $$(el, "svg.chart text.val").map(text),
-    ["+17", "+2", "−2", "+23", "+5", "+5", "−3", "+8", "+6", "−5", "+29", "+2", "+16", "+25"],
-  );
+  assert.deepEqual($$(el, "svg.chart text.val").map(text), [
+    "+17",
+    "+2",
+    "−2",
+    "+23",
+    "+5",
+    "+5",
+    "−3",
+    "+8",
+    "+6",
+    "−5",
+    "+29",
+    "+2",
+    "+16",
+    "+25",
+  ]);
   assert.match(cardText(el), /Season form · point margin Avg \+9\.1/);
   assert.match(text($(el, ".head")), /11-3 · 1st/);
 });
 
 test("stats · form: streak, last 5, last 10, home and away", async () => {
   const el = await statsTab("Form");
-  const tiles = $$(el, ".tile").map(text);
-  const form = makeHass().states[IDS.stats].attributes.form as { margin: number; homeaway: string }[];
-  const rec = (g: typeof form) => `${g.filter((x) => x.margin > 0).length}-${g.filter((x) => x.margin < 0).length}`;
+  // One strip, no boxes.
+  assert.equal($$(el, ".tile").length, 0);
+  const tiles = $$(el, ".fstrip .fs").map(text);
+  const form = makeHass().states[IDS.stats].attributes.form as {
+    margin: number;
+    homeaway: string;
+  }[];
+  const rec = (g: typeof form) =>
+    `${g.filter((x) => x.margin > 0).length}-${g.filter((x) => x.margin < 0).length}`;
   assert.deepEqual(tiles, [
     "Streak W4",
     `Last 5 ${rec(form.slice(-5))}`,
@@ -368,8 +538,11 @@ test("stats · form: streak, last 5, last 10, home and away", async () => {
     `Home ${rec(form.filter((g) => g.homeaway === "home"))}`,
     `Away ${rec(form.filter((g) => g.homeaway !== "home"))}`,
   ]);
-  // Away games are drawn lighter, with a key under the chart.
-  assert.equal($$(el, "svg.chart rect.away").length, form.filter((g) => g.homeaway !== "home").length);
+  // Away games are outlined, with a key under the chart.
+  assert.equal(
+    $$(el, "svg.chart rect.away").length,
+    form.filter((g) => g.homeaway !== "home").length,
+  );
   assert.match(text($(el, ".legend")), /Home\s*Away/);
 });
 
@@ -378,34 +551,130 @@ test("stats · form: a losing streak and an empty season", async () => {
   const form = hass.states[IDS.stats].attributes.form as { margin: number }[];
   form.push({ ...form.at(-1)!, margin: -4 }, { ...form.at(-1)!, margin: -1 });
   const el = await statsTab("Form", hass);
-  assert.equal(text($$(el, ".tile")[0]), "Streak L2");
+  assert.equal(text($$(el, ".fstrip .fs")[0]), "Streak L2");
   const empty = makeHass();
   empty.states[IDS.stats].attributes.form = [];
   assert.match(cardText(await statsTab("Form", empty)), /No games played yet/);
 });
 
-test("stats · players: the league leaders only, with the games played in the corner", async () => {
-  const el = await statsTab("Players");
+function noRoster() {
+  const hass = makeHass();
+  hass.states[IDS.stats].attributes.roster = null;
+  return hass;
+}
+
+test("stats · players: without a roster, the league leaders as before", async () => {
+  const el = await statsTab("Players", noRoster());
   assert.equal($(el, "svg.chart"), null);
   assert.match(text($(el, ".head")), /Per game · 14 GP/);
-});
-
-test("stats · players: your players among the league leaders, with headshots", async () => {
-  const el = await statsTab("Players");
   const rows = $$(el, ".leader").map(text);
   assert.equal(rows[0], "Sasha Vezenkov PIR · League leader 23.9 1st");
-  assert.equal(rows[1], "Sasha Vezenkov Points · Leader: Nadir Hifi (PRS) 20.4 20.2 2nd");
+  assert.equal(
+    rows[1],
+    "Sasha Vezenkov Points · Leader: Nadir Hifi (PRS) 20.4 20.2 2nd",
+  );
   // No headshot in the data: initials instead.
-  assert.equal(rows[2], "CM Codi Miller-McIntyre Assists · Leader: TJ Shorts (PAM) 5.9 5.1 4th");
-  assert.match(($(el, ".leader img.head-shot") as HTMLImageElement).src, /^https:\/\/media-cdn/);
+  assert.equal(
+    rows[2],
+    "CM Codi Miller-McIntyre Assists · Leader: TJ Shorts (PAM) 5.9 5.1 4th",
+  );
+  assert.match(
+    ($(el, ".leader img.head-shot") as HTMLImageElement).src,
+    /^https:\/\/media-cdn/,
+  );
 });
 
-test("stats · players: a headshot that fails to load shows initials", async () => {
-  const el = await statsTab("Players");
+test("stats · players: a leader's headshot that fails to load shows initials", async () => {
+  const el = await statsTab("Players", noRoster());
   const img = $(el, ".leader img.head-shot") as HTMLImageElement;
   img.dispatchEvent(new Event("error"));
   await el.updateComplete;
   assert.equal(text($(el, ".leader .head-shot.fallback")), "SV");
+});
+
+const rosterRows = (el: Card) => $$(el, ".rrow:not(.rhead)");
+const rosterNames = (el: Card) =>
+  rosterRows(el).map((r) => text(r.querySelector(".rname > span")!));
+
+test("stats · players: the roster, top 8 by PIR, with the player count in the corner", async () => {
+  const el = await statsTab("Players");
+  assert.match(text($(el, ".head")), /18 players · per game/);
+  assert.deepEqual(rosterNames(el), [
+    "Sasha Vezenkov",
+    "Evan Fournier",
+    "Mbaye Ndiaye",
+    "Tyson Ward",
+    "Codi Miller-McIntyre",
+    "Donta Hall",
+    "Tyrique Jones",
+    "Nikola Milutinov",
+  ]);
+  const first = rosterRows(el)[0];
+  assert.deepEqual([...first.querySelectorAll(".rsub")].map(text), [
+    "#14 · F · GRE · 206 cm",
+    "14 GP · 27.9 min",
+  ]);
+  assert.deepEqual([...first.querySelectorAll(".rv")].map(text), [
+    "20.2",
+    "6.1",
+    "1.1",
+    "23.9",
+  ]);
+  // The sorted column is bold; the league-leader ranks sit under the name (the best two).
+  assert.ok(first.querySelectorAll(".rv")[3].classList.contains("b"));
+  assert.equal(text(first.querySelector(".rbadge")!), "PIR 1st · Points 2nd");
+  // The followed player has a star.
+  assert.ok(first.querySelector(".star"));
+  assert.equal(rosterRows(el)[1].querySelector(".star"), null);
+  assert.match(text($(el, ".rmore")), /Show all 18 players/);
+  assert.match(
+    cardText(el),
+    /Coaching staff Head coach Georgios Bartzokas Assistants Christos Pappas, Giannis Kalampokis/,
+  );
+  // The leaders list is now part of the roster.
+  assert.equal($(el, ".leader"), null);
+});
+
+test("stats · players: show all, signings tagged, players without averages last", async () => {
+  const el = await statsTab("Players");
+  ($(el, ".rmore") as HTMLButtonElement).click();
+  await el.updateComplete;
+  assert.equal(rosterRows(el).length, 18);
+  const konchar = rosterRows(el).find((r) => /John Konchar/.test(text(r)))!;
+  assert.ok(konchar.querySelector(".new"));
+  assert.match(text(konchar), /– · joined 28 Oct/);
+  assert.deepEqual([...konchar.querySelectorAll(".rv")].map(text), [
+    "–",
+    "–",
+    "–",
+    "–",
+  ]);
+  assert.equal(text($(el, ".rmore")), "Show fewer");
+});
+
+test("stats · players: tap a column to sort", async () => {
+  const el = await statsTab("Players");
+  const ast = $$(el, ".rhead button").find((b) =>
+    /AST/.test(text(b)),
+  ) as HTMLButtonElement;
+  ast.click();
+  await el.updateComplete;
+  assert.equal(ast.getAttribute("aria-pressed"), "true");
+  assert.equal(rosterNames(el)[0], "Codi Miller-McIntyre");
+  assert.equal(text(ast), "AST ▾");
+});
+
+test("stats · players: a roster headshot that fails to load shows initials", async () => {
+  const el = await statsTab("Players");
+  const img = rosterRows(el)[0].querySelector(
+    "img.head-shot",
+  ) as HTMLImageElement;
+  img.dispatchEvent(new Event("error"));
+  await el.updateComplete;
+  assert.equal(
+    text(rosterRows(el)[0].querySelector(".head-shot.fallback")!),
+    "SV",
+  );
 });
 
 test("stats · shots: season zones from 934 shots", async () => {
@@ -416,9 +685,13 @@ test("stats · shots: season zones from 934 shots", async () => {
   assert.match(table, /At the rim 171\/209 81\.8% 1\.64/);
   assert.match(table, /Above-break three 96\/299 32\.1% 0\.96/);
   const label = $(el, "svg.court.zones")!.getAttribute("aria-label")!;
-  assert.match(label, /At the rim 82%, Paint 49%, Mid-range 40%, Corner three 42%, Above-break three 32%/);
+  assert.match(
+    label,
+    /At the rim 82%, Paint 49%, Mid-range 40%, Corner three 42%, Above-break three 32%/,
+  );
   // The rim (1.64 points a shot) is shaded darker than mid-range (0.81).
-  const op = (i: number) => Number(($$(el, ".zone-table .sw")[i] as HTMLElement).style.opacity);
+  const op = (i: number) =>
+    Number(($$(el, ".zone-table .sw")[i] as HTMLElement).style.opacity);
   assert.ok(op(0) > op(2));
 });
 
@@ -438,12 +711,19 @@ test("final: score flow with the biggest leads", async () => {
     "HTA biggest +6 · 12'",
     "Final margin +25",
   ]);
-  assert.equal($$(el, "svg.chart polyline.flow")[0].getAttribute("points")!.split(" ").length, 41);
+  assert.equal(
+    $$(el, "svg.chart polyline.flow")[0].getAttribute("points")!.split(" ")
+      .length,
+    41,
+  );
 });
 
 test("live: the score flow so far", async () => {
   const el = await game("live");
-  assert.equal($(el, "svg.chart polyline.flow")!.getAttribute("points")!.split(" ").length, 26);
+  assert.equal(
+    $(el, "svg.chart polyline.flow")!.getAttribute("points")!.split(" ").length,
+    26,
+  );
   assert.match(text($$(el, ".facts .tile")[2]), /Now \+5/);
 });
 
@@ -452,7 +732,10 @@ test("final: the last game's shot chart has all 70 field goals, 38 made", async 
   assert.equal($$(el, "svg.court circle.made").length, 38);
   assert.equal($$(el, "svg.court circle.miss").length, 32);
   assert.match(text($(el, ".shot-legend")), /2P 26\/40 · 3P 12\/30/);
-  assert.match($(el, "svg.court")!.getAttribute("aria-label")!, /38 of 70 field goals/);
+  assert.match(
+    $(el, "svg.court")!.getAttribute("aria-label")!,
+    /38 of 70 field goals/,
+  );
 });
 
 test("show_shot_chart: false hides the last game's chart", async () => {
@@ -491,7 +774,10 @@ test("round: arrows step through rounds; fixtures show tip-off times", async () 
   await el.updateComplete;
   assert.match(text($(el, ".head")), /^Round 15 · fixtures 3 – 4 Dec$/);
   // Grouped under a heading per day, with only the time next to each game.
-  assert.deepEqual($$(el, ".round-day").map(text), ["Thursday 3 Dec", "Friday 4 Dec"]);
+  assert.deepEqual($$(el, ".round-day").map(text), [
+    "Thursday 3 Dec",
+    "Friday 4 Dec",
+  ]);
   assert.equal(text($(el, ".bgame.me")), "OLY ASV 21:15");
   assert.equal(($$(el, ".nav")[1] as HTMLButtonElement).disabled, true);
   for (let i = 0; i < 2; i++) {
@@ -511,8 +797,14 @@ test("stats and standings find their sensors even when renamed", async () => {
     hass.states[to] = { ...hass.states[from], entity_id: to };
     delete hass.states[from];
   }
-  assert.equal($$(await mount({ view: "standings" }, hass), ".srow:not(.header)").length, 20);
-  assert.equal($$(await mount({ view: "stats" }, hass), ".rankbars .rb").length, 13);
+  assert.equal(
+    $$(await mount({ view: "standings" }, hass), ".srow:not(.header)").length,
+    20,
+  );
+  assert.equal(
+    $$(await mount({ view: "stats" }, hass), ".rankbars .rb").length,
+    13,
+  );
   assert.equal($$(await mount({ view: "round" }, hass), ".bgame").length, 10);
 });
 
@@ -527,7 +819,10 @@ test("tabs switch between game, standings, stats and round", async () => {
 
   tabs[1].click();
   await el.updateComplete;
-  assert.equal(($$(el, ".tabs button")[1] as HTMLElement).getAttribute("aria-selected"), "true");
+  assert.equal(
+    ($$(el, ".tabs button")[1] as HTMLElement).getAttribute("aria-selected"),
+    "true",
+  );
   assert.equal($$(el, ".srow:not(.header)").length, 20);
 
   ($$(el, ".tabs button")[2] as HTMLElement).click();
@@ -541,7 +836,11 @@ test("tabs switch between game, standings, stats and round", async () => {
 
 test("show_round_tab: false hides the Round tab", async () => {
   const el = await mount({ view: "tabs", show_round_tab: false });
-  assert.deepEqual($$(el, ".tabs button").map(text), ["Game", "Standings", "Stats"]);
+  assert.deepEqual($$(el, ".tabs button").map(text), [
+    "Game",
+    "Standings",
+    "Stats",
+  ]);
 });
 
 test("a single view has no tabs", async () => {
@@ -549,13 +848,30 @@ test("a single view has no tabs", async () => {
 });
 
 test("themes set the colours on the card", async () => {
-  const style = async (config: Record<string, unknown>) => (await mount(config)).shadowRoot.querySelector("ha-card")!.getAttribute("style")!;
-  assert.match(await style({ theme: "team" }), /--elt-bg:#C62828;--elt-fg:#FFFFFF/);
-  assert.match(await style({ theme: "team", team_color: "#F2C200" }), /--elt-bg:#F2C200;--elt-fg:#111111/);
+  const style = async (config: Record<string, unknown>) =>
+    (await mount(config)).shadowRoot
+      .querySelector("ha-card")!
+      .getAttribute("style")!;
+  assert.match(
+    await style({ theme: "team" }),
+    /--elt-bg:#C62828;--elt-fg:#FFFFFF/,
+  );
+  assert.match(
+    await style({ theme: "team", team_color: "#F2C200" }),
+    /--elt-bg:#F2C200;--elt-fg:#111111/,
+  );
   assert.match(await style({ theme: "dark" }), /--elt-bg:#1C1C1C/);
   assert.match(await style({ theme: "light" }), /--elt-bg:#FFFFFF/);
-  assert.match(await style({}), /--elt-bg:var\(--ha-card-background/, "auto is the default");
-  assert.match(await style({ theme: "dark", team_color: "not a colour" }), /--elt-accent:#C62828/, "invalid colours are ignored");
+  assert.match(
+    await style({}),
+    /--elt-bg:var\(--ha-card-background/,
+    "auto is the default",
+  );
+  assert.match(
+    await style({ theme: "dark", team_color: "not a colour" }),
+    /--elt-accent:#C62828/,
+    "invalid colours are ignored",
+  );
 });
 
 test("team theme: the crest is a watermark, and disappears if it can't load", async () => {
@@ -586,7 +902,9 @@ test("a crest that fails to load falls back to the team code", async () => {
 });
 
 test("the card registers itself in the card picker", () => {
-  const entry = (window as any).customCards.find((c: any) => c.type === "euroleague-tracker-card");
+  const entry = (window as any).customCards.find(
+    (c: any) => c.type === "euroleague-tracker-card",
+  );
   assert.equal(entry.name, "EuroLeague Tracker");
   assert.equal(entry.preview, true);
 });
@@ -599,8 +917,14 @@ const post = (key: GameKey, config: Record<string, unknown> = {}) =>
 test("playoffs: round label, seeds and the series score (real 2025-26 Game 3)", async () => {
   const el = await post("po_final");
   assert.equal(text($(el, ".eyebrow")), "Playoffs · Game 3");
-  assert.deepEqual($$(el, ".team-sub").map(text), ["8th seed · Home", "1st seed · Away"]);
-  assert.match(text($(el, ".series .head")), /^OLY win the series 3-0 Best of 5$/);
+  assert.deepEqual($$(el, ".team-sub").map(text), [
+    "8th seed · Home",
+    "1st seed · Away",
+  ]);
+  assert.match(
+    text($(el, ".series .head")),
+    /^OLY win the series 3-0 Best of 5$/,
+  );
   assert.deepEqual($$(el, ".series .sg").map(text), [
     "G1 W 91-70",
     "G2 W 94-64",
@@ -615,11 +939,19 @@ test("playoffs: a series still open shows the coming games", async () => {
   const hass = makeHass("po_final", { standings: "standings_post" });
   const se = hass.states[IDS.game].attributes.series;
   se.games = se.games.slice(0, 2);
-  se.games.push({ game_number: 3, played: false, date: "2026-05-05T17:45:00+00:00" });
+  se.games.push({
+    game_number: 3,
+    played: false,
+    date: "2026-05-05T17:45:00+00:00",
+  });
   Object.assign(se, { decided: false, status: "OLY lead 2-0", game_number: 3 });
   hass.states[IDS.game].state = "PRE";
   const el = await mount({}, hass);
-  assert.deepEqual($$(el, ".series .sg").map(text).slice(2), ["G3 Tue 5 May", "G4 if needed", "G5 if needed"]);
+  assert.deepEqual($$(el, ".series .sg").map(text).slice(2), [
+    "G3 Tue 5 May",
+    "G4 if needed",
+    "G5 if needed",
+  ]);
   assert.equal(text($(el, ".series .sg.current")), "G3 Tue 5 May");
 });
 
@@ -636,10 +968,17 @@ test("Final Four: neutral venue, seeds instead of home and away, the road there"
 
 test("standings: the bracket once the regular season is over, the table one tap away", async () => {
   const el = await post("po_final", { view: "standings" });
-  assert.match(text($(el, ".head")), /EuroLeague 2025-26 · postseason Champion OLY/);
+  assert.match(
+    text($(el, ".head")),
+    /EuroLeague 2025-26 · postseason Champion OLY/,
+  );
   assert.deepEqual($$(el, ".subtabs button").map(text), ["Bracket", "Table"]);
   const boxes = $$(el, ".bbox").map(text);
-  assert.deepEqual(boxes.slice(0, 3), ["7th v 8th 7 PAN 87 8 MCO 79", "9th v 10th 9 BAR 80 10 RED 72", "for 8th place 8 MCO 79 9 BAR 70"]);
+  assert.deepEqual(boxes.slice(0, 3), [
+    "7th v 8th 7 PAN 87 8 MCO 79",
+    "9th v 10th 9 BAR 80 10 RED 72",
+    "for 8th place 8 MCO 79 9 BAR 70",
+  ]);
   assert.deepEqual(boxes.slice(3, 7), [
     "Playoff A · OLY win 3-0 1 OLY 3 8 MCO 0",
     "Playoff B · ULK win 3-1 4 ULK 3 5 ZAL 1",
@@ -658,31 +997,26 @@ test("standings: the bracket once the regular season is over, the table one tap 
   assert.equal($$(el, ".srow:not(.header)").length, 20);
 });
 
-test("standings: the playoff race with both lines in the table", async () => {
+test("standings: no race boxes, just the two lines in the table", async () => {
   const el = await mount({ view: "standings" });
-  assert.deepEqual($$(el, ".tile.race").map(text), [
-    "Playoff line 3 games clear of 7th (RED)",
-    "Play-in line 3 games clear of 11th (PRS)",
+  assert.equal($$(el, ".tile").length, 0);
+  assert.doesNotMatch(cardText(el), /Games left/);
+  assert.deepEqual($$(el, ".cutline").map(text), [
+    "Playoff line",
+    "Play-in line",
   ]);
-  assert.match(cardText(el), /Games left 24 until 18 Apr/);
-  assert.deepEqual($$(el, ".cutline").map(text), ["Playoff line", "Play-in line"]);
   assert.equal($(el, ".subtabs"), null);
-});
-
-test("standings: clinched and out-of-reach read plainly", async () => {
-  const hass = makeHass();
-  const race = hass.states[IDS.standings].attributes.playoff_race;
-  race.playoffs = { line: 6, status: "clinched", inside: true, games: 9, rival: "RED" };
-  race.play_in = { line: 10, status: "out", inside: false, games: 1.5, rival: "ZAL" };
-  const el = await mount({ view: "standings" }, hass);
-  assert.deepEqual($$(el, ".tile.race").map(text), ["Playoff line Clinched", "Play-in line 1.5 games behind 10th (ZAL)"]);
 });
 
 // ------------------------------------------------------------ compact card
 
 async function compact(key: GameKey, config: Record<string, unknown> = {}) {
   const el = document.createElement("euroleague-tracker-compact-card") as Card;
-  el.setConfig({ type: "custom:euroleague-tracker-compact-card", entity: IDS.game, ...config } as any);
+  el.setConfig({
+    type: "custom:euroleague-tracker-compact-card",
+    entity: IDS.game,
+    ...config,
+  } as any);
   el.hass = makeHass(key);
   document.body.appendChild(el);
   await el.updateComplete;
@@ -692,9 +1026,18 @@ async function compact(key: GameKey, config: Record<string, unknown> = {}) {
 test("compact: next game, live score and result on one line", async () => {
   const pre = await compact("pre");
   assert.equal($$(pre, ".crests img.c-crest").length, 2);
-  assert.equal(text($(pre, ".compact")), "OLY vs ASV Fri 4 Dec · 21:15 · Round 15 in 7 days");
-  assert.equal(text($(await compact("live"), ".compact")), "OLY 63 – 58 HTA Sasha Vezenkov: Two Pointer (11 pt) Q3 04:21");
-  assert.equal(text($(await compact("final"), ".compact")), "OLY 104 – 79 HTA Next: vs ASV, Fri 4 Dec Final · W");
+  assert.equal(
+    text($(pre, ".compact")),
+    "OLY vs ASV Fri 4 Dec · 21:15 · Round 15 in 7 days",
+  );
+  assert.equal(
+    text($(await compact("live"), ".compact")),
+    "OLY 63 – 58 HTA Sasha Vezenkov: Two Pointer (11 pt) Q3 04:21",
+  );
+  assert.equal(
+    text($(await compact("final"), ".compact")),
+    "OLY 104 – 79 HTA Next: vs ASV, Fri 4 Dec Final · W",
+  );
   assert.equal(
     text($(await compact("po_final"), ".compact")),
     "MCO 82 – 105 OLY Playoffs · Game 3 · OLY win the series 3-0 Final · W",
@@ -704,9 +1047,13 @@ test("compact: next game, live score and result on one line", async () => {
 test("compact: tapping opens the game sensor's details", async () => {
   const el = await compact("pre");
   const seen: string[] = [];
-  el.addEventListener("hass-more-info", (e: any) => seen.push(e.detail.entityId));
+  el.addEventListener("hass-more-info", (e: any) =>
+    seen.push(e.detail.entityId),
+  );
   ($(el, "ha-card") as HTMLElement).click();
-  ($(el, "ha-card") as HTMLElement).dispatchEvent(new KeyboardEvent("keydown", { key: "Enter" }));
+  ($(el, "ha-card") as HTMLElement).dispatchEvent(
+    new KeyboardEvent("keydown", { key: "Enter" }),
+  );
   assert.deepEqual(seen, [IDS.game, IDS.game]);
   assert.equal($(el, "ha-card")!.getAttribute("role"), "button");
 });
@@ -714,19 +1061,33 @@ test("compact: tapping opens the game sensor's details", async () => {
 test("compact: one row in sections, a short editor and its own picker entry", () => {
   const Compact = customElements.get("euroleague-tracker-compact-card") as any;
   const el = new Compact();
-  assert.deepEqual(el.getGridOptions(), { columns: 12, min_columns: 6, rows: 1, min_rows: 1 });
+  assert.deepEqual(el.getGridOptions(), {
+    columns: 12,
+    min_columns: 6,
+    rows: 1,
+    min_rows: 1,
+  });
   assert.deepEqual(
     Compact.getConfigForm().schema.map((s: any) => s.name),
     ["entity", "theme", "team_color"],
   );
-  assert.deepEqual(Compact.getStubConfig(makeHass()), { entity: IDS.game, theme: "auto" });
-  const entry = (window as any).customCards.find((c: any) => c.type === "euroleague-tracker-compact-card");
+  assert.deepEqual(Compact.getStubConfig(makeHass()), {
+    entity: IDS.game,
+    theme: "auto",
+  });
+  const entry = (window as any).customCards.find(
+    (c: any) => c.type === "euroleague-tracker-compact-card",
+  );
   assert.equal(entry.name, "EuroLeague Tracker (compact)");
 });
 
 test("stats · shots: while the season's shots are still being read, it says so", async () => {
   const hass = makeHass();
-  Object.assign(hass.states[IDS.stats].attributes.shot_zones, { games: 10, total_games: 14, attempts: 660 });
+  Object.assign(hass.states[IDS.stats].attributes.shot_zones, {
+    games: 10,
+    total_games: 14,
+    attempts: 660,
+  });
   const el = await statsTab("Shots", hass);
   assert.match(text($(el, ".head")), /10 of 14 games · 660 shots$/);
   hass.states[IDS.stats].attributes.shot_zones.total_games = 10;
@@ -736,7 +1097,9 @@ test("stats · shots: while the season's shots are still being read, it says so"
 
 test("round: a round on one day shows that day", async () => {
   const hass = makeHass("final");
-  const r14 = hass.states[IDS.standings].attributes.scoreboard.rounds.find((r: any) => r.round === 14);
+  const r14 = hass.states[IDS.standings].attributes.scoreboard.rounds.find(
+    (r: any) => r.round === 14,
+  );
   r14.games.forEach((g: any) => (g.date = "2026-11-25T19:15:00+00:00"));
   const el = await mount({ view: "round" }, hass);
   assert.match(text($(el, ".head")), /results 25 Nov$/);
@@ -764,7 +1127,11 @@ test("next game: the opponent's side is bold where it leads; a tie highlights ne
   const hass = makeHass("pre");
   const table = hass.states[IDS.standings].attributes.table;
   const asv = table.find((r: any) => r.code === "ASV");
-  Object.assign(asv, { last5: ["W", "W", "W", "W", "W"], away_record: "6-1", last10: "8-2" });
+  Object.assign(asv, {
+    last5: ["W", "W", "W", "W", "W"],
+    away_record: "6-1",
+    last10: "8-2",
+  });
   const el = await mount({}, hass);
   const rows = $$(el, ".compare > span");
   const cls = (i: number) => rows[i].className.replace(/\s+/g, " ").trim();
@@ -778,7 +1145,9 @@ test("next game: the opponent's side is bold where it leads; a tie highlights ne
 
 test("round: your live game shows its score and clock in place of the time", async () => {
   const hass = makeHass("live");
-  const r14 = hass.states[IDS.standings].attributes.scoreboard.rounds.find((r: any) => r.round === 14);
+  const r14 = hass.states[IDS.standings].attributes.scoreboard.rounds.find(
+    (r: any) => r.round === 14,
+  );
   const g = r14.games.find((x: any) => x.game_code === 140);
   Object.assign(g, { played: false, home_score: null, away_score: null });
   const el = await mount({ view: "round" }, hass);
@@ -793,14 +1162,22 @@ test("the next-game date keeps its own style (not the Round tab's day headings)"
 
 // ------------------------------------------------------------ v0.5.0 live details
 
-const live = (attrs: Record<string, unknown>, config: Record<string, unknown> = {}) => {
+const live = (
+  attrs: Record<string, unknown>,
+  config: Record<string, unknown> = {},
+) => {
   const g = gameState("live");
   Object.assign(g.attributes, attrs);
   return mount(config, makeHass("live", { game: g }));
 };
 
 test("the live panel shows timeouts left as dots, home team on the left", async () => {
-  const el = await live({ quarter: 3, timeouts_left: { team: 1, opponent: 3 }, quarter_fouls: { team: 2, opponent: 6 }, bonus: "team" });
+  const el = await live({
+    quarter: 3,
+    timeouts_left: { team: 1, opponent: 3 },
+    quarter_fouls: { team: 2, opponent: 6 },
+    bonus: "team",
+  });
   const [home, away] = $$(el, ".situation .tdots");
   // Three allowed in the second half.
   assert.equal(home.querySelectorAll(".tdot").length, 3);
@@ -811,15 +1188,27 @@ test("the live panel shows timeouts left as dots, home team on the left", async 
 });
 
 test("BONUS sits next to the side that shoots the free throws", async () => {
-  const el = await live({ quarter: 4, timeouts_left: { team: 2, opponent: 2 }, quarter_fouls: { team: 2, opponent: 5 }, bonus: "team" });
+  const el = await live({
+    quarter: 4,
+    timeouts_left: { team: 2, opponent: 2 },
+    quarter_fouls: { team: 2, opponent: 5 },
+    bonus: "team",
+  });
   const [left, right] = $$(el, ".situation .fl");
   assert.ok(left.querySelector(".bonus"));
   assert.equal(right.querySelector(".bonus"), null);
 });
 
 test("overtime allows one timeout", async () => {
-  const el = await live({ quarter: 5, timeouts_left: { team: 1, opponent: 0 }, quarter_fouls: { team: 1, opponent: 1 } });
-  assert.equal($$(el, ".situation .tdots")[0].querySelectorAll(".tdot").length, 1);
+  const el = await live({
+    quarter: 5,
+    timeouts_left: { team: 1, opponent: 0 },
+    quarter_fouls: { team: 1, opponent: 1 },
+  });
+  assert.equal(
+    $$(el, ".situation .tdots")[0].querySelectorAll(".tdot").length,
+    1,
+  );
   assert.match(text($(el, ".situation")), /Team fouls · OT/);
 });
 
@@ -849,7 +1238,14 @@ async function bump(el: Card, attrs: Record<string, unknown>, state?: string) {
   const cur = old.states[IDS.game];
   el.hass = {
     ...old,
-    states: { ...old.states, [IDS.game]: { ...cur, state: state ?? cur.state, attributes: { ...cur.attributes, ...attrs } } },
+    states: {
+      ...old.states,
+      [IDS.game]: {
+        ...cur,
+        state: state ?? cur.state,
+        attributes: { ...cur.attributes, ...attrs },
+      },
+    },
   };
   await el.updateComplete;
 }
@@ -893,7 +1289,9 @@ test("animations: false turns both off", async () => {
 
 test("reduced motion turns both off", async () => {
   const before = (window as any).matchMedia;
-  (window as any).matchMedia = (q: string) => ({ matches: q.includes("reduce") });
+  (window as any).matchMedia = (q: string) => ({
+    matches: q.includes("reduce"),
+  });
   try {
     const el = await live({});
     const score = el.hass.states[IDS.game].attributes.team_score;
@@ -902,4 +1300,150 @@ test("reduced motion turns both off", async () => {
   } finally {
     (window as any).matchMedia = before;
   }
+});
+
+// ------------------------------------------------------------ v0.6.0 Vs tab
+
+test("stats · vs: the last tab, opening on the next opponent", async () => {
+  const el = await statsTab("Vs");
+  assert.deepEqual($$(el, ".subtabs button").map(text), [
+    "Team",
+    "Form",
+    "Players",
+    "Shots",
+    "Vs",
+  ]);
+  // The final is on screen, so the next opponent is the following game's: ASVEL.
+  assert.match(text($(el, ".vs-pick .vs-name")), /^ASVEL/);
+  assert.equal(text($(el, ".vs-side .vs-sub")), "1st · 11-3");
+});
+
+test("stats · vs: mirrored rows with fixed rank columns and the better side in bold", async () => {
+  const el = await statsTab("Vs");
+  const grid = $$(el, ".vs-grid")[1];
+  // Five cells a row: value, rank, label, rank, value.
+  assert.equal(grid.children.length, 13 * 5);
+  const row = (i: number) =>
+    [...grid.children].slice(i * 5, i * 5 + 5).map(text);
+  assert.deepEqual(row(0), ["90.4", "4th", "Points", "8th", "87.6"]);
+  assert.deepEqual(row(2), ["20.6", "2nd", "Assists", "1st", "21.4"]);
+  assert.deepEqual(row(6), ["107", "2nd", "PIR", "14th", "93"]);
+  const bold = (i: number) =>
+    [...grid.children]
+      .slice(i * 5, i * 5 + 5)
+      .filter((c) => c.classList.contains("b"))
+      .map(text);
+  assert.deepEqual(bold(0), ["90.4"]);
+  assert.deepEqual(bold(2), ["21.4"]);
+  // Fewer fouls is better: Olympiacos's 18.4 is bold.
+  assert.deepEqual(bold(11), ["18.4"]);
+  assert.match(cardText(el), /Ahead: OLY 10 · ASV 3/);
+});
+
+test("stats · vs: points per game, with fewer allowed counting as better", async () => {
+  const el = await statsTab("Vs");
+  const grid = $$(el, ".vs-grid")[0];
+  const cells = [...grid.children].map(text);
+  assert.deepEqual(cells.slice(0, 5), ["90.4", "4th", "Scored", "8th", "87.6"]);
+  assert.deepEqual(cells.slice(5, 10), [
+    "81.3",
+    "5th",
+    "Allowed",
+    "20th",
+    "95.9",
+  ]);
+  assert.deepEqual([cells[10], cells[12], cells[14]], ["+9.1", "Net", "−8.3"]);
+  assert.ok(grid.children[5].classList.contains("b"));
+});
+
+test("stats · vs: pick any club from the list", async () => {
+  const el = await statsTab("Vs");
+  const picker = $(el, "button.vs-side") as HTMLButtonElement;
+  assert.equal(picker.getAttribute("aria-expanded"), "false");
+  picker.click();
+  await el.updateComplete;
+  assert.equal(picker.getAttribute("aria-expanded"), "true");
+  const options = $$(el, '.vs-list [role="option"]');
+  // The next opponent first, then the 19 other clubs by table position.
+  assert.equal(options.length, 1 + 19);
+  assert.match(text($(el, ".vs-list")), /Next opponent\s*ASVEL/);
+  assert.ok(!$$(el, ".vs-list .nm").map(text).includes("Olympiacos"));
+  const real = options.find(
+    (o) => text(o.querySelector(".nm")!) === "Real Madrid",
+  ) as HTMLButtonElement;
+  real.click();
+  await el.updateComplete;
+  assert.equal($(el, ".vs-list"), null);
+  assert.match(text($(el, ".vs-pick .vs-name")), /^Real Madrid/);
+  assert.deepEqual([...$$(el, ".vs-grid")[1].children].slice(0, 5).map(text), [
+    "90.4",
+    "4th",
+    "Points",
+    "1st",
+    "96.1",
+  ]);
+  // The choice stays when switching tabs and back.
+  ($$(el, ".subtabs button")[0] as HTMLButtonElement).click();
+  await el.updateComplete;
+  ($$(el, ".subtabs button")[4] as HTMLButtonElement).click();
+  await el.updateComplete;
+  assert.match(text($(el, ".vs-pick .vs-name")), /^Real Madrid/);
+});
+
+test("stats · vs: Escape and a tap outside close the list", async () => {
+  const el = await statsTab("Vs");
+  ($(el, "button.vs-side") as HTMLButtonElement).click();
+  await el.updateComplete;
+  $(el, ".vs-list")!.dispatchEvent(
+    new KeyboardEvent("keydown", { key: "Escape", bubbles: true }),
+  );
+  await el.updateComplete;
+  assert.equal($(el, ".vs-list"), null);
+  ($(el, "button.vs-side") as HTMLButtonElement).click();
+  await el.updateComplete;
+  ($(el, ".vs-scrim") as HTMLElement).click();
+  await el.updateComplete;
+  assert.equal($(el, ".vs-list"), null);
+});
+
+test("stats · vs: before the game, the game's own opponent; without the table, a message", async () => {
+  const pre = makeHass("pre");
+  const el = await statsTab("Vs", pre);
+  assert.match(text($(el, ".vs-pick .vs-name")), /^ASVEL/);
+  const empty = makeHass();
+  empty.states[IDS.stats].attributes.league_table = null;
+  assert.match(
+    cardText(await statsTab("Vs", empty)),
+    /The league table isn't available yet/,
+  );
+});
+
+test("stats · form: ten games fill the width, the rest scroll in from the left", async () => {
+  const el = await statsTab("Form");
+  const form = makeHass().states[IDS.stats].attributes.form as unknown[];
+  const box = $(el, ".fscroll") as HTMLElement;
+  const svgEl = box.querySelector("svg.chart") as SVGElement;
+  // 14 games, 10 shown: the chart is 140% of the visible width.
+  assert.equal(
+    svgEl.getAttribute("style"),
+    `width:${((form.length / 10) * 100).toFixed(2)}%`,
+  );
+  assert.equal(svgEl.querySelectorAll("rect").length, form.length);
+  // Every bar has its margin and opponent.
+  assert.equal(svgEl.querySelectorAll("text.axis").length, form.length);
+  assert.ok(box.classList.contains("more"));
+  assert.equal(text($(el, ".legend .earlier")), "‹ 4 earlier · swipe");
+});
+
+test("stats · form: ten games or fewer don't scroll", async () => {
+  const hass = makeHass();
+  const at = hass.states[IDS.stats].attributes;
+  at.form = (at.form as unknown[]).slice(-8);
+  const el = await statsTab("Form", hass);
+  assert.equal(
+    ($(el, ".fscroll svg") as SVGElement).getAttribute("style"),
+    "width:100.00%",
+  );
+  assert.ok(!$(el, ".fscroll")!.classList.contains("more"));
+  assert.equal($(el, ".legend .earlier"), null);
 });

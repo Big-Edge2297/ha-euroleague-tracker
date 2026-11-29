@@ -25,6 +25,7 @@ from .const import (
     CONF_COMPETITION,
     CONF_EVENT_DELAY,
     CONF_FETCH_LEADERS,
+    CONF_FOLLOWED,
     CONF_LIVE_INTERVAL,
     CONF_POST_GAME_HOURS,
     CONF_TEAM_CODE,
@@ -114,7 +115,26 @@ class EuroLeagueTrackerConfigFlow(ConfigFlow, domain=DOMAIN):
 
 
 class EuroLeagueTrackerOptionsFlow(OptionsFlow):
-    """Polling and data options."""
+    """Polling and data options, and the players to follow."""
+
+    def _roster_options(self, current: list[str]) -> list[SelectOptionDict]:
+        """The club's players (from the last update), plus any followed player who has left."""
+        coordinator = getattr(self.config_entry, "runtime_data", None)
+        data = getattr(coordinator, "data", None)
+        players = (getattr(data, "roster", None) or {}).get("players", [])
+        options = [
+            SelectOptionDict(
+                value=p["code"], label=f"#{p['number']} {p['name']}" if p.get("number") else p["name"]
+            )
+            for p in sorted(players, key=lambda p: p["name"])
+        ]
+        known = {o["value"] for o in options}
+        options += [
+            SelectOptionDict(value=c, label=f"{c} (no longer on the roster)")
+            for c in current
+            if c not in known
+        ]
+        return options
 
     async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         if user_input is not None:
@@ -149,4 +169,13 @@ class EuroLeagueTrackerOptionsFlow(OptionsFlow):
                 ): BooleanSelector(),
             }
         )
+        players = self._roster_options(opts.get(CONF_FOLLOWED, []))
+        if players:
+            schema = schema.extend(
+                {
+                    vol.Optional(CONF_FOLLOWED, default=list(opts.get(CONF_FOLLOWED, []))): SelectSelector(
+                        SelectSelectorConfig(options=players, multiple=True, mode=SelectSelectorMode.DROPDOWN)
+                    )
+                }
+            )
         return self.async_show_form(step_id="init", data_schema=schema)

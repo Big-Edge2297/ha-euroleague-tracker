@@ -38,6 +38,7 @@ async def async_setup_entry(
             StandingsSensor(coordinator),
             StatsSensor(coordinator),
             *(SimpleSensor(coordinator, description) for description in SIMPLE_SENSORS),
+            *(PlayerSensor(coordinator, code) for code in coordinator.followed),
         ]
     )
 
@@ -151,6 +152,8 @@ class StatsSensor(_Base):
             "league_leaders",
             "league_ranks",
             "attack_defence",
+            "league_table",
+            "roster",
             "form",
             "shot_zones",
         }
@@ -176,6 +179,8 @@ class StatsSensor(_Base):
             "league_leaders": data.leaders.get("league", {}),
             "league_ranks": data.league_ranks,
             "attack_defence": data.attack_defence,
+            "league_table": data.league_table or None,
+            "roster": _roster_with_followed(data.roster, self.coordinator.followed),
             "form": data.form,
             "shot_zones": data.shot_zones,
         }
@@ -312,3 +317,60 @@ class SimpleSensor(_Base):
         fn = self.entity_description.attrs_fn
         data = self.coordinator.data
         return fn(data, self.coordinator.team_code) if fn and data else None
+
+
+def _roster_with_followed(roster: dict[str, Any], followed: list[str]) -> dict[str, Any] | None:
+    """The roster, with the players picked in the options marked (the card stars them)."""
+    if not roster:
+        return None
+    return {**roster, "players": [{**p, "followed": p["code"] in followed} for p in roster["players"]]}
+
+
+def followed_player(coordinator: EuroLeagueCoordinator, code: str) -> dict[str, Any] | None:
+    """A followed player's roster entry, or None once they've left the club."""
+    data = coordinator.data
+    players = (data.roster or {}).get("players", []) if data else []
+    return next((p for p in players if p["code"] == code), None)
+
+
+class PlayerSensor(_Base):
+    """A followed player: points in their latest game (live during it), and their season."""
+
+    _attr_icon = "mdi:account"
+    _attr_native_unit_of_measurement = "pts"
+    _unrecorded_attributes = frozenset({"season", "headshot", "number", "position", "country", "height"})
+
+    def __init__(self, coordinator: EuroLeagueCoordinator, code: str) -> None:
+        super().__init__(coordinator, f"player_{code}")
+        self._code = code
+        # One translated name for every followed player, with theirs filled in.
+        self._attr_translation_key = "player"
+        player = followed_player(coordinator, code)
+        self._attr_translation_placeholders = {"player": player["name"] if player else code}
+
+    @property
+    def native_value(self) -> int | None:
+        line = self.coordinator.player_lines.get(self._code)
+        return line["points"] if line else None
+
+    @property
+    def entity_picture(self) -> str | None:
+        player = followed_player(self.coordinator, self._code)
+        return player.get("headshot") if player else None
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        player = followed_player(self.coordinator, self._code) or {}
+        line = self.coordinator.player_lines.get(self._code)
+        return {
+            "player_code": self._code,
+            "name": player.get("name"),
+            "number": player.get("number"),
+            "position": player.get("position"),
+            "country": player.get("country"),
+            "height": player.get("height"),
+            "headshot": player.get("headshot"),
+            "on_roster": bool(player),
+            "game": {k: v for k, v in line.items() if k not in ("code", "name")} if line else None,
+            "season": player.get("stats"),
+        }

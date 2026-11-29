@@ -17,8 +17,10 @@ from __future__ import annotations
 from datetime import UTC, datetime, timedelta
 import re
 from typing import Any
+from urllib.parse import urlsplit
 
 from .const import (
+    IMAGE_HOSTS,
     PLAY_IN_SPOTS,
     PLAYOFF_SPOTS,
     SHORT_NAMES,
@@ -467,6 +469,7 @@ def scoring_plays(pbp: dict[str, Any], team_code: str) -> list[dict[str, Any]]:
                 "type": SCORING_KIND[ptype],
                 "points": SCORING_POINTS[ptype],
                 "player": pretty_name(row.get("PLAYER")) or None,
+                "player_code": player_code(row.get("PLAYER_ID")),
                 "team_score": a if team_is_a else b,
                 "opponent_score": b if team_is_a else a,
             }
@@ -898,7 +901,7 @@ def _rows_of(payload: Any) -> list[dict[str, Any]]:
     if isinstance(payload, list):
         return payload
     if isinstance(payload, dict):
-        for key in ("teams", "data", "rows"):
+        for key in ("teams", "players", "data", "rows"):
             if isinstance(payload.get(key), list):
                 return payload[key]
     return []
@@ -936,11 +939,8 @@ def parse_league_ranks(payload: Any, team_code: str) -> dict[str, dict[str, Any]
     return out
 
 
-def attack_defence(all_games: list[dict[str, Any]], team_code: str) -> dict[str, Any] | None:
-    """Points scored and allowed per game, ranked against every club.
-
-    Worked out from the schedule so overtime counts (the standings leave it out).
-    """
+def _points_per_game(all_games: list[dict[str, Any]]) -> dict[str, tuple[float, float]]:
+    """Every club's points scored and allowed per game, from the schedule (overtime counts)."""
     totals: dict[str, list[int]] = {}
     for game in all_games:
         if not game.get("played"):
@@ -951,13 +951,23 @@ def attack_defence(all_games: list[dict[str, Any]], team_code: str) -> dict[str,
             continue
         for side, scored, allowed in ((local, ls, rs), (road, rs, ls)):
             code = clean_code(club_of(side).get("code"))
+            if not code:
+                continue
             t = totals.setdefault(code, [0, 0, 0])
             t[0] += scored
             t[1] += allowed
             t[2] += 1
-    if team_code not in totals or len(totals) < 2:
+    return {c: (s / n, a / n) for c, (s, a, n) in totals.items() if n}
+
+
+def attack_defence(all_games: list[dict[str, Any]], team_code: str) -> dict[str, Any] | None:
+    """Points scored and allowed per game, ranked against every club.
+
+    Worked out from the schedule so overtime counts (the standings leave it out).
+    """
+    avg = _points_per_game(all_games)
+    if team_code not in avg or len(avg) < 2:
         return None
-    avg = {c: (s / n, a / n) for c, (s, a, n) in totals.items() if n}
     scored, allowed = avg[team_code]
     league = sum(s for s, _ in avg.values()) / len(avg)
     return {
@@ -968,6 +978,35 @@ def attack_defence(all_games: list[dict[str, Any]], team_code: str) -> dict[str,
         "allowed_rank": 1 + sum(1 for _, a in avg.values() if a < allowed),
         "league_average": round(league, 1),
         "teams": len(avg),
+    }
+
+
+def league_table(payload: Any, all_games: list[dict[str, Any]]) -> dict[str, Any]:
+    """Every club's season averages, for the card's Vs tab.
+
+    Only the numbers: the card works out each rank, and takes the names, crests
+    and positions from the standings sensor. Points scored and allowed come from
+    the schedule, like attack_defence.
+    """
+    clubs: dict[str, dict[str, float]] = {}
+    for row in _rows_of(payload):
+        code = clean_code((row.get("team") or {}).get("code") or row.get("teamCode"))
+        if not code:
+            continue
+        values = {}
+        for key, (field_name, _) in RANK_STATS.items():
+            value = _num(row.get(field_name))
+            if value is not None:
+                values[key] = round(value, 1)
+        if values:
+            clubs[code] = values
+    for code, (scored, allowed) in _points_per_game(all_games).items():
+        clubs.setdefault(code, {}).update(scored=round(scored, 1), allowed=round(allowed, 1))
+    if len(clubs) < 2:
+        return {}
+    return {
+        "clubs": clubs,
+        "lower_is_better": [key for key, (_, lower) in RANK_STATS.items() if lower] + ["allowed"],
     }
 
 
@@ -1652,6 +1691,54 @@ def is_close(
 MILESTONES = (("30_points", 30), ("20_points", 20))
 
 
+CODE_RE_ROSTER = re.compile(r"^[A-Z0-9]{1,12}$")
+
+
+def image_allowed(url: Any) -> bool:
+    """Only https images from the EuroLeague image hosts."""
+    if not isinstance(url, str):
+        return False
+    parts = urlsplit(url)
+    return parts.scheme == "https" and parts.hostname in IMAGE_HOSTS
+
+
+def player_code(raw: Any) -> str | None:
+    """'P003469   ' (play-by-play, box score) -> '003469' (the roster's code)."""
+    code = clean_code(raw)
+    if code.startswith("P") and code[1:].isdigit():
+        code = code[1:]
+    return code if CODE_RE_ROSTER.match(code) else None
+
+
+def player_lines(box: dict[str, Any] | None, team_code: str) -> list[dict[str, Any]]:
+    """Each of your players' line in this game's box score (players who didn't play are left out)."""
+    if not box:
+        return []
+    team_code = clean_code(team_code)
+    out = []
+    for block in box.get("Stats") or []:
+        players = block.get("PlayersStats") or []
+        if not players or clean_code(players[0].get("Team")) != team_code:
+            continue
+        for p in players:
+            if p.get("Minutes") in (None, "", "DNP"):
+                continue
+            out.append(
+                {
+                    "code": player_code(p.get("Player_ID")),
+                    "name": pretty_name(p.get("Player")),
+                    "minutes": str(p.get("Minutes")).strip(),
+                    "points": to_int(p.get("Points")) or 0,
+                    "rebounds": to_int(p.get("TotalRebounds")) or 0,
+                    "assists": to_int(p.get("Assistances")) or 0,
+                    "steals": to_int(p.get("Steals")) or 0,
+                    "blocks": to_int(p.get("BlocksFavour")) or 0,
+                    "pir": to_int(p.get("Valuation")) or 0,
+                }
+            )
+    return out
+
+
 def player_milestones(box: dict[str, Any] | None, team_code: str) -> list[dict[str, Any]]:
     """Milestones your players have reached in this game: 20 and 30 points, double- and triple-doubles."""
     if not box:
@@ -1666,6 +1753,7 @@ def player_milestones(box: dict[str, Any] | None, team_code: str) -> list[dict[s
             if p.get("Minutes") in (None, "DNP"):
                 continue
             name = pretty_name(p.get("Player"))
+            pcode = player_code(p.get("Player_ID"))
             stats = {
                 "points": to_int(p.get("Points")) or 0,
                 "rebounds": to_int(p.get("TotalRebounds")) or 0,
@@ -1675,10 +1763,108 @@ def player_milestones(box: dict[str, Any] | None, team_code: str) -> list[dict[s
             }
             for kind, need in MILESTONES:
                 if stats["points"] >= need:
-                    out.append({"player": name, "kind": kind, **stats})
+                    out.append({"player": name, "player_code": pcode, "kind": kind, **stats})
             tens = sum(1 for v in stats.values() if v >= 10)
             if tens >= 3:
-                out.append({"player": name, "kind": "triple_double", **stats})
+                out.append({"player": name, "player_code": pcode, "kind": "triple_double", **stats})
             elif tens >= 2:
-                out.append({"player": name, "kind": "double_double", **stats})
+                out.append({"player": name, "player_code": pcode, "kind": "double_double", **stats})
     return out
+
+
+# ------------------------------------------------------------------ roster
+
+PLAYER_TYPE = "J"
+HEAD_COACH_TYPE = "E"
+ASSISTANT_TYPE = "A"
+POSITIONS = {1: "Guard", 2: "Forward", 3: "Center"}
+
+
+def _player_averages(payload: Any, team_code: str) -> dict[str, dict[str, Any]]:
+    """Season averages for one club's players, by player code, from the league-wide table."""
+    out: dict[str, dict[str, Any]] = {}
+    for row in _rows_of(payload):
+        player = row.get("player") or {}
+        if clean_code((player.get("team") or {}).get("code")) != team_code:
+            continue
+        code = clean_code(player.get("code"))
+        if not code:
+            continue
+        gp = to_int(row.get("gamesPlayed"))
+
+        def r(key: str, row: dict[str, Any] = row) -> float | None:
+            value = _num(row.get(key))
+            return round(value, 1) if value is not None else None
+
+        out[code] = {
+            "games": gp or 0,
+            "minutes": r("minutesPlayed"),
+            "points": r("pointsScored"),
+            "rebounds": r("totalRebounds"),
+            "assists": r("assists"),
+            "steals": r("steals"),
+            "blocks": r("blocks"),
+            "pir": r("pir"),
+        }
+    return out
+
+
+def parse_roster(
+    people: Any,
+    player_stats: Any,
+    team_code: str,
+    first_game: datetime | None,
+    now: datetime | None = None,
+) -> dict[str, Any]:
+    """The club's players with season averages, and the coaching staff.
+
+    A player who joined after the season's first game is marked with the date
+    (a mid-season signing); one whose contract ended before now is left out.
+    """
+    now = now or datetime.now(UTC)
+    averages = _player_averages(player_stats, team_code)
+    players, coaches, assistants = [], [], []
+    for entry in people if isinstance(people, list) else _rows_of(people):
+        if not isinstance(entry, dict) or entry.get("active") is False:
+            continue
+        end = parse_dt(entry.get("endDate"))
+        if end and end < now:
+            continue
+        person = entry.get("person") or {}
+        kind = str(entry.get("type") or "").upper()
+        name = pretty_name(person.get("name"))
+        if not name:
+            continue
+        if kind == HEAD_COACH_TYPE:
+            coaches.append(name)
+            continue
+        if kind == ASSISTANT_TYPE:
+            assistants.append(name)
+            continue
+        if kind != PLAYER_TYPE:
+            continue
+        code = clean_code(person.get("code"))
+        if not CODE_RE_ROSTER.match(code):
+            continue
+        start = parse_dt(entry.get("startDate"))
+        joined = start.date().isoformat() if start and first_game and start > first_game else None
+        height = to_int(person.get("height"))
+        headshot = (entry.get("images") or {}).get("headshot")
+        players.append(
+            {
+                "code": code,
+                "name": name,
+                "number": str(entry.get("dorsal") or "").strip() or None,
+                "position": entry.get("positionName") or POSITIONS.get(to_int(entry.get("position")) or 0),
+                "country": (person.get("country") or {}).get("code") or None,
+                "height": height if height else None,
+                "headshot": headshot if image_allowed(headshot) else None,
+                "joined": joined,
+                **({"stats": averages[code]} if code in averages else {}),
+            }
+        )
+    # Best first by PIR, then the players without averages by number.
+    players.sort(key=lambda p: (-(p.get("stats", {}).get("pir") or -999), to_int(p["number"]) or 999))
+    if not players:
+        return {}
+    return {"players": players, "head_coach": coaches[0] if coaches else None, "assistants": assistants}

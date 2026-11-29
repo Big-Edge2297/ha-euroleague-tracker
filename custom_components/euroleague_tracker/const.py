@@ -19,6 +19,7 @@ CONF_LIVE_INTERVAL: Final = "live_interval"
 CONF_FETCH_LEADERS: Final = "fetch_leaders"
 CONF_POST_GAME_HOURS: Final = "post_game_hours"
 CONF_EVENT_DELAY: Final = "event_delay"
+CONF_FOLLOWED: Final = "followed_players"
 
 COMPETITIONS: Final = {"E": "EuroLeague", "U": "EuroCup"}
 
@@ -41,6 +42,7 @@ CACHE_ROUNDS: Final = timedelta(hours=12)
 CACHE_STANDINGS: Final = timedelta(minutes=30)
 CACHE_TEAM_STATS: Final = timedelta(hours=2)
 CACHE_LEADERS: Final = timedelta(hours=12)
+CACHE_ROSTER: Final = timedelta(hours=6)
 
 # Season shot zones: finished games' shots fetched per update (once each).
 ZONE_FETCHES_PER_UPDATE: Final = 10
@@ -102,3 +104,6 @@ TEAM_COLORS: Final = {
     "VIR": "#222222",
     "ZAL": "#006A44",
 }
+
+# The only hosts the EuroLeague serves crests and headshots from.
+IMAGE_HOSTS: Final = ("media-cdn.incrowdsports.com", "media-cdn.cortextech.io")
