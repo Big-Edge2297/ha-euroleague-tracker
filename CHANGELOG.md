@@ -1,5 +1,13 @@
 # Changelog
 
+## v0.7.1 (2026-11-29)
+
+### Fixes
+- The countdown counts calendar days in your Home Assistant time zone, so it no longer flips from "in 6 days" to "in 5 days" around midday. It says "tomorrow" the day before, hours on the day and minutes in the last hour, and the card keeps it up to date between refreshes.
+- With three teams on a phone, each chip puts the tip-off time on its own line, so it isn't cut off.
+- Black and dark navy club colours (Paris, Partizan, Virtus, Efes, Dubai and others) are now visible on dark Home Assistant themes with the card's `auto` theme too: the chip underline, the stats dots and the top-3 ranks are lightened until they stand out. Yellow or white colours are darkened on light themes.
+- In the Vs tab, a long club name (Panathinaikos) no longer runs out of its box: the crests and names are a little smaller on phones, and a name that still doesn't fit ends in "…" with the ▾ kept.
+
 ## v0.7.0 (2026-11-29)
 
 ### Several teams in one card

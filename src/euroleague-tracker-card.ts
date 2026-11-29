@@ -7,7 +7,13 @@ import {
   type TemplateResult,
 } from "lit";
 
-import { ordinalSuffix, seasonLabel, signed, titleCase } from "./format";
+import {
+  kickoffIn,
+  ordinalSuffix,
+  seasonLabel,
+  signed,
+  titleCase,
+} from "./format";
 import { styles } from "./styles";
 import { themeVars, type ThemeName } from "./theme";
 
@@ -143,6 +149,7 @@ export class EuroLeagueTrackerCard extends LitElement {
   /** The club picked on the Vs tab; null = the next opponent. Kept while the card is open. */
   private _vsCode: string | null = null;
   private _vsOpen = false;
+  private _tick?: number;
   private _rosterSort: RosterSort = "pir";
   private _rosterAll = false;
   /** The team picked from the chips; null = the card picks (live first, then the next to play). */
@@ -349,6 +356,7 @@ export class EuroLeagueTrackerCard extends LitElement {
 
   disconnectedCallback(): void {
     super.disconnectedCallback();
+    clearTimeout(this._tick);
     clearTimeout(this._pulseTimer);
     clearTimeout(this._confettiTimer);
   }
@@ -460,6 +468,19 @@ export class EuroLeagueTrackerCard extends LitElement {
     };
   }
 
+  /** Worked out here, so it moves on between the integration's refreshes. */
+  private _kickoffIn(a: Attrs): string {
+    if (!a.date) return a.kickoff_in ?? "";
+    const now = new Date();
+    // Within the last hour the minutes count down, so look again in a minute.
+    const left = Date.parse(a.date) - now.getTime();
+    clearTimeout(this._tick);
+    if (left > 0 && left < 3_600_000 && this.isConnected) {
+      this._tick = window.setTimeout(() => this.requestUpdate(), 60_000);
+    }
+    return kickoffIn(a.date, now, this._locale().tz) || (a.kickoff_in ?? "");
+  }
+
   private _fmtDay(iso: string): string {
     const { lang, tz } = this._locale();
     return new Intl.DateTimeFormat(lang, {
@@ -526,7 +547,11 @@ export class EuroLeagueTrackerCard extends LitElement {
     }
     const a: Attrs = game.attributes ?? {};
     const theme = (this._config.theme ?? "auto") as ThemeName;
-    const vars = themeVars(theme, this._teamColor(a));
+    const vars = themeVars(
+      theme,
+      this._teamColor(a),
+      this.hass?.themes?.darkMode,
+    );
     const style = Object.entries(vars)
       .map(([k, v]) => `${k}:${v}`)
       .join(";");
@@ -624,7 +649,11 @@ export class EuroLeagueTrackerCard extends LitElement {
       }
       return ["No game", false];
     };
-    return html`<div class="teams" role="tablist" aria-label="Teams">
+    return html`<div
+      class="teams n${teams.length}"
+      role="tablist"
+      aria-label="Teams"
+    >
       ${teams.map((id) => {
         const st = this._state(id);
         const a: Attrs = st?.attributes ?? {};
@@ -712,7 +741,7 @@ export class EuroLeagueTrackerCard extends LitElement {
         >${a.clock ?? "Final"} · ${won ? "W" : "L"}</span
       >`;
     } else {
-      pill = html`<span class="pill countdown">${a.kickoff_in ?? ""}</span>`;
+      pill = html`<span class="pill countdown">${this._kickoffIn(a)}</span>`;
     }
 
     return html`
@@ -1062,7 +1091,7 @@ export class EuroLeagueTrackerCard extends LitElement {
       ]
         .filter(Boolean)
         .join(" · ");
-      pill = html`<span class="pill countdown">${a.kickoff_in ?? ""}</span>`;
+      pill = html`<span class="pill countdown">${this._kickoffIn(a)}</span>`;
     } else {
       const l = left.score ?? 0;
       const r = right.score ?? 0;
@@ -1912,7 +1941,8 @@ export class EuroLeagueTrackerCard extends LitElement {
           >
             <div>
               <div class="vs-name">
-                ${name(opp)} <span aria-hidden="true">▾</span>
+                <span class="nm">${name(opp)}</span
+                ><span class="caret" aria-hidden="true">▾</span>
               </div>
               <div class="vs-sub">${sub(opp)}</div>
             </div>

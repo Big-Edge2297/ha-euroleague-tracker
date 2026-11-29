@@ -15,6 +15,7 @@ from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.helpers.event import async_call_later
 from homeassistant.helpers.storage import Store
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
+from homeassistant.util import dt as dt_util
 
 from . import parser
 from .api import EuroLeagueApi, EuroLeagueApiError, EuroLeagueAuthError
@@ -273,6 +274,7 @@ class EuroLeagueCoordinator(DataUpdateCoordinator[TrackerData]):
             competition_name=comp_name,
             season_code=season_code,
             now=now,
+            tz=dt_util.get_default_time_zone(),
             header=header,
             box=box,
             pbp=pbp,

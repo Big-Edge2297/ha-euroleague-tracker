@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import copy
 from datetime import UTC, datetime
+from zoneinfo import ZoneInfo
 
 from custom_components.euroleague_tracker import parser
 from custom_components.euroleague_tracker.const import FORMATS, STATE_IN, STATE_POST, STATE_PRE
@@ -315,6 +316,19 @@ def test_humanize():
     assert parser.humanize_delta(datetime(2026, 11, 27, 18, tzinfo=UTC), now) == "in 3 hours"
     assert parser.humanize_delta(datetime(2026, 11, 27, 14, tzinfo=UTC), now) == "an hour ago"
     assert parser.humanize_delta(datetime(2026, 11, 27, 15, 30, tzinfo=UTC), now) == "in 30 minutes"
+
+
+def test_countdown_counts_calendar_days_in_the_home_assistant_time_zone():
+    """Fri 21:15 in Nicosia says 'in 5 days' all Sunday, not 6 in the morning."""
+    tz = ZoneInfo("Asia/Nicosia")
+    tip = datetime(2026, 12, 4, 19, 15, tzinfo=UTC)
+    for hour in (6, 10, 13, 21):  # UTC; 08:00 to 23:00 in Nicosia
+        now = datetime(2026, 11, 29, hour, tzinfo=UTC)
+        assert parser.humanize_delta(tip, now, tz) == "in 5 days"
+    assert parser.humanize_delta(tip, datetime(2026, 11, 29, 22, 1, tzinfo=UTC), tz) == "in 4 days"
+    assert parser.humanize_delta(tip, datetime(2026, 12, 3, 8, tzinfo=UTC), tz) == "tomorrow"
+    assert parser.humanize_delta(tip, datetime(2026, 12, 4, 5, tzinfo=UTC), tz) == "today"
+    assert parser.humanize_delta(tip, datetime(2026, 12, 4, 16, 15, tzinfo=UTC), tz) == "in 3 hours"
 
 
 # ---------------------------------------------------------------- v0.3.0

@@ -43,6 +43,9 @@ def main() -> None:
             errors: list[str] = []
             page.on("pageerror", lambda e: errors.append(str(e)))
             page.on("console", lambda m: errors.append(m.text) if m.type == "error" else None)
+            # The card works out the countdown itself: show it as of the moment the
+            # demo states were made, so the screenshots don't change day to day.
+            page.clock.set_fixed_time("2026-11-27T15:00:00Z")
             page.goto(f"http://127.0.0.1:{port}/scripts/harness/index.html")
             page.wait_for_selector("body[data-ready='1']", timeout=20000)
             shots = page.locator(".shot")

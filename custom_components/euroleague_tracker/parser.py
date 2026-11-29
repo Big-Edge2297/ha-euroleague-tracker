@@ -15,7 +15,7 @@ API quirks handled here (all observed on the live API, Nov 2026):
 from __future__ import annotations
 
 from collections.abc import Iterator
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime, timedelta, tzinfo
 import re
 from typing import Any
 from urllib.parse import urlsplit
@@ -138,11 +138,20 @@ def ordinal(n: int | None) -> str | None:
     return f"{n}{suffix}"
 
 
-def humanize_delta(target: datetime, now: datetime) -> str:
-    """'in 7 days', 'in 3 hours', '2 hours ago' (like teamtracker's kickoff_in)."""
+def humanize_delta(target: datetime, now: datetime, tz: tzinfo | None = None) -> str:
+    """'in 3 hours', 'tomorrow', 'in 5 days', '2 hours ago'.
+
+    Days ahead are calendar days in ``tz`` (Home Assistant's time zone), so the
+    text stays the same all day rather than flipping at the half-day mark.
+    """
     delta = target - now
-    future = delta.total_seconds() >= 0
     secs = abs(delta.total_seconds())
+    if delta.total_seconds() >= 0 and secs >= 12 * 3600:
+        zone = tz or now.tzinfo or UTC
+        days = (target.astimezone(zone).date() - now.astimezone(zone).date()).days
+        if days <= 0:
+            return "today"
+        return "tomorrow" if days == 1 else f"in {days} days"
     if secs < 90:
         text = "a minute"
     elif secs < 3600:
@@ -153,7 +162,7 @@ def humanize_delta(target: datetime, now: datetime) -> str:
     else:
         days = round(secs / 86400)
         text = "a day" if days == 1 else f"{days} days"
-    return f"in {text}" if future else f"{text} ago"
+    return f"in {text}" if delta.total_seconds() >= 0 else f"{text} ago"
 
 
 def team_color(code: str) -> str | None:
@@ -680,6 +689,7 @@ def build_game_attributes(
     prev_game: dict[str, Any] | None = None,
     next_game: dict[str, Any] | None = None,
     shots: dict[str, Any] | None = None,
+    tz: tzinfo | None = None,
 ) -> dict[str, Any]:
     """Attributes compatible with ha-teamtracker, plus EuroLeague extras."""
     standings = standings or {}
@@ -711,7 +721,7 @@ def build_game_attributes(
         {
             "event_name": f"{short_name(club_of(road))} @ {short_name(club_of(local))}",
             "date": start.isoformat() if start else None,
-            "kickoff_in": humanize_delta(start, now) if start else None,
+            "kickoff_in": humanize_delta(start, now, tz) if start else None,
             "venue": venue.get("name"),
             "location": venue.get("address"),
             "tv_network": None,

@@ -24,7 +24,7 @@ Follow your **EuroLeague** or **EuroCup** basketball team in Home Assistant: liv
 - **Game sensor**, compatible with [ha-teamtracker](https://github.com/vasqued2/ha-teamtracker): state `PRE`, `IN`, `POST` or `NOT_FOUND`, plus the attributes teamtracker uses. [ha-teamtracker-card](https://github.com/vasqued2/ha-teamtracker-card) works with it unchanged.
 - **Live games**: score, quarter and clock, quarter-by-quarter scores, a score-flow chart, play-by-play with the current scoring run, timeouts left, team fouls this quarter and who is in the bonus, top players by PIR. The card pulses when your team scores and throws confetti when they win.
 - **Final result**: score flow with the biggest leads, top performers, a team comparison, the game's shot chart, the coaches and the referees.
-- **Next game**: tip-off in your time zone, countdown, both teams' league position, last 5, home/away record, last 10, point difference and the last meetings between the two teams.
+- **Next game**: tip-off in your time zone, a countdown in calendar days ("tomorrow", "in 5 days", then hours and minutes on the day), both teams' league position, last 5, home/away record, last 10, point difference and the last meetings between the two teams.
 - **Standings**: the full table, with your team's position as the sensor state and the playoff and play-in lines. The standings sensor also has the playoff race for automations: how many games clear of (or behind) each line, and when a place is clinched or out of reach.
 - **Play-in, playoffs and Final Four**: proper round names ("Playoffs · Game 3"), the best-of-five series score, seeds, and the Final Four's neutral venue. Once the regular season ends, the Standings view becomes a bracket.
 - **Calendar**: every game of the season in Home Assistant's calendar, with the results added as they come in.
@@ -120,7 +120,7 @@ Each team adds a device. For Olympiacos in the EuroLeague (entity ids start with
 <details>
 <summary>All game sensor attributes</summary>
 
-**teamtracker-compatible:** `sport`, `league`, `event_name`, `date`, `kickoff_in`, `venue`, `location`, `team_abbr`, `team_id`, `team_name`, `team_record`, `team_homeaway`, `team_logo`, `team_colors`, `team_score`, `team_winner`, `team_timeouts`, the same `opponent_*` set, `quarter`, `clock`, `last_play`, `last_update`, `api_message`.
+**teamtracker-compatible:** `sport`, `league`, `event_name`, `date`, `kickoff_in` ("in 3 hours", "tomorrow", "in 5 days": days are calendar days in your Home Assistant time zone), `venue`, `location`, `team_abbr`, `team_id`, `team_name`, `team_record`, `team_homeaway`, `team_logo`, `team_colors`, `team_score`, `team_winner`, `team_timeouts`, the same `opponent_*` set, `quarter`, `clock`, `last_play`, `last_update`, `api_message`.
 
 **EuroLeague extras:** `competition`, `season`, `round`, `round_name`, `phase`, `game_code`, `team_position`, `opponent_position`, `team_form`, `opponent_form` (last 5, oldest first), `team_fouls`, `opponent_fouls`, `attendance`, `capacity`, `quarter_scores`, `top_players`, `game_stats`, `play_by_play`, `shots`, `score_flow` (the score after every minute, with the biggest leads), `head_to_head` (the last five meetings with this opponent, from this season and the two before), `phase_code` (`RS`, `PI`, `PO` or `FF`), `series` (the best-of-five score, game number and every game of the series), `team_seed`, `opponent_seed`, `neutral_site`, `coach`, `previous_game`, `next_game`, `team_color`.
 
@@ -158,7 +158,7 @@ entity: sensor.olympiacos_piraeus_euroleague_game
 | `entity` | required | The game sensor of your team. |
 | `second_entity`, `third_entity` | none | Up to two more teams you follow (their game sensors). See [Several teams](#several-teams-in-one-card). |
 | `view` | `tabs` | `tabs` (Game, Standings, Stats, Round), or just one of `game`, `standings`, `stats`, `round`. |
-| `theme` | `auto` | `auto` follows your Home Assistant theme; also `dark`, `light`, `team`. |
+| `theme` | `auto` | `auto` follows your Home Assistant theme; also `dark`, `light`, `team`. A club colour that would be hard to see on the card (black or dark navy on a dark theme, yellow or white on a light one) is lightened or darkened to stay visible. |
 | `team_color` | club colour | Any hex colour, used for accents and for the `team` theme background. |
 | `play_by_play_rows` | `4` | Plays shown during a live game (0 hides them). |
 | `standings_rows` | all | Show fewer rows, centred on your team. |
@@ -178,7 +178,7 @@ second_entity: sensor.real_madrid_euroleague_game
 third_entity: sensor.panathinaikos_euroleague_game
 ```
 
-A chip for each team sits above the tabs, with the live score or the next tip-off. The card opens on the team that's live, otherwise on the one that plays next; tap a chip to switch, and the Standings, Stats and Round tabs follow. Three is the most that fits across a phone. The compact card takes the same options and shows one row per team, live games first.
+A chip for each team sits above the tabs, with the live score or the next tip-off. The card opens on the team that's live, otherwise on the one that plays next; tap a chip to switch, and the Standings, Stats and Round tabs follow. Three is the most that fits across a phone; with three on a narrow screen, the tip-off time gets its own line in each chip. The compact card takes the same options and shows one row per team, live games first.
 
 ### Compact card
 

@@ -1,10 +1,14 @@
 import "./dom";
 
 import assert from "node:assert/strict";
-import { beforeEach, test } from "node:test";
+import { beforeEach, mock, test } from "node:test";
 
 import { EuroLeagueTrackerCard } from "../../src/euroleague-tracker-card";
 import { IDS, gameState, makeHass, type GameKey } from "./fixture";
+
+// The card works out the countdown itself: pin the clock to the moment the demo
+// states were made (attributes.last_update), so "in 7 days" stays true.
+mock.timers.enable({ apis: ["Date"], now: Date.parse(gameState("pre").attributes.last_update) });
 
 type Card = EuroLeagueTrackerCard & {
   hass: any;
@@ -1317,6 +1321,9 @@ test("stats · vs: the last tab, opening on the next opponent", async () => {
   ]);
   // The final is on screen, so the next opponent is the following game's: ASVEL.
   assert.match(text($(el, ".vs-pick .vs-name")), /^ASVEL/);
+  // The name is cut with an ellipsis on its own, so the ▾ always shows.
+  assert.equal(text($(el, ".vs-pick .vs-name .nm")), "ASVEL");
+  assert.ok($(el, ".vs-pick .vs-name .caret"));
   assert.equal(text($(el, ".vs-side .vs-sub")), "1st · 11-3");
 });
 
@@ -1650,4 +1657,25 @@ test("standings: the EuroCup's knockout rounds, with places still to be decided"
   assert.match(text(boxes[0]), /OLY win 2-0 A1 .*OLY 2 B4 .*VNC 0/);
   assert.ok(boxes[0].classList.contains("me"));
   assert.match(text(boxes[1]), /BUR lead 1-0/);
+});
+
+test("several teams: three chips get the narrow layout class, so the time has its own line", async () => {
+  const el = await mount(
+    { second_entity: MAD, third_entity: PAN },
+    threeTeams("pre"),
+  );
+  assert.ok($(el, ".teams.n3"));
+  const two = await mount({ second_entity: MAD }, threeTeams("pre"));
+  assert.ok($(two, ".teams.n2"));
+});
+
+test("auto theme: a black club's accent is lightened in Home Assistant's dark mode", async () => {
+  const hass = makeHass("pre");
+  hass.themes = { darkMode: true };
+  const el = await mount({ team_color: "#101820" }, hass);
+  const style = $(el, "ha-card")!.getAttribute("style")!;
+  assert.match(style, /--elt-accent:#888C90/);
+  hass.themes = { darkMode: false };
+  const light = await mount({ team_color: "#101820" }, { ...hass });
+  assert.match($(light, "ha-card")!.getAttribute("style")!, /--elt-accent:#101820/);
 });

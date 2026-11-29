@@ -1384,7 +1384,7 @@ export const styles = css`
   }
   .vs-teams {
     display: grid;
-    grid-template-columns: 1fr auto 1fr;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
     align-items: center;
     gap: 8px;
   }
@@ -1421,12 +1421,52 @@ export const styles = css`
     font-size: 12px;
     flex: none;
   }
+  .vs-side > div {
+    min-width: 0;
+  }
+  .vs-side > .plate,
+  .vs-side > .crest-fallback {
+    flex: none;
+  }
   .vs-name {
+    display: flex;
+    gap: 4px;
     font-size: 15px;
     font-weight: 700;
     white-space: nowrap;
+  }
+  .vs-name .nm {
+    min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
+  }
+  .vs-name .caret {
+    flex: none;
+  }
+  .vs-side.right .vs-name {
+    justify-content: flex-end;
+  }
+  /* A phone: smaller crests and names, so "Panathinaikos" fits its box. */
+  @container (max-width: 480px) {
+    .vs-teams {
+      gap: 4px;
+    }
+    .vs-side {
+      gap: 8px;
+      padding: 6px 8px;
+    }
+    .vs-name {
+      font-size: 13px;
+    }
+    .vs .plate,
+    .vs .crest-fallback {
+      width: 32px;
+      height: 32px;
+    }
+    .vs .plate .crest {
+      width: 26px;
+      height: 26px;
+    }
   }
   .vs-sub {
     font-size: 12px;
@@ -1656,9 +1696,10 @@ export const styles = css`
   .team-chip {
     flex: 1;
     min-width: 0;
-    display: flex;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
     align-items: center;
-    gap: 8px;
+    column-gap: 8px;
     padding: 8px 10px;
     border-radius: 10px;
     border: 1px solid var(--elt-divider);
@@ -1688,10 +1729,30 @@ export const styles = css`
     font-size: 9px;
     flex: none;
   }
+  /* Crest on the left, code over status; with three teams on a phone the
+     status takes its own full-width line so the tip-off time is not cut. */
   .tc-text {
+    display: contents;
+  }
+  .team-chip > :first-child {
+    grid-row: 1 / 3;
+  }
+  .tc-code,
+  .tc-status {
+    grid-column: 2;
     min-width: 0;
-    display: flex;
-    flex-direction: column;
+  }
+  @container (max-width: 480px) {
+    .teams.n3 .team-chip {
+      padding: 8px;
+      row-gap: 4px;
+    }
+    .teams.n3 .team-chip > :first-child {
+      grid-row: 1;
+    }
+    .teams.n3 .tc-status {
+      grid-column: 1 / -1;
+    }
   }
   .tc-code {
     font-size: 13px;

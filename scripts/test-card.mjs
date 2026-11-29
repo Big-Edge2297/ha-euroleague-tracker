@@ -25,5 +25,5 @@ await build({
 const built = readdirSync(OUT)
   .filter((f) => f.endsWith(".mjs"))
   .map((f) => `${OUT}/${f}`);
-const run = spawnSync(process.execPath, ["--test", ...built], { stdio: "inherit" });
+const run = spawnSync(process.execPath, ["--test", "--test-force-exit", ...built], { stdio: "inherit" });
 process.exit(run.status ?? 1);

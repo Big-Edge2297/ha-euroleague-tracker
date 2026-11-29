@@ -43,15 +43,40 @@ function mix(a: string, b: string, amount: number): string {
   return `#${c.map((v) => v.toString(16).padStart(2, "0")).join("")}`;
 }
 
-/** An accent that stays visible on the card background. */
-function visibleAccent(accent: string, bgLuminance: number): string {
-  const l = luminance(accent);
-  if (bgLuminance < 0.1 && l < 0.03) return "#8C8C8C"; // near-black team on dark card
-  if (bgLuminance > 0.8 && l > 0.85) return "#5C5C5C"; // near-white team on light card
-  return accent;
+function contrast(a: number, b: number): number {
+  return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
 }
 
-export function themeVars(theme: ThemeName, teamColor: string): Record<string, string> {
+/**
+ * An accent that stays visible on the card background: a dark team colour
+ * (black, deep navy) is lightened on a dark card, and a pale one (white,
+ * yellow) darkened on a light card, step by step until it reaches 3:1, the
+ * WCAG minimum for lines, dots and bold text. Colours that are nearly black
+ * (or nearly white) go on to 4.5:1, since they would otherwise end up a dim
+ * grey. The hue is kept.
+ */
+export function visibleAccent(accent: string, bgLuminance: number): string {
+  if (!hexToRgb(accent)) return accent;
+  const dark = bgLuminance < 0.5;
+  const toward = dark ? "#FFFFFF" : "#000000";
+  const l = luminance(accent);
+  const target = (dark ? l < 0.05 : l > 0.7) ? 4.5 : 3;
+  for (let step = 0; step <= 20; step++) {
+    const c = step ? mix(accent, toward, step * 0.05) : accent;
+    if (contrast(luminance(c), bgLuminance) >= target) return c.toUpperCase();
+  }
+  return toward;
+}
+
+// The HA default card backgrounds: #1C1C1C in dark mode, #FFFFFF in light.
+const DARK_CARD = 0.012;
+const LIGHT_CARD = 1;
+
+export function themeVars(
+  theme: ThemeName,
+  teamColor: string,
+  darkMode?: boolean,
+): Record<string, string> {
   const base = {
     // Behind crests: many are dark grey or black and vanish on dark backgrounds.
     "--elt-crest-plate": "rgba(255, 255, 255, 0.92)",
@@ -64,7 +89,7 @@ export function themeVars(theme: ThemeName, teamColor: string): Record<string, s
   };
   switch (theme) {
     case "dark": {
-      const accent = visibleAccent(teamColor, 0.012);
+      const accent = visibleAccent(teamColor, DARK_CARD);
       return {
         ...base,
         "--elt-bg": "#1C1C1C",
@@ -83,7 +108,7 @@ export function themeVars(theme: ThemeName, teamColor: string): Record<string, s
       };
     }
     case "light": {
-      const accent = visibleAccent(teamColor, 1);
+      const accent = visibleAccent(teamColor, LIGHT_CARD);
       return {
         ...base,
         "--elt-crest-plate": "transparent",
@@ -125,7 +150,12 @@ export function themeVars(theme: ThemeName, teamColor: string): Record<string, s
       };
     }
     default: {
-      // auto: inherit from the active Home Assistant theme.
+      // auto: inherit from the active Home Assistant theme, and keep the
+      // accent visible on it when HA says whether it is dark or light.
+      const accent =
+        darkMode === undefined
+          ? teamColor
+          : visibleAccent(teamColor, darkMode ? DARK_CARD : LIGHT_CARD);
       return {
         ...base,
         "--elt-bg": "var(--ha-card-background, var(--card-background-color, #fff))",
@@ -140,8 +170,8 @@ export function themeVars(theme: ThemeName, teamColor: string): Record<string, s
         "--elt-other": "var(--info-color, #2F6BD9)",
         "--elt-surface-solid":
           "color-mix(in srgb, var(--primary-text-color, #212121) 7%, var(--ha-card-background, var(--card-background-color, #fff)))",
-        "--elt-accent": teamColor,
-        "--elt-accent-fg": readableOn(teamColor),
+        "--elt-accent": accent,
+        "--elt-accent-fg": readableOn(accent),
       };
     }
   }
