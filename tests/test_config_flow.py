@@ -43,6 +43,8 @@ async def test_full_flow(hass: HomeAssistant, aioclient_mock, freezer):
     await hass.async_block_till_done()
 
 
+# Home Assistant 2025.1 can leave a delayed storage write behind after an aborted flow.
+@pytest.mark.parametrize("expected_lingering_timers", [True])
 async def test_duplicate_aborts(hass: HomeAssistant, aioclient_mock, freezer):
     freezer.move_to("2026-11-27T15:00:00+00:00")
     mock_api(aioclient_mock)
