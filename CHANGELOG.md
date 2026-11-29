@@ -1,5 +1,20 @@
 # Changelog
 
+## v0.9.0 (2026-11-29)
+
+### Box score
+- Every player of both clubs, live and after the game, in place of the top four: points, rebounds, assists and PIR on the first line; minutes, 2P, 3P, FT, steals, turnovers, blocks and fouls under it, so nothing scrolls sideways on a phone. Starters first, the team's totals and who didn't play at the end; switch between the two clubs at the top.
+- Tap one of your players (on a card with tabs) to open his page.
+
+### Players
+- A player's page: tap him in the roster for his season in the same five boxes as the Team tab, every figure from the EuroLeague's traditional and advanced player tables, ranked among all the players they list (228 after round 14).
+- League leaders: a "Roster | League leaders" switch with the top five in points, rebounds, assists and PIR, your players marked. It shows when "Fetch league leaders" is on (the default).
+
+### Notes
+- The stats sensor reads one more table from the API, the advanced player table, cached like the others; only your roster's figures are kept.
+- New attributes: `box_score` on the game sensor, and `season` on each roster player with the roster's `pool`. All are kept out of the recorder.
+- Refresh your browser or the app after updating, so the new card loads.
+
 ## v0.8.1 (2026-11-29)
 
 ### Fixes

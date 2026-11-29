@@ -1558,6 +1558,174 @@ export const styles = css`
   .sbox-h .c.n {
     text-align: center;
   }
+  /* The roster opens a player's page. */
+  .rrow.tap {
+    cursor: pointer;
+  }
+  .rrow.tap:focus-visible {
+    outline: 2px solid var(--elt-accent);
+    outline-offset: -2px;
+  }
+  .back {
+    align-self: flex-start;
+    font: inherit;
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--elt-accent);
+    background: none;
+    border: 0;
+    padding: 2px 0;
+    cursor: pointer;
+  }
+  .phead {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .head-shot.big {
+    width: 64px;
+    height: 64px;
+    font-size: 18px;
+  }
+  .pname-big {
+    font-size: 18px;
+    font-weight: 700;
+  }
+  /* League leaders: rank, club, name, value; your players marked. */
+  .lrow {
+    display: grid;
+    grid-template-columns: 16px 36px minmax(0, 1fr) auto;
+    column-gap: 10px;
+    align-items: center;
+    min-height: 36px;
+    padding: 0 6px;
+    margin: 0 -6px;
+    border-radius: 8px;
+    font-size: 14px;
+  }
+  .lrow .lr {
+    font-size: 12px;
+    color: var(--elt-fg2);
+    text-align: right;
+  }
+  .lrow .lteam {
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--elt-fg2);
+  }
+  .lrow .lname {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .lrow .lv {
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
+  .lrow.me {
+    background: var(--elt-bg);
+    box-shadow: inset 3px 0 0 var(--elt-accent);
+  }
+  .lrow.me .lname,
+  .lrow.me .lteam {
+    font-weight: 700;
+    color: var(--elt-fg);
+  }
+  /* Two-way switch (box score clubs, roster or leaders). */
+  .seg {
+    display: flex;
+    gap: 3px;
+    padding: 3px;
+    border-radius: 10px;
+    background: var(--elt-bg);
+    margin-bottom: 8px;
+  }
+  .seg button {
+    flex: 1;
+    min-width: 0;
+    font: inherit;
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--elt-fg2);
+    background: none;
+    border: 0;
+    border-radius: 8px;
+    padding: 6px 4px;
+    cursor: pointer;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .seg button[aria-selected="true"] {
+    background: var(--elt-surface);
+    color: var(--elt-fg);
+    box-shadow: 0 0 0 1px var(--elt-divider);
+  }
+  /* The box score: points, rebounds, assists, PIR on a line; the rest under it. */
+  .bs-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 30px 30px 30px 34px;
+    column-gap: 6px;
+    align-items: baseline;
+    font-size: 14px;
+    font-variant-numeric: tabular-nums;
+  }
+  .bs-row > span:not(.bs-name) {
+    text-align: right;
+  }
+  .bs-row.h {
+    font-size: 11px;
+    color: var(--elt-fg2);
+    padding-bottom: 4px;
+  }
+  .bs-row .b {
+    font-weight: 700;
+  }
+  .bs-line {
+    padding: 7px 0;
+    border-top: 1px solid var(--elt-divider);
+  }
+  .bs-line.total .bs-row {
+    font-weight: 700;
+  }
+  .bs-name {
+    min-width: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    text-align: left;
+  }
+  .bs-name.link {
+    font: inherit;
+    color: inherit;
+    background: none;
+    border: 0;
+    padding: 0;
+    cursor: pointer;
+  }
+  .bs-name.link:focus-visible {
+    outline: 2px solid var(--elt-accent);
+  }
+  .bs-name .no {
+    font-size: 12px;
+    color: var(--elt-fg2);
+    margin-right: 6px;
+  }
+  .bs-name .s {
+    font-size: 10px;
+    color: var(--elt-fg2);
+    margin-left: 4px;
+  }
+  .bs-sub {
+    font-size: 11.5px;
+    color: var(--elt-fg2);
+    margin-top: 2px;
+    font-variant-numeric: tabular-nums;
+  }
+  .sbox-h.row .r.dim {
+    font-size: 12px;
+    color: var(--elt-fg2);
+  }
   /* A box with a title and a note on the right (the Form tab). */
   .sbox-h.row {
     display: flex;

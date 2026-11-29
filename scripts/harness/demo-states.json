@@ -81,6 +81,7 @@
    "capacity": 8300,
    "quarter_scores": null,
    "top_players": null,
+   "box_score": null,
    "game_stats": null,
    "play_by_play": null,
    "shots": null,
@@ -249,6 +250,7 @@
     ]
    },
    "top_players": null,
+   "box_score": null,
    "game_stats": null,
    "play_by_play": [
     {
@@ -596,6 +598,669 @@
       "rebounds": 2,
       "assists": 4,
       "pir": 12
+     },
+     {
+      "name": "Elijah Bryant",
+      "number": "3",
+      "minutes": "23:48",
+      "points": 9,
+      "rebounds": 3,
+      "assists": 5,
+      "pir": 7
+     }
+    ]
+   },
+   "box_score": {
+    "team": [
+     {
+      "code": "012610",
+      "number": "3",
+      "name": "Tyson Ward",
+      "starter": true,
+      "minutes": "23:29",
+      "points": 6,
+      "fg2": [
+       3,
+       7
+      ],
+      "fg3": [
+       0,
+       4
+      ],
+      "ft": [
+       0,
+       1
+      ],
+      "rebounds": 4,
+      "assists": 2,
+      "steals": 2,
+      "turnovers": 0,
+      "blocks": 0,
+      "fouls": 4,
+      "pir": 3
+     },
+     {
+      "code": "010091",
+      "number": "9",
+      "name": "Nikolaos Plotas",
+      "starter": false,
+      "minutes": null,
+      "points": 0,
+      "fg2": [
+       0,
+       0
+      ],
+      "fg3": [
+       0,
+       0
+      ],
+      "ft": [
+       0,
+       0
+      ],
+      "rebounds": 0,
+      "assists": 0,
+      "steals": 0,
+      "turnovers": 0,
+      "blocks": 0,
+      "fouls": 0,
+      "pir": 0
+     },
+     {
+      "code": "003469",
+      "number": "14",
+      "name": "Sasha Vezenkov",
+      "starter": true,
+      "minutes": "30:58",
+      "points": 21,
+      "fg2": [
+       6,
+       7
+      ],
+      "fg3": [
+       3,
+       5
+      ],
+      "ft": [
+       0,
+       2
+      ],
+      "rebounds": 6,
+      "assists": 3,
+      "steals": 2,
+      "turnovers": 2,
+      "blocks": 0,
+      "fouls": 2,
+      "pir": 23
+     },
+     {
+      "code": "001255",
+      "number": "16",
+      "name": "Kostas Papanikolaou",
+      "starter": false,
+      "minutes": "06:47",
+      "points": 3,
+      "fg2": [
+       0,
+       0
+      ],
+      "fg3": [
+       1,
+       1
+      ],
+      "ft": [
+       0,
+       0
+      ],
+      "rebounds": 0,
+      "assists": 0,
+      "steals": 1,
+      "turnovers": 1,
+      "blocks": 0,
+      "fouls": 2,
+      "pir": 1
+     },
+     {
+      "code": "014122",
+      "number": "21",
+      "name": "Omiros Netzipoglou",
+      "starter": false,
+      "minutes": "17:38",
+      "points": 5,
+      "fg2": [
+       1,
+       2
+      ],
+      "fg3": [
+       1,
+       4
+      ],
+      "ft": [
+       0,
+       0
+      ],
+      "rebounds": 1,
+      "assists": 0,
+      "steals": 2,
+      "turnovers": 0,
+      "blocks": 0,
+      "fouls": 2,
+      "pir": 2
+     },
+     {
+      "code": "012731",
+      "number": "24",
+      "name": "Mbaye Ndiaye",
+      "starter": false,
+      "minutes": "11:31",
+      "points": 2,
+      "fg2": [
+       1,
+       1
+      ],
+      "fg3": [
+       0,
+       1
+      ],
+      "ft": [
+       0,
+       0
+      ],
+      "rebounds": 5,
+      "assists": 2,
+      "steals": 0,
+      "turnovers": 2,
+      "blocks": 0,
+      "fouls": 1,
+      "pir": 5
+     },
+     {
+      "code": "003941",
+      "number": "33",
+      "name": "Nikola Milutinov",
+      "starter": false,
+      "minutes": "08:25",
+      "points": 2,
+      "fg2": [
+       0,
+       2
+      ],
+      "fg3": [
+       0,
+       0
+      ],
+      "ft": [
+       2,
+       2
+      ],
+      "rebounds": 2,
+      "assists": 0,
+      "steals": 0,
+      "turnovers": 0,
+      "blocks": 0,
+      "fouls": 1,
+      "pir": 2
+     },
+     {
+      "code": "014316",
+      "number": "34",
+      "name": "Cory Joseph",
+      "starter": true,
+      "minutes": "37:49",
+      "points": 27,
+      "fg2": [
+       5,
+       7
+      ],
+      "fg3": [
+       5,
+       6
+      ],
+      "ft": [
+       2,
+       2
+      ],
+      "rebounds": 1,
+      "assists": 3,
+      "steals": 2,
+      "turnovers": 2,
+      "blocks": 0,
+      "fouls": 2,
+      "pir": 31
+     },
+     {
+      "code": "003048",
+      "number": "42",
+      "name": "Bryant Dunston",
+      "starter": false,
+      "minutes": null,
+      "points": 0,
+      "fg2": [
+       0,
+       0
+      ],
+      "fg3": [
+       0,
+       0
+      ],
+      "ft": [
+       0,
+       0
+      ],
+      "rebounds": 0,
+      "assists": 0,
+      "steals": 0,
+      "turnovers": 0,
+      "blocks": 0,
+      "fouls": 0,
+      "pir": 0
+     },
+     {
+      "code": "011196",
+      "number": "45",
+      "name": "Donta Hall",
+      "starter": false,
+      "minutes": "17:30",
+      "points": 7,
+      "fg2": [
+       2,
+       2
+      ],
+      "fg3": [
+       0,
+       0
+      ],
+      "ft": [
+       3,
+       3
+      ],
+      "rebounds": 9,
+      "assists": 0,
+      "steals": 0,
+      "turnovers": 0,
+      "blocks": 0,
+      "fouls": 0,
+      "pir": 19
+     },
+     {
+      "code": "011981",
+      "number": "88",
+      "name": "Tyrique Jones",
+      "starter": true,
+      "minutes": "14:05",
+      "points": 8,
+      "fg2": [
+       3,
+       5
+      ],
+      "fg3": [
+       0,
+       0
+      ],
+      "ft": [
+       2,
+       4
+      ],
+      "rebounds": 5,
+      "assists": 2,
+      "steals": 0,
+      "turnovers": 1,
+      "blocks": 0,
+      "fouls": 3,
+      "pir": 7
+     },
+     {
+      "code": "013380",
+      "number": "94",
+      "name": "Evan Fournier",
+      "starter": true,
+      "minutes": "31:48",
+      "points": 23,
+      "fg2": [
+       5,
+       7
+      ],
+      "fg3": [
+       2,
+       9
+      ],
+      "ft": [
+       7,
+       8
+      ],
+      "rebounds": 1,
+      "assists": 11,
+      "steals": 1,
+      "turnovers": 2,
+      "blocks": 0,
+      "fouls": 1,
+      "pir": 27
+     }
+    ],
+    "opponent": [
+     {
+      "code": null,
+      "number": "0",
+      "name": "Jacob Toppin",
+      "starter": false,
+      "minutes": "03:41",
+      "points": 2,
+      "fg2": [
+       1,
+       1
+      ],
+      "fg3": [
+       0,
+       1
+      ],
+      "ft": [
+       0,
+       0
+      ],
+      "rebounds": 0,
+      "assists": 0,
+      "steals": 0,
+      "turnovers": 1,
+      "blocks": 0,
+      "fouls": 0,
+      "pir": 0
+     },
+     {
+      "code": null,
+      "number": "1",
+      "name": "Eugene German",
+      "starter": false,
+      "minutes": "05:18",
+      "points": 0,
+      "fg2": [
+       0,
+       1
+      ],
+      "fg3": [
+       0,
+       1
+      ],
+      "ft": [
+       0,
+       0
+      ],
+      "rebounds": 1,
+      "assists": 0,
+      "steals": 0,
+      "turnovers": 0,
+      "blocks": 0,
+      "fouls": 2,
+      "pir": -3
+     },
+     {
+      "code": "000002",
+      "number": "2",
+      "name": "Antonio Blakeney",
+      "starter": false,
+      "minutes": "25:47",
+      "points": 15,
+      "fg2": [
+       3,
+       3
+      ],
+      "fg3": [
+       2,
+       6
+      ],
+      "ft": [
+       3,
+       4
+      ],
+      "rebounds": 3,
+      "assists": 3,
+      "steals": 0,
+      "turnovers": 0,
+      "blocks": 0,
+      "fouls": 1,
+      "pir": 17
+     },
+     {
+      "code": null,
+      "number": "3",
+      "name": "Elijah Bryant",
+      "starter": true,
+      "minutes": "23:48",
+      "points": 9,
+      "fg2": [
+       2,
+       3
+      ],
+      "fg3": [
+       1,
+       5
+      ],
+      "ft": [
+       2,
+       2
+      ],
+      "rebounds": 3,
+      "assists": 5,
+      "steals": 2,
+      "turnovers": 5,
+      "blocks": 0,
+      "fouls": 4,
+      "pir": 7
+     },
+     {
+      "code": null,
+      "number": "7",
+      "name": "Amir Coffey",
+      "starter": true,
+      "minutes": "19:36",
+      "points": 0,
+      "fg2": [
+       0,
+       1
+      ],
+      "fg3": [
+       0,
+       1
+      ],
+      "ft": [
+       0,
+       0
+      ],
+      "rebounds": 2,
+      "assists": 2,
+      "steals": 0,
+      "turnovers": 1,
+      "blocks": 0,
+      "fouls": 2,
+      "pir": -1
+     },
+     {
+      "code": "000012",
+      "number": "12",
+      "name": "Ish Wainright",
+      "starter": true,
+      "minutes": "25:19",
+      "points": 17,
+      "fg2": [
+       1,
+       1
+      ],
+      "fg3": [
+       5,
+       8
+      ],
+      "ft": [
+       0,
+       0
+      ],
+      "rebounds": 3,
+      "assists": 0,
+      "steals": 1,
+      "turnovers": 5,
+      "blocks": 0,
+      "fouls": 2,
+      "pir": 12
+     },
+     {
+      "code": "000013",
+      "number": "13",
+      "name": "Tomas Satoransky",
+      "starter": false,
+      "minutes": "18:28",
+      "points": 7,
+      "fg2": [
+       1,
+       1
+      ],
+      "fg3": [
+       1,
+       2
+      ],
+      "ft": [
+       2,
+       4
+      ],
+      "rebounds": 2,
+      "assists": 4,
+      "steals": 0,
+      "turnovers": 0,
+      "blocks": 0,
+      "fouls": 1,
+      "pir": 12
+     },
+     {
+      "code": null,
+      "number": "16",
+      "name": "Zach Leday",
+      "starter": false,
+      "minutes": "14:40",
+      "points": 3,
+      "fg2": [
+       0,
+       1
+      ],
+      "fg3": [
+       0,
+       1
+      ],
+      "ft": [
+       3,
+       3
+      ],
+      "rebounds": 3,
+      "assists": 0,
+      "steals": 1,
+      "turnovers": 1,
+      "blocks": 0,
+      "fouls": 2,
+      "pir": 4
+     },
+     {
+      "code": null,
+      "number": "21",
+      "name": "Tai Odiase",
+      "starter": false,
+      "minutes": "18:13",
+      "points": 6,
+      "fg2": [
+       3,
+       5
+      ],
+      "fg3": [
+       0,
+       0
+      ],
+      "ft": [
+       0,
+       0
+      ],
+      "rebounds": 0,
+      "assists": 0,
+      "steals": 0,
+      "turnovers": 1,
+      "blocks": 2,
+      "fouls": 0,
+      "pir": 6
+     },
+     {
+      "code": "000022",
+      "number": "22",
+      "name": "Vasilije Micic",
+      "starter": true,
+      "minutes": "29:49",
+      "points": 16,
+      "fg2": [
+       1,
+       3
+      ],
+      "fg3": [
+       3,
+       5
+      ],
+      "ft": [
+       5,
+       5
+      ],
+      "rebounds": 2,
+      "assists": 3,
+      "steals": 1,
+      "turnovers": 5,
+      "blocks": 0,
+      "fouls": 2,
+      "pir": 16
+     },
+     {
+      "code": null,
+      "number": "25",
+      "name": "Dan Oturu",
+      "starter": true,
+      "minutes": "15:21",
+      "points": 4,
+      "fg2": [
+       2,
+       3
+      ],
+      "fg3": [
+       0,
+       0
+      ],
+      "ft": [
+       0,
+       1
+      ],
+      "rebounds": 3,
+      "assists": 0,
+      "steals": 0,
+      "turnovers": 1,
+      "blocks": 2,
+      "fouls": 4,
+      "pir": 3
+     },
+     {
+      "code": null,
+      "number": "41",
+      "name": "Tomer Ginat",
+      "starter": false,
+      "minutes": null,
+      "points": 0,
+      "fg2": [
+       0,
+       0
+      ],
+      "fg3": [
+       0,
+       0
+      ],
+      "ft": [
+       0,
+       0
+      ],
+      "rebounds": 0,
+      "assists": 0,
+      "steals": 0,
+      "turnovers": 0,
+      "blocks": 0,
+      "fouls": 0,
+      "pir": 0
      }
     ]
    },
@@ -1937,7 +2602,7 @@
        }
       ],
       "top_pir": {
-       "code": "000034",
+       "code": "014316",
        "name": "Cory Joseph",
        "team": "OLY",
        "pir": 31,
@@ -3194,6 +3859,7 @@
       "joined": null,
       "stats": {
        "games": 14,
+       "starts": 14,
        "minutes": 27.9,
        "points": 20.2,
        "rebounds": 6.1,
@@ -3202,7 +3868,129 @@
        "blocks": null,
        "pir": 23.9
       },
-      "followed": true
+      "followed": true,
+      "season": {
+       "points": [
+        20.2,
+        2
+       ],
+       "pir": [
+        23.9,
+        1
+       ],
+       "minutes": [
+        27.9,
+        3
+       ],
+       "assists": [
+        1.1,
+        122
+       ],
+       "ast_to": [
+        1.1,
+        146
+       ],
+       "fg2m": [
+        5.4,
+        2
+       ],
+       "fg2a": [
+        7.5,
+        8
+       ],
+       "fg2_pct": [
+        71.4,
+        17
+       ],
+       "fg3m": [
+        1.9,
+        19
+       ],
+       "fg3a": [
+        4.9,
+        21
+       ],
+       "fg3_pct": [
+        39.1,
+        77
+       ],
+       "ftm": [
+        3.7,
+        6
+       ],
+       "fta": [
+        4.4,
+        9
+       ],
+       "ft_pct": [
+        85.2,
+        64
+       ],
+       "efg_pct": [
+        66.4,
+        30
+       ],
+       "ts_pct": [
+        70.5,
+        17
+       ],
+       "oreb": [
+        1.4,
+        39
+       ],
+       "dreb": [
+        4.8,
+        3
+       ],
+       "rebounds": [
+        6.1,
+        10
+       ],
+       "oreb_pct": [
+        5.8,
+        93
+       ],
+       "dreb_pct": [
+        19.3,
+        21
+       ],
+       "reb_pct": [
+        12.7,
+        38
+       ],
+       "steals": [
+        0.7,
+        67
+       ],
+       "blocks": [
+        0.1,
+        104
+       ],
+       "turnovers": [
+        1.0,
+        106
+       ],
+       "tov_ratio": [
+        6.1,
+        20
+       ],
+       "ast_ratio": [
+        6.9,
+        211
+       ],
+       "fouls": [
+        0.9,
+        8
+       ],
+       "fouls_drawn": [
+        3.3,
+        24
+       ],
+       "blocks_against": [
+        0.1,
+        41
+       ]
+      }
      },
      {
       "code": "013380",
@@ -3215,6 +4003,7 @@
       "joined": null,
       "stats": {
        "games": 11,
+       "starts": null,
        "minutes": 26.7,
        "points": 14.9,
        "rebounds": 2.0,
@@ -3236,6 +4025,7 @@
       "joined": null,
       "stats": {
        "games": 14,
+       "starts": null,
        "minutes": 16.2,
        "points": 7.8,
        "rebounds": 3.4,
@@ -3257,6 +4047,7 @@
       "joined": null,
       "stats": {
        "games": 14,
+       "starts": null,
        "minutes": 23.6,
        "points": 8.1,
        "rebounds": 3.7,
@@ -3278,6 +4069,7 @@
       "joined": null,
       "stats": {
        "games": 13,
+       "starts": null,
        "minutes": 22.5,
        "points": 7.7,
        "rebounds": 2.8,
@@ -3299,6 +4091,7 @@
       "joined": null,
       "stats": {
        "games": 13,
+       "starts": null,
        "minutes": 14.2,
        "points": 4.6,
        "rebounds": 3.2,
@@ -3320,6 +4113,7 @@
       "joined": null,
       "stats": {
        "games": 14,
+       "starts": null,
        "minutes": 14.1,
        "points": 7.2,
        "rebounds": 3.4,
@@ -3341,6 +4135,7 @@
       "joined": null,
       "stats": {
        "games": 8,
+       "starts": null,
        "minutes": 13.9,
        "points": 3.2,
        "rebounds": 5.5,
@@ -3362,6 +4157,7 @@
       "joined": null,
       "stats": {
        "games": 13,
+       "starts": null,
        "minutes": 19.5,
        "points": 7.0,
        "rebounds": 0.8,
@@ -3383,6 +4179,7 @@
       "joined": null,
       "stats": {
        "games": 13,
+       "starts": null,
        "minutes": 15.4,
        "points": 3.1,
        "rebounds": 2.2,
@@ -3488,7 +4285,8 @@
      "Giannis Kalampokis",
      "Stefanos Triantafyllos",
      "Georgios Bozikas"
-    ]
+    ],
+    "pool": 228
    },
    "form": [
     {
@@ -4112,6 +4910,7 @@
    "capacity": null,
    "quarter_scores": null,
    "top_players": null,
+   "box_score": null,
    "game_stats": null,
    "play_by_play": null,
    "shots": null,
@@ -4259,6 +5058,7 @@
    "capacity": 18500,
    "quarter_scores": null,
    "top_players": null,
+   "box_score": null,
    "game_stats": null,
    "play_by_play": null,
    "shots": null,

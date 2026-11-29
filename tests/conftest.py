@@ -78,6 +78,7 @@ def mock_api(
     aioclient_mock.get(f"{v3}/statistics/teams/advanced", json=load("team_advanced.json"))
     aioclient_mock.get(f"{v3}/statistics/teams/opponentsTraditional", json=load("team_opponents.json"))
     aioclient_mock.get(f"{v3}/statistics/players/traditional", json=load("players_traditional.json"))
+    aioclient_mock.get(f"{v3}/statistics/players/advanced", json=load("players_advanced.json"))
     feeds = feeds or {}
     suffix = "live" if live else "final"
     aioclient_mock.get(f"{LIVE_BASE}/Header", json=feeds.get("Header", load(f"header_140_{suffix}.json")))

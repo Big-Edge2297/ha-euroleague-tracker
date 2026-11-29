@@ -169,9 +169,12 @@ def test_player_codes_from_the_live_feeds():
     assert parser.player_code("") is None
     assert parser.player_code("../x") is None
     lines = parser.player_lines(load("boxscore_140.json"), "OLY")
+    # In the feed's order (by shirt number); players who didn't play are left out.
     assert [(line["name"], line["points"]) for line in lines][:3] == [
-        ("Cory Joseph", 27),
-        ("Evan Fournier", 23),
+        ("Tyson Ward", 6),
         ("Sasha Vezenkov", 21),
+        ("Kostas Papanikolaou", 3),
     ]
+    assert len(lines) == 10
+    assert next(line for line in lines if line["name"] == "Sasha Vezenkov")["code"] == "003469"
     assert parser.player_lines(None, "OLY") == []

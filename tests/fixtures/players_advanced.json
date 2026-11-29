@@ -1,0 +1,26 @@
+{
+ "total": 1,
+ "players": [
+  {
+   "playerRanking": 1,
+   "player": {
+    "code": "003469",
+    "name": "VEZENKOV, SASHA",
+    "team": {
+     "code": "OLY",
+     "name": "Olympiacos Piraeus"
+    }
+   },
+   "gamesPlayed": 14.0,
+   "minutesPlayed": 27.89,
+   "effectiveFieldGoalPercentage": "66.4%",
+   "trueShootingPercentage": "70.5%",
+   "offensiveReboundsPercentage": "5.8%",
+   "defensiveReboundsPercentage": "19.3%",
+   "reboundsPercentage": "12.7%",
+   "assistsToTurnoversRatio": 1.1,
+   "assistsRatio": "6.9%",
+   "turnoversRatio": "6.1%"
+  }
+ ]
+}

@@ -190,6 +190,12 @@ class EuroLeagueApi:
         params = {"seasonMode": "Single", "seasonCode": season_code, "statisticMode": "PerGame", "limit": 500}
         return await self._cached(f"playertrad:{season_code}", CACHE_TEAM_STATS, url, params)
 
+    async def player_advanced(self, season_code: str) -> Any:
+        """Every player's shooting efficiency, rebound shares and ratios, for the player page."""
+        url = f"{API_BASE}/v3/competitions/{self.competition}/statistics/players/advanced"
+        params = {"seasonMode": "Single", "seasonCode": season_code, "statisticMode": "PerGame", "limit": 500}
+        return await self._cached(f"playeradv:{season_code}", CACHE_TEAM_STATS, url, params)
+
     async def standings(self, season_code: str, round_number: int, *, force: bool = False) -> dict[str, Any]:
         key = f"standings:{season_code}:{round_number}"
         if force:

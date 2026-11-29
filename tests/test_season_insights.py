@@ -144,3 +144,49 @@ async def test_every_clubs_head_to_head_is_on_the_stats_sensor(hass, aioclient_m
     assert h2h["ASV"] == game
     assert "OLY" not in h2h and len(h2h) > 10
     assert all(len(h["meetings"]) <= 5 for h in h2h.values())
+
+
+# ---------------------------------------------------------------- v0.9.0: full box score
+
+
+def test_the_box_score_has_every_player_of_both_clubs():
+    out = parser.parse_boxscore(load("boxscore_140.json"), "OLY", ("OLYMPIACOS PIRAEUS",))
+    oly, hta = out["box_score"]["team"], out["box_score"]["opponent"]
+    assert len(oly) == 12 and len(hta) == 12
+    vez = next(p for p in oly if p["name"] == "Sasha Vezenkov")
+    assert vez == {
+        "code": "003469",
+        "number": "14",
+        "name": "Sasha Vezenkov",
+        "starter": True,
+        "minutes": "30:58",
+        "points": 21,
+        "fg2": [6, 7],
+        "fg3": [3, 5],
+        "ft": [0, 2],
+        "rebounds": 6,
+        "assists": 3,
+        "steals": 2,
+        "turnovers": 2,
+        "blocks": 0,
+        "fouls": 2,
+        "pir": 23,
+    }
+    # Didn't play: no minutes.
+    assert next(p for p in oly if p["name"] == "Nikolaos Plotas")["minutes"] is None
+    assert sum(p["points"] for p in oly) == 104 and sum(p["points"] for p in hta) == 79
+
+
+# ---------------------------------------------------------------- v0.9.0: player page
+
+
+async def test_roster_players_get_their_figures_and_ranks(hass, aioclient_mock, freezer):
+    await _setup(hass, aioclient_mock, freezer)
+    roster = hass.states.get(STATS).attributes["roster"]
+    vez = next(p for p in roster["players"] if p["name"] == "Sasha Vezenkov")
+    # From the traditional table (ranked among its players) and the advanced one.
+    assert vez["season"]["points"] == [20.2, 1]
+    assert vez["season"]["ts_pct"] == [70.5, 1]
+    assert roster["pool"] == 11
+    requested = {str(call[1]).split("?")[0] for call in aioclient_mock.mock_calls}
+    assert any(u.endswith("/statistics/players/advanced") for u in requested)

@@ -182,6 +182,38 @@ const STAT_BOXES: [string, [string, string][]][] = [
   ],
 ];
 
+/** A player's page: the Team tab's boxes, his own figures (Defence has only steals and blocks). */
+const PLAYER_BOXES: [string, [string, string][]][] = [
+  [
+    "Summary",
+    [
+      ["points", "Points"],
+      ["pir", "PIR"],
+      ["minutes", "Minutes"],
+      ["assists", "Assists"],
+      ["ast_to", "Assists per turnover"],
+    ],
+  ],
+  STAT_BOXES[1],
+  STAT_BOXES[2],
+  [
+    "Defence",
+    [
+      ["steals", "Steals"],
+      ["blocks", "Blocks"],
+    ],
+  ],
+  STAT_BOXES[4],
+];
+
+/** League leaders shown in the Players tab, from the leaders table. */
+const LEADER_BOXES: [string, string][] = [
+  ["points", "Points"],
+  ["rebounds", "Rebounds"],
+  ["assists", "Assists"],
+  ["pir", "PIR"],
+];
+
 /** "Cory Joseph · 31 PIR · 27 pts, 1 reb, 3 ast": a box-score line, its own figures. */
 export function playerLine(p: Attrs, team = false): string {
   return `${p.name}${team && p.team ? ` (${p.team})` : ""} · ${p.pir} PIR · ${p.points} pts, ${p.rebounds} reb, ${p.assists} ast`;
@@ -258,6 +290,9 @@ export class EuroLeagueTrackerCard extends LitElement {
     _rosterSort: { state: true },
     _rosterAll: { state: true },
     _team: { state: true },
+    _boxSide: { state: true },
+    _player: { state: true },
+    _playersView: { state: true },
   };
 
   hass: any;
@@ -280,6 +315,11 @@ export class EuroLeagueTrackerCard extends LitElement {
   private _rosterAll = false;
   /** The team picked from the chips; null = the card picks (live first, then the next to play). */
   private _team: string | null = null;
+  /** Whose players the box score shows. */
+  private _boxSide: "team" | "opponent" = "team";
+  /** The player whose page is open in the Players tab (his code); null = the roster. */
+  private _player: string | null = null;
+  private _playersView: "roster" | "leaders" = "roster";
 
   // ------------------------------------------------------------- HA hooks
 
@@ -812,6 +852,7 @@ export class EuroLeagueTrackerCard extends LitElement {
           @click=${() => {
             if (id === this._entity) return;
             this._team = id;
+            this._player = null;
             // Another team: its own rounds and opponents.
             this._round = null;
             this._vsCode = null;
@@ -1105,6 +1146,9 @@ export class EuroLeagueTrackerCard extends LitElement {
   }
 
   private _renderPlayers(state: string, a: Attrs) {
+    const box: Attrs | undefined = a.box_score;
+    if (box?.team?.length || box?.opponent?.length) return this._renderBoxScore(state, a);
+    // An older integration without the full box score: the top performers, as before.
     const players: Attrs[] = a.top_players?.team ?? [];
     if (!players.length) return nothing;
     const list = players.slice(0, state === "IN" ? 3 : 4);
@@ -1127,6 +1171,101 @@ export class EuroLeagueTrackerCard extends LitElement {
               ><span class="n">${p.pir ?? "–"}</span>`,
         )}
       </div>
+    </div>`;
+  }
+
+  /** Every player of both clubs, two lines each so nothing scrolls sideways; your players open their page. */
+  private _renderBoxScore(state: string, a: Attrs) {
+    const side = this._boxSide;
+    const all: Attrs[] = a.box_score?.[side] ?? [];
+    const played = all
+      .filter((p) => p.minutes)
+      .sort((x, y) => Number(y.starter) - Number(x.starter) || y.pir - x.pir);
+    const dnp = all.filter((p) => !p.minutes);
+    const tot: Attrs | undefined = a.game_stats?.[side];
+    // Only your own roster has a player page.
+    const st = this._state(this._statsId());
+    const roster = new Set<string>(
+      (st?.attributes?.roster?.players ?? []).map((p: Attrs) => p.code),
+    );
+    const open = (code: string) => {
+      this._player = code;
+      this._tab = "stats";
+      this._statsTab = "players";
+      this._playersView = "roster";
+    };
+    const made = (m: number[]) => `${m[0]}/${m[1]}`;
+    const name = (p: Attrs) => {
+      const label = html`<span class="no">#${p.number}</span>${p.name}${
+        p.starter ? html`<span class="s" title="Started">S</span>` : nothing
+      }`;
+      // Only where the card has tabs to take you to the player's page.
+      const tabs = (this._config.view ?? "tabs") === "tabs";
+      return tabs && side === "team" && p.code && roster.has(p.code)
+        ? html`<button class="bs-name link" @click=${() => open(p.code)}>
+            ${label}
+          </button>`
+        : html`<span class="bs-name">${label}</span>`;
+    };
+    const sideName = (k: "team" | "opponent") => a[`${k}_name`] ?? a[`${k}_abbr`] ?? k;
+    return html`<div class="sbox" role="group" aria-label="Box score">
+      <div class="sbox-h row">
+        <span class="t">Box score</span><span class="r dim">S = started</span>
+      </div>
+      <div class="seg" role="tablist">
+        ${(["team", "opponent"] as const).map(
+          (k) =>
+            html`<button
+              role="tab"
+              aria-selected=${side === k ? "true" : "false"}
+              @click=${() => (this._boxSide = k)}
+            >
+              ${sideName(k)}
+            </button>`,
+        )}
+      </div>
+      <div class="bs-row h">
+        <span class="bs-name">Player</span><span>PTS</span><span>REB</span><span>AST</span
+        ><span>PIR</span>
+      </div>
+      ${played.map(
+        (p) =>
+          html`<div class="bs-line">
+            <div class="bs-row">
+              ${name(p)}<span class="b">${p.points}</span><span
+                >${p.rebounds}</span
+              ><span>${p.assists}</span><span class="b">${p.pir}</span>
+            </div>
+            <div class="bs-sub">
+              ${p.minutes} · 2P ${made(p.fg2)} · 3P ${made(p.fg3)} · FT
+              ${made(p.ft)} · ${p.steals} stl · ${p.turnovers} to ·
+              ${p.blocks} blk · ${p.fouls} pf
+            </div>
+          </div>`,
+      )}
+      ${
+        tot
+          ? html`<div class="bs-line total">
+              <div class="bs-row">
+                <span class="bs-name">Team</span><span>${tot.points ?? "–"}</span
+                ><span>${tot.rebounds ?? "–"}</span
+                ><span>${tot.assists ?? "–"}</span><span>${tot.pir ?? "–"}</span>
+              </div>
+              <div class="bs-sub">
+                2P ${tot.fg2} · 3P ${tot.fg3} · FT ${tot.ft} · ${tot.steals ?? 0}
+                stl · ${tot.turnovers ?? 0} to · ${tot.fouls ?? 0} pf
+              </div>
+            </div>`
+          : nothing
+      }
+      ${
+        dnp.length
+          ? html`<div class="foot">
+              Did not play: ${dnp.map((p) => p.name).join(", ")}
+            </div>`
+          : nothing
+      }
+      ${state === "IN" ? html`<div class="foot">Updates with the live score.</div>` : nothing}
     </div>`;
   }
 
@@ -2171,6 +2310,109 @@ export class EuroLeagueTrackerCard extends LitElement {
     </div>`;
   }
 
+  /** One of your players: his season in the Team tab's boxes, each figure ranked among the league's players. */
+  private _statsPlayer(p: Attrs, pool?: number) {
+    const st: Attrs = p.stats ?? {};
+    const season: Attrs = p.season ?? {};
+    const detail = [
+      p.number != null ? `#${p.number}` : null,
+      p.position,
+      p.country,
+      p.height ? `${p.height} cm` : null,
+    ]
+      .filter(Boolean)
+      .join(" · ");
+    const games = st.games
+      ? [
+          `${st.games} games`,
+          st.starts != null ? `${st.starts} starts` : null,
+          st.minutes != null ? `${st.minutes} min` : null,
+        ]
+          .filter(Boolean)
+          .join(" · ")
+      : "";
+    const boxes = PLAYER_BOXES.map(([title, rows]) => {
+      const lines = rows
+        .filter(([k]) => Array.isArray(season[k]))
+        .map(([k, label]) => {
+          const [v, n] = season[k] as [number, number];
+          return html`<div
+            class="sbox-r"
+            role="row"
+            aria-label=${`${label} ${boxValue(k, v)}, ${n}${ordinalSuffix(n)}${pool ? ` of ${pool}` : ""}`}
+          >
+            <span class="k">${label}</span><span class="v">${boxValue(k, v)}</span
+            ><span class="rk ${n <= 3 ? "top" : ""}">${n}</span>
+          </div>`;
+        });
+      return lines.length
+        ? html`<div class="sbox" role="table" aria-label=${title}>
+            <div class="sbox-h">
+              <span class="t">${title}</span><span class="c v">Value</span
+              ><span class="c n">#</span>
+            </div>
+            ${lines}
+          </div>`
+        : nothing;
+    });
+    const any = PLAYER_BOXES.some(([, rows]) => rows.some(([k]) => Array.isArray(season[k])));
+    return html`<button class="back" @click=${() => (this._player = null)}>
+        ‹ Roster
+      </button>
+      <div class="phead">
+        ${
+          p.headshot && !this._broken.has(p.headshot)
+            ? html`<img
+                class="head-shot big"
+                src=${p.headshot}
+                alt=""
+                referrerpolicy="no-referrer"
+                @error=${() => (this._broken = new Set([...this._broken, p.headshot]))}
+              />`
+            : html`<span class="head-shot big fallback" aria-hidden="true"
+                >${initials(p.name)}</span
+              >`
+        }
+        <div>
+          <div class="pname-big">${p.name}</div>
+          ${detail ? html`<div class="rsub">${detail}</div>` : nothing}
+          ${games ? html`<div class="rsub">${games}</div>` : nothing}
+        </div>
+      </div>
+      ${boxes}
+      <div class="foot">
+        ${
+          any
+            ? `Every figure from the EuroLeague's player tables, ranked among the ${pool ?? "league's"} players they list. Ranks 1–3 in the team colour.`
+            : "His season figures aren't available yet."
+        }
+      </div>`;
+  }
+
+  /** The top five of each category, straight from the leaders table; your players highlighted. */
+  private _statsLeaders(leaders: Attrs, me?: string) {
+    return html`${LEADER_BOXES.map(([k, title]) => {
+      const rows: Attrs[] = (leaders[k] ?? []).slice(0, 5);
+      return rows.length
+        ? html`<div class="sbox" role="table" aria-label=${title}>
+            <div class="sbox-h row">
+              <span class="t">${title}</span><span class="r dim">per game</span>
+            </div>
+            ${rows.map(
+              (r) =>
+                html`<div class="lrow ${r.team === me ? "me" : ""}" role="row">
+                  <span class="lr">${r.rank}</span
+                  ><span class="lteam">${r.team}</span
+                  ><span class="lname">${r.name}</span
+                  ><span class="lv">${Number(r.value).toFixed(1)}</span>
+                </div>`,
+            )}
+          </div>`
+        : nothing;
+    })}
+    <div class="foot">The EuroLeague's league leaders table.</div>`;
+  }
+
   /** The squad, best first, with each player's league-leader ranks under the name. */
   private _statsRoster(roster: Attrs, ranks: Attrs[]) {
     const players: Attrs[] = roster.players;
@@ -2210,7 +2452,15 @@ export class EuroLeagueTrackerCard extends LitElement {
         .filter(Boolean)
         .join(" · ");
       const badge = badges(p.name);
-      return html`<div class="rrow">
+      const open = () => (this._player = p.code);
+      return html`<div
+        class="rrow tap"
+        role="button"
+        tabindex="0"
+        aria-label=${`${p.name}: open his page`}
+        @click=${open}
+        @keydown=${(e: KeyboardEvent) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), open())}
+      >
         ${
           p.headshot && !this._broken.has(p.headshot)
             ? html`<img
@@ -2289,7 +2539,37 @@ export class EuroLeagueTrackerCard extends LitElement {
 
   private _statsPlayers(at: Attrs) {
     const ranks: Attrs[] = at.team_leader_ranks ?? [];
-    if (at.roster?.players?.length) return this._statsRoster(at.roster, ranks);
+    if (at.roster?.players?.length) {
+      const page = this._player
+        ? at.roster.players.find((p: Attrs) => p.code === this._player)
+        : undefined;
+      if (page) return this._statsPlayer(page, at.roster.pool);
+      const leaders: Attrs = at.league_leaders ?? {};
+      const hasLeaders = LEADER_BOXES.some(([k]) => leaders[k]?.length);
+      const view = hasLeaders ? this._playersView : "roster";
+      return html`${
+        hasLeaders
+          ? html`<div class="seg" role="tablist" aria-label="Players">
+              ${(
+                [
+                  ["roster", "Roster"],
+                  ["leaders", "League leaders"],
+                ] as const
+              ).map(
+                ([k, label]) =>
+                  html`<button
+                    role="tab"
+                    aria-selected=${view === k ? "true" : "false"}
+                    @click=${() => (this._playersView = k)}
+                  >
+                    ${label}
+                  </button>`,
+              )}
+            </div>`
+          : nothing
+      }
+      ${view === "leaders" ? this._statsLeaders(leaders, at.team_abbr) : this._statsRoster(at.roster, ranks)}`;
+    }
     const league: Attrs = at.league_leaders ?? {};
     const parts: TemplateResult[] = [];
     if (ranks.length) {

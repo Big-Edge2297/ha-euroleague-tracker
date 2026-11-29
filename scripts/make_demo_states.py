@@ -93,6 +93,48 @@ def demo_scoreboard():
     return board
 
 
+# Sasha Vezenkov's season after round 14 (29 Nov 2026): the API's traditional and advanced
+# player tables, ranked among the 228 players they list. [value, rank]
+VEZENKOV_SEASON = {
+    k: [float(v), int(r)]
+    for k, v, r in (
+        item.split(":")
+        for item in [
+            "points:20.2:2",
+            "pir:23.9:1",
+            "minutes:27.9:3",
+            "assists:1.1:122",
+            "ast_to:1.1:146",
+            "fg2m:5.4:2",
+            "fg2a:7.5:8",
+            "fg2_pct:71.4:17",
+            "fg3m:1.9:19",
+            "fg3a:4.9:21",
+            "fg3_pct:39.1:77",
+            "ftm:3.7:6",
+            "fta:4.4:9",
+            "ft_pct:85.2:64",
+            "efg_pct:66.4:30",
+            "ts_pct:70.5:17",
+            "oreb:1.4:39",
+            "dreb:4.8:3",
+            "rebounds:6.1:10",
+            "oreb_pct:5.8:93",
+            "dreb_pct:19.3:21",
+            "reb_pct:12.7:38",
+            "steals:0.7:67",
+            "blocks:0.1:104",
+            "turnovers:1.0:106",
+            "tov_ratio:6.1:20",
+            "ast_ratio:6.9:211",
+            "fouls:0.9:8",
+            "fouls_drawn:3.3:24",
+            "blocks_against:0.1:41",
+        ]
+    )
+}
+
+
 def demo_roster():
     roster = parser.parse_roster(
         load("roster_oly.json"),
@@ -102,6 +144,13 @@ def demo_roster():
         datetime(2026, 11, 27, 15, tzinfo=UTC),
     )
     roster["players"] = [{**p, "followed": p["code"] == "003469"} for p in roster["players"]]
+    # The fixtures hold a trimmed player table, so only Vezenkov has his full, real page.
+    for p in roster["players"]:
+        p.pop("season", None)
+        if p["code"] == "003469":
+            p["season"] = VEZENKOV_SEASON
+            p["stats"]["starts"] = 14
+    roster["pool"] = 228
     return roster
 
 

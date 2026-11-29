@@ -516,6 +516,7 @@ def test_roster_players_best_first_with_averages_and_the_staff():
         "joined": None,
         "stats": {
             "games": 14,
+            "starts": None,
             "minutes": 27.9,
             "points": 20.2,
             "rebounds": 6.1,
@@ -524,7 +525,16 @@ def test_roster_players_best_first_with_averages_and_the_staff():
             "blocks": None,
             "pir": 23.9,
         },
+        # The trimmed fixture's figures, ranked among its 11 players (the real table has 228).
+        "season": {
+            "points": [20.2, 1],
+            "pir": [23.9, 1],
+            "minutes": [27.9, 2],
+            "assists": [1.1, 6],
+            "rebounds": [6.1, 1],
+        },
     }
+    assert roster["pool"] == 11
     assert [p["name"] for p in players[:3]] == ["Sasha Vezenkov", "Evan Fournier", "Mbaye Ndiaye"]
     # Players without averages come last, by number; another club's players never show up.
     assert [p["number"] for p in players[10:]] == ["4", "8", "9", "21", "22", "29", "42", "55"]
@@ -671,3 +681,20 @@ def test_eurocup_knockout_rounds_round_by_round_with_group_seeds():
     # Rounds not on the schedule yet: empty, for the card to show as places to be decided.
     assert rounds[1]["series"] == [] and out["champion"] is None
     assert parser.parse_bracket([], rows, EUROCUP) is None
+
+
+def test_player_figures_rank_against_every_player_in_the_tables():
+    trad = {
+        "players": [
+            {"player": {"code": "A", "team": {"code": "OLY"}}, "pointsScored": 20.0, "turnovers": 1.0},
+            {"player": {"code": "B", "team": {"code": "PAN"}}, "pointsScored": 25.0, "turnovers": 3.0},
+            {"player": {"code": "C", "team": {"code": "OLY"}}, "pointsScored": 25.0, "turnovers": 0.5},
+        ]
+    }
+    adv = {"players": [{"player": {"code": "A", "team": {"code": "OLY"}}, "trueShootingPercentage": "70.5%"}]}
+    figures, pool = parser.player_figures(trad, adv, "OLY")
+    assert pool == 3 and set(figures) == {"A", "C"}
+    # Ties share the better rank; fewer turnovers is better.
+    assert figures["A"]["points"] == [20.0, 3] and figures["C"]["points"] == [25.0, 1]
+    assert figures["A"]["turnovers"] == [1.0, 2] and figures["C"]["turnovers"] == [0.5, 1]
+    assert figures["A"]["ts_pct"] == [70.5, 1] and "ts_pct" not in figures["C"]

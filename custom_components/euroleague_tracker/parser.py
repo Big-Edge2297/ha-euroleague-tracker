@@ -364,6 +364,10 @@ def parse_boxscore(box: dict[str, Any], team_code: str, team_names: tuple[str, .
                 }
                 for p in top
             ]
+            # Every player, in the feed's order: the card's box score (starters first, then by PIR).
+            out.setdefault("box_score", {})[side] = [
+                _box_line(p) for p in block.get("PlayersStats") or [] if p.get("Player")
+            ]
             tot = block.get("totr") or {}
             out.setdefault("game_stats", {})[side] = _team_totals(tot)
             out.setdefault("coach", {})[side] = pretty_name(block.get("Coach"))
@@ -382,6 +386,33 @@ def _pct(made: Any, att: Any) -> float | None:
     if not a:
         return None
     return round(100 * (m or 0) / a, 1)
+
+
+def _box_line(p: dict[str, Any]) -> dict[str, Any]:
+    """One player's line in the box score, as the feed gives it. minutes is None when he didn't play."""
+    played = p.get("Minutes") not in (None, "", "DNP")
+
+    def made(m: str, a: str) -> list[int]:
+        return [to_int(p.get(m)) or 0, to_int(p.get(a)) or 0]
+
+    return {
+        "code": player_code(p.get("Player_ID")),
+        "number": str(p.get("Dorsal") or "").strip(),
+        "name": pretty_name(p.get("Player")),
+        "starter": bool(to_int(p.get("IsStarter"))),
+        "minutes": str(p.get("Minutes")).strip() if played else None,
+        "points": to_int(p.get("Points")) or 0,
+        "fg2": made("FieldGoalsMade2", "FieldGoalsAttempted2"),
+        "fg3": made("FieldGoalsMade3", "FieldGoalsAttempted3"),
+        "ft": made("FreeThrowsMade", "FreeThrowsAttempted"),
+        "rebounds": to_int(p.get("TotalRebounds")) or 0,
+        "assists": to_int(p.get("Assistances")) or 0,
+        "steals": to_int(p.get("Steals")) or 0,
+        "turnovers": to_int(p.get("Turnovers")) or 0,
+        "blocks": to_int(p.get("BlocksFavour")) or 0,
+        "fouls": to_int(p.get("FoulsCommited")) or 0,
+        "pir": to_int(p.get("Valuation")) or 0,
+    }
 
 
 def _team_totals(tot: dict[str, Any]) -> dict[str, Any]:
@@ -772,6 +803,7 @@ def build_game_attributes(
             "capacity": to_int(venue.get("capacity")),
             "quarter_scores": None,
             "top_players": None,
+            "box_score": None,
             "game_stats": None,
             "play_by_play": None,
             "shots": None,
@@ -2023,6 +2055,7 @@ def _player_averages(payload: Any, team_code: str) -> dict[str, dict[str, Any]]:
 
         out[code] = {
             "games": gp or 0,
+            "starts": to_int(row.get("gamesStarted")),
             "minutes": r("minutesPlayed"),
             "points": r("pointsScored"),
             "rebounds": r("totalRebounds"),
@@ -2040,12 +2073,83 @@ def _roster_order(p: dict[str, Any]) -> tuple[float, int]:
     return (-(stats.get("pir") or -999), to_int(p["number"]) or 999)
 
 
+# A player's page: every figure as the API's two player tables give it ("t" traditional,
+# "a" advanced). key: (table, field, lower is better)
+PLAYER_STATS: dict[str, tuple[str, str, bool]] = {
+    "points": ("t", "pointsScored", False),
+    "pir": ("t", "pir", False),
+    "minutes": ("t", "minutesPlayed", False),
+    "assists": ("t", "assists", False),
+    "ast_to": ("a", "assistsToTurnoversRatio", False),
+    "fg2m": ("t", "twoPointersMade", False),
+    "fg2a": ("t", "twoPointersAttempted", False),
+    "fg2_pct": ("t", "twoPointersPercentage", False),
+    "fg3m": ("t", "threePointersMade", False),
+    "fg3a": ("t", "threePointersAttempted", False),
+    "fg3_pct": ("t", "threePointersPercentage", False),
+    "ftm": ("t", "freeThrowsMade", False),
+    "fta": ("t", "freeThrowsAttempted", False),
+    "ft_pct": ("t", "freeThrowsPercentage", False),
+    "efg_pct": ("a", "effectiveFieldGoalPercentage", False),
+    "ts_pct": ("a", "trueShootingPercentage", False),
+    "oreb": ("t", "offensiveRebounds", False),
+    "dreb": ("t", "defensiveRebounds", False),
+    "rebounds": ("t", "totalRebounds", False),
+    "oreb_pct": ("a", "offensiveReboundsPercentage", False),
+    "dreb_pct": ("a", "defensiveReboundsPercentage", False),
+    "reb_pct": ("a", "reboundsPercentage", False),
+    "steals": ("t", "steals", False),
+    "blocks": ("t", "blocks", False),
+    "turnovers": ("t", "turnovers", True),
+    "tov_ratio": ("a", "turnoversRatio", True),
+    "ast_ratio": ("a", "assistsRatio", False),
+    "fouls": ("t", "foulsCommited", True),
+    "fouls_drawn": ("t", "foulsDrawn", False),
+    "blocks_against": ("t", "blocksAgainst", True),
+}
+
+
+def player_figures(traditional: Any, advanced: Any, team_code: str) -> tuple[dict[str, dict[str, Any]], int]:
+    """The club's players' figures, each as [value, rank among every player the table lists].
+
+    The figures are the API's own; only the ranks are worked out here (1 = best,
+    ties share; for turnovers, fouls and blocks against the lowest is best).
+    Returns them by player code, and how many players the traditional table has.
+    """
+    tables = {"t": _rows_of(traditional), "a": _rows_of(advanced)}
+    values: dict[str, dict[str, float]] = {}  # stat key -> player code -> value
+    mine: set[str] = set()
+    for key, (table, field_name, _) in PLAYER_STATS.items():
+        col = values.setdefault(key, {})
+        for row in tables[table]:
+            player = row.get("player") or {}
+            code = clean_code(player.get("code"))
+            value = _num(row.get(field_name))
+            if code and value is not None:
+                col[code] = value
+                if clean_code((player.get("team") or {}).get("code")) == team_code:
+                    mine.add(code)
+    out: dict[str, dict[str, Any]] = {}
+    for code in mine:
+        figures: dict[str, Any] = {}
+        for key, (_, _, lower) in PLAYER_STATS.items():
+            col = values[key]
+            if code not in col:
+                continue
+            v = col[code]
+            better = sum(1 for o in col.values() if (o < v if lower else o > v))
+            figures[key] = [round(v, 1), better + 1]
+        out[code] = figures
+    return out, len(tables["t"])
+
+
 def parse_roster(
     people: Any,
     player_stats: Any,
     team_code: str,
     first_game: datetime | None,
     now: datetime | None = None,
+    player_advanced: Any = None,
 ) -> dict[str, Any]:
     """The club's players with season averages, and the coaching staff.
 
@@ -2054,6 +2158,7 @@ def parse_roster(
     """
     now = now or datetime.now(UTC)
     averages = _player_averages(player_stats, team_code)
+    figures, pool = player_figures(player_stats, player_advanced, team_code)
     players, coaches, assistants = [], [], []
     for entry in people if isinstance(people, list) else _rows_of(people):
         if not isinstance(entry, dict) or entry.get("active") is False:
@@ -2092,10 +2197,17 @@ def parse_roster(
                 "headshot": headshot if image_allowed(headshot) else None,
                 "joined": joined,
                 **({"stats": averages[code]} if code in averages else {}),
+                **({"season": figures[code]} if code in figures else {}),
             }
         )
     # Best first by PIR, then the players without averages by number.
     players.sort(key=_roster_order)
     if not players:
         return {}
-    return {"players": players, "head_coach": coaches[0] if coaches else None, "assistants": assistants}
+    return {
+        "players": players,
+        "head_coach": coaches[0] if coaches else None,
+        "assistants": assistants,
+        # How many players the league's table lists: what each player's ranks are out of.
+        "pool": pool or None,
+    }

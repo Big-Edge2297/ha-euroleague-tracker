@@ -73,6 +73,7 @@ class GameSensor(_Base):
         {
             "play_by_play",
             "top_players",
+            "box_score",
             "game_stats",
             "quarter_scores",
             "shots",

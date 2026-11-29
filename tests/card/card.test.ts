@@ -269,14 +269,44 @@ test("final: result pill, score and quarter scores", async () => {
   ]);
 });
 
-test("final: top performers by PIR from the box score", async () => {
+test("final: the full box score, starters first, two lines a player", async () => {
   const el = await game("final");
-  const players = text($(el, ".players"));
-  assert.match(
-    players,
-    /^Player PTS REB AST PIR Cory Joseph #34 27 1 3 31 Evan Fournier #94 23 1 11 27/,
+  const box = $(el, '.sbox[aria-label="Box score"]')!;
+  assert.ok(box);
+  const lines = [...box.querySelectorAll(".bs-line:not(.total)")];
+  // 10 played; starters (S) first by PIR, then the bench by PIR.
+  assert.equal(lines.length, 10);
+  assert.equal(
+    text(lines[0]),
+    "#34 Cory Joseph S 27 1 3 31 37:49 · 2P 5/7 · 3P 5/6 · FT 2/2 · 2 stl · 2 to · 0 blk · 2 pf",
   );
-  assert.equal($$(el, ".players .pname").length, 4);
+  assert.deepEqual(
+    lines.map((l) => text(l.querySelector(".bs-name"))).slice(0, 6),
+    [
+      "#34 Cory Joseph S",
+      "#94 Evan Fournier S",
+      "#14 Sasha Vezenkov S",
+      "#88 Tyrique Jones S",
+      "#3 Tyson Ward S",
+      "#45 Donta Hall",
+    ],
+  );
+  assert.match(text(box.querySelector(".bs-line.total")), /^Team 104 36 23 121 2P 26\/40 · 3P 12\/30 · FT 16\/22/);
+  assert.match(text(box), /Did not play: Nikolaos Plotas, Bryant Dunston/);
+  // With tabs, your players open their page; the other club's are plain.
+  const tabs = await game("final", { view: "tabs" });
+  assert.ok($(tabs, "button.bs-name"));
+  ($$(el, ".seg button")[1] as HTMLElement).click();
+  await el.updateComplete;
+  assert.match(text($(el, '.sbox[aria-label="Box score"]')), /Antonio Blakeney/);
+  assert.equal($(el, '.sbox[aria-label="Box score"] button.bs-name'), null);
+});
+
+test("final: without the full box score (older integration), the top performers as before", async () => {
+  const hass = makeHass("final");
+  hass.states[IDS.game].attributes.box_score = null;
+  const el = await mount({}, hass);
+  assert.match(text($(el, ".players")), /^Player PTS REB AST PIR Cory Joseph #34 27 1 3 31/);
 });
 
 test("final: team comparison bars, our share drawn in the accent", async () => {
@@ -1939,4 +1969,74 @@ test("stats · team: the Value and # headers sit over their columns", async () =
   const el = await mount({ view: "stats" });
   const h = $(el, ".sbox-h")!;
   assert.ok(h.querySelector(".c.v") && h.querySelector(".c.n"));
+});
+
+// ------------------------------------------------------------ v0.9.0
+
+test("players: a roster row opens his page, the Team tab's boxes ranked among the league's players", async () => {
+  const el = await statsTab("Players");
+  const vez = $$(el, ".rrow.tap").find((r) => /Sasha Vezenkov/.test(text(r))) as HTMLElement;
+  vez.click();
+  await el.updateComplete;
+  assert.equal(text($(el, ".phead")), "Sasha Vezenkov #14 · Forward · GRE · 206 cm 14 games · 14 starts · 27.9 min");
+  assert.deepEqual(
+    $$(el, ".sbox").map((b) => b.getAttribute("aria-label")),
+    ["Summary", "Offence", "Rebounds", "Defence", "Other"],
+  );
+  const rows = $$(el, ".sbox-r").map((r) => r.getAttribute("aria-label"));
+  assert.equal(rows.length, 30);
+  assert.equal(rows[0], "Points 20.2, 2nd of 228");
+  assert.ok(rows.includes("PIR 23.9, 1st of 228"));
+  assert.ok(rows.includes("True shooting % 70.5%, 17th of 228"));
+  assert.match(cardText(el), /ranked among the 228 players they list/);
+  // Back to the roster.
+  ($(el, "button.back") as HTMLElement).click();
+  await el.updateComplete;
+  assert.ok($(el, ".roster"));
+});
+
+test("players: a player without season figures gets his header and a note", async () => {
+  const el = await statsTab("Players");
+  const other = $$(el, ".rrow.tap").find((r) => /Evan Fournier/.test(text(r))) as HTMLElement;
+  other.click();
+  await el.updateComplete;
+  assert.match(text($(el, ".phead")), /Evan Fournier/);
+  assert.equal($$(el, ".sbox").length, 0);
+  assert.match(cardText(el), /His season figures aren't available yet/);
+});
+
+test("players: the league leaders, top five of each, your players marked", async () => {
+  const el = await statsTab("Players");
+  assert.deepEqual($$(el, ".seg button").map(text), ["Roster", "League leaders"]);
+  ($$(el, ".seg button")[1] as HTMLElement).click();
+  await el.updateComplete;
+  assert.deepEqual(
+    $$(el, ".sbox").map((b) => b.getAttribute("aria-label")),
+    ["Points", "Rebounds", "Assists", "PIR"],
+  );
+  const points = [...$$(el, ".sbox")[0].querySelectorAll(".lrow")];
+  assert.equal(points.length, 5);
+  assert.equal(text(points[0]), "1 PRS Nadir Hifi 20.4");
+  assert.ok(points[1].classList.contains("me"));
+  assert.equal($(el, ".roster"), null);
+});
+
+test("players: without the leaders table (option off), no switch, just the roster", async () => {
+  const hass = makeHass();
+  hass.states[IDS.stats].attributes.league_leaders = {};
+  const el = await statsTab("Players", hass);
+  assert.equal($(el, ".seg"), null);
+  assert.ok($(el, ".roster"));
+});
+
+test("box score: your player's name opens his page in Stats · Players", async () => {
+  // A card showing only the game view has nowhere to go: plain names.
+  assert.equal($(await game("final", { view: "game" }), "button.bs-name"), null);
+  const el = await game("final", { view: "tabs" });
+  const vez = $$(el, "button.bs-name").find((b) => /Vezenkov/.test(text(b))) as HTMLElement;
+  vez.click();
+  await el.updateComplete;
+  assert.match(text($(el, ".phead")), /Sasha Vezenkov/);
+  const on = $$(el, ".subtabs button").find((b) => b.getAttribute("aria-selected") === "true");
+  assert.equal(text(on ?? null), "Players");
 });

@@ -264,6 +264,7 @@ class EuroLeagueCoordinator(DataUpdateCoordinator[TrackerData]):
                     "teamadv:",
                     "teamopp:",
                     "playertrad:",
+                    "playeradv:",
                     "leaders:",
                 ):
                     api.invalidate(prefix)
@@ -362,6 +363,7 @@ class EuroLeagueCoordinator(DataUpdateCoordinator[TrackerData]):
             await self._safe(api.player_traditional(season_code)) or {},
             self.team_code,
             parser.game_start(mine[0]) if mine else None,
+            player_advanced=await self._safe(api.player_advanced(season_code)) or {},
         )
         await self._update_player_lines(season_code, roster, game, state, box, played)
         data = TrackerData(
