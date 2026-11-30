@@ -18,9 +18,10 @@ from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, Upda
 from homeassistant.util import dt as dt_util
 
 from . import parser
-from .api import EuroLeagueApi, EuroLeagueApiError, EuroLeagueAuthError
+from .api import EuroLeagueApi, EuroLeagueApiError, EuroLeagueAuthError, EuroLeagueRateLimitError
 from .const import (
     BOX_READS,
+    CATCH_UP_MAX,
     COMPETITIONS,
     CONF_COMPETITION,
     CONF_EVENT_DELAY,
@@ -34,6 +35,8 @@ from .const import (
     DEFAULT_LIVE_INTERVAL,
     DEFAULT_POST_GAME_HOURS,
     DOMAIN,
+    ERROR_BACKOFF_MAX,
+    ERROR_BACKOFF_MIN,
     EVENT_NAME,
     FORMATS,
     H2H_PAST_SEASONS,
@@ -42,6 +45,8 @@ from .const import (
     INTERVAL_POST_GAME,
     INTERVAL_PRE_GAME,
     POSITION_READS,
+    READ_TRIES,
+    RETRY_AFTER_MAX,
     STATE_IN,
     STATE_NOT_FOUND,
     STATE_POST,
@@ -155,6 +160,18 @@ class EuroLeagueCoordinator(DataUpdateCoordinator[TrackerData]):
         self._game_best: dict[tuple[str, int], dict[str, Any]] = {}
         self._tops_pending = False
         self._box_tries: dict[tuple[str, int], int] = {}
+        # Failed catch-up reads per finished game (shots) and per round (standings).
+        self._zone_tries: dict[tuple[str, int], int] = {}
+        self._zones_given_up: set[tuple[str, int]] = set()
+        self._position_tries: dict[tuple[str, int], int] = {}
+        # Catch-up wait: one minute while reads succeed, doubling while they don't.
+        self._catch_up = ZONE_CATCH_UP
+        # Error backoff: the wait of the last good update, failures in a row, and
+        # the longest Retry-After a rate-limited optional read asked for this update.
+        self._good_interval: timedelta | None = None
+        self._failures = 0
+        self._throttle: timedelta | None = None
+        self._season: str | None = None
 
     # ------------------------------------------------------------- options
 
@@ -185,7 +202,25 @@ class EuroLeagueCoordinator(DataUpdateCoordinator[TrackerData]):
     async def _async_update_data(self) -> TrackerData:
         try:
             data = await self._update(datetime.now(UTC))
-        except EuroLeagueAuthError as err:
+        except EuroLeagueApiError as err:
+            self._back_off(err)
+            self._raise_failed(err)
+        self._failures = 0
+        self._good_interval = self.update_interval
+        ir.async_delete_issue(self.hass, DOMAIN, "api_access_refused")
+        return data
+
+    def _back_off(self, err: EuroLeagueApiError) -> None:
+        """Wait longer after each failed update, so a bad API day or a 429 isn't hammered."""
+        self._failures += 1
+        base = max(self._good_interval or self.update_interval or ERROR_BACKOFF_MIN, ERROR_BACKOFF_MIN)
+        wait = min(base * 2 ** (self._failures - 1), ERROR_BACKOFF_MAX)
+        if isinstance(err, EuroLeagueRateLimitError) and err.retry_after:
+            wait = max(wait, min(timedelta(seconds=err.retry_after), RETRY_AFTER_MAX))
+        self.update_interval = wait
+
+    def _raise_failed(self, err: EuroLeagueApiError) -> None:
+        if isinstance(err, EuroLeagueAuthError):
             # EuroLeague started refusing anonymous access. There's nothing the
             # user can enter, so show a Repairs issue and keep retrying.
             ir.async_create_issue(
@@ -202,19 +237,21 @@ class EuroLeagueCoordinator(DataUpdateCoordinator[TrackerData]):
                 translation_key="api_refused",
                 translation_placeholders={"error": str(err)},
             ) from err
-        except EuroLeagueApiError as err:
-            raise UpdateFailed(
-                translation_domain=DOMAIN,
-                translation_key="api_error",
-                translation_placeholders={"error": str(err)},
-            ) from err
-        ir.async_delete_issue(self.hass, DOMAIN, "api_access_refused")
-        return data
+        raise UpdateFailed(
+            translation_domain=DOMAIN,
+            translation_key="api_error",
+            translation_placeholders={"error": str(err)},
+        ) from err
 
     async def _update(self, now: datetime) -> TrackerData:
         api = self.api
         season = await api.current_season(now)
         season_code = season["code"]
+        self._throttle = None
+        api.prune()
+        if season_code != self._season:
+            await self._new_season(season_code)
+        progress = self._progress()
         comp_name = COMPETITIONS.get(self.competition, self.competition)
 
         all_games = await api.games(season_code)
@@ -417,9 +454,51 @@ class EuroLeagueCoordinator(DataUpdateCoordinator[TrackerData]):
         remember_crests(self.hass, crests_from(data))
         self.update_interval = self._next_interval(state, game, now)
         if self._zones_pending or self._positions_pending or self._tops_pending:
-            # More finished games' shots still to read: come back soon for them.
-            self.update_interval = min(self.update_interval, ZONE_CATCH_UP)
+            # More finished games' shots still to read: come back soon for them,
+            # sooner while reads succeed, later while they don't.
+            if self._progress() > progress:
+                self._catch_up = ZONE_CATCH_UP
+            else:
+                self._catch_up = min(self._catch_up * 2, CATCH_UP_MAX)
+            self.update_interval = min(self.update_interval, self._catch_up)
+        else:
+            self._catch_up = ZONE_CATCH_UP
+        if self._throttle:
+            # An optional read was rate limited: don't come back before the server asked.
+            self.update_interval = max(self.update_interval, self._throttle)
         return data
+
+    def _progress(self) -> int:
+        """How many catch-up reads are settled, to tell whether an update got anywhere."""
+        return len(self._zones) + len(self._positions) + len(self._game_best) + len(self._zones_given_up)
+
+    async def _new_season(self, season_code: str) -> None:
+        """Forget other seasons' per-game data (game codes start again every season).
+
+        Runs on the first update too, so a saved zones file from last season is trimmed.
+        """
+        await self._load_zones()
+        zones_before = len(self._zones)
+        for cache in (
+            self._zones,
+            self._positions,
+            self._game_best,
+            self._box_tries,
+            self._zone_tries,
+            self._position_tries,
+        ):
+            for key in [k for k in cache if k[0] != season_code]:
+                del cache[key]
+        self._zones_given_up = {k for k in self._zones_given_up if k[0] == season_code}
+        if self._season is not None:
+            self._final_box_cache.clear()
+            self._milestones_seen.clear()
+            self._lines_tried.clear()
+            self._periods_seen.clear()
+            self._past_games.clear()
+        if len(self._zones) != zones_before:
+            self._save_zones()
+        self._season = season_code
 
     async def _standings(self, season_code: str, now: datetime) -> tuple[list[dict[str, Any]], int | None]:
         rounds = await self._safe(self.api.rounds(season_code)) or []
@@ -454,6 +533,12 @@ class EuroLeagueCoordinator(DataUpdateCoordinator[TrackerData]):
             reads += 1
             payload = await self._safe(self.api.standings(season_code, rnd))
             if payload is None:
+                tries = self._position_tries.get((season_code, rnd), 0) + 1
+                self._position_tries[(season_code, rnd)] = tries
+                if tries >= READ_TRIES:
+                    # Keeps failing (a 404 for that round): leave the round out instead of asking forever.
+                    _LOGGER.debug("Giving up on round %s standings of %s", rnd, season_code)
+                    self._positions[(season_code, rnd)] = {}
                 continue
             place = parser.team_place(parser.parse_standings(payload, self.format), self.team_code)
             # Before the team's first game it has no row: remember that too, so it isn't read again.
@@ -488,7 +573,7 @@ class EuroLeagueCoordinator(DataUpdateCoordinator[TrackerData]):
                 tries = self._box_tries.get(key, 0) + 1
                 self._box_tries[key] = tries
                 # No box score yet (just finished, or a feed hiccup): try again, three times at most.
-                if box or tries >= 3:
+                if box or tries >= READ_TRIES:
                     self._game_best[key] = parser.best_line(box) or {}
         self._tops_pending = any(
             g.get("played") and (season_code, g.get("game_code")) not in self._game_best
@@ -531,17 +616,33 @@ class EuroLeagueCoordinator(DataUpdateCoordinator[TrackerData]):
         a few games per update so the first start stays quick, and never while
         a game is live (those updates must stay fast)."""
         await self._load_zones()
-        missing = [g["gameCode"] for g in played if (season_code, g["gameCode"]) not in self._zones]
+        missing = [
+            g["gameCode"]
+            for g in played
+            if (season_code, g["gameCode"]) not in self._zones
+            and (season_code, g["gameCode"]) not in self._zones_given_up
+        ]
         fetched = False
         for code in missing[:ZONE_FETCHES_PER_UPDATE] if fetch else []:
+            key = (season_code, code)
             points = await self._safe(self.api.shots(season_code, code))
             if points:
-                self._zones[(season_code, code)] = parser.zone_counts(points, self.team_code)
+                self._zones[key] = parser.zone_counts(points, self.team_code)
                 fetched = True
+                continue
+            # Failing or empty (a forfeit has no shots): three tries, then leave that game out.
+            tries = self._zone_tries.get(key, 0) + 1
+            self._zone_tries[key] = tries
+            if tries >= READ_TRIES:
+                _LOGGER.debug("Giving up on the shots of game %s in %s", code, season_code)
+                self._zones_given_up.add(key)
         if fetched:
             self._save_zones()
         codes = {g["gameCode"] for g in played}
-        self._zones_pending = fetch and any((season_code, c) not in self._zones for c in codes)
+        self._zones_pending = fetch and any(
+            (season_code, c) not in self._zones and (season_code, c) not in self._zones_given_up
+            for c in codes
+        )
         merged = parser.merge_zones(
             [z for (s, c), z in self._zones.items() if s == season_code and c in codes]
         )
@@ -553,13 +654,22 @@ class EuroLeagueCoordinator(DataUpdateCoordinator[TrackerData]):
         if self._zones_loaded:
             return
         self._zones_loaded = True
-        stored = await self._zone_store.async_load() or {}
-        if stored.get("team") != self.team_code:
+        try:
+            stored = await self._zone_store.async_load()
+        except Exception:  # noqa: BLE001 - a broken file must never block setup
+            _LOGGER.warning("Saved shot zones could not be read; starting them again")
             return
-        for season, games in (stored.get("zones") or {}).items():
+        if not isinstance(stored, dict) or stored.get("team") != self.team_code:
+            return
+        seasons = stored.get("zones")
+        if not isinstance(seasons, dict):
+            return
+        for season, games in seasons.items():
+            if not isinstance(season, str) or not isinstance(games, dict):
+                continue
             for code, counts in games.items():
-                if isinstance(counts, dict) and code.isdigit():
-                    self._zones[(season, int(code))] = counts
+                if isinstance(code, str) and code.isdigit() and (clean := parser.valid_zone_counts(counts)):
+                    self._zones[(season, int(code))] = clean
 
     @callback
     def _save_zones(self) -> None:
@@ -599,6 +709,9 @@ class EuroLeagueCoordinator(DataUpdateCoordinator[TrackerData]):
             raise
         except EuroLeagueApiError as err:
             _LOGGER.debug("Optional EuroLeague request failed: %s", err)
+            if isinstance(err, EuroLeagueRateLimitError):
+                wait = min(timedelta(seconds=err.retry_after or 60), RETRY_AFTER_MAX)
+                self._throttle = max(self._throttle or wait, wait)
             return None
 
     def _next_interval(self, state: str, game: dict[str, Any] | None, now: datetime) -> timedelta:

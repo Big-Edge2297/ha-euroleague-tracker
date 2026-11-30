@@ -1,5 +1,20 @@
 # Changelog
 
+## v0.10.0 (2026-11-30)
+
+### Security audit
+- A full security review of v0.9.0, by two independent reviewers, found no serious issue: nothing in the API data can run as script on a dashboard, no outside request can be pointed at other hosts, and nothing breaks Home Assistant. This release fixes everything it found, each with a test.
+- Requests: a shot feed or a past round's standings that keeps failing (a forfeited game has no shots) is given up after three tries. Before, it was retried every minute, forever. While catch-up reads get nowhere, the wait between them doubles up to 15 minutes.
+- Errors: after a failed update the integration waits longer each time (from 30 seconds up to 15 minutes) and honours the server's Retry-After on a rate limit, instead of retrying at the live interval.
+- Saved data: a damaged shot-zones file no longer stops the integration from loading; what can't be read is skipped. Data from a past season is cleared when a new season starts.
+- Crests: large crest images are read in full instead of being cut short (which could show a broken crest for a day), and the size limit now works. A failed crest is remembered for 5 minutes, so the crest address, which needs no login, can't be used to make Home Assistant fetch over and over.
+- Input checks: crest, logo and leader images are used only from EuroLeague's image servers, in the integration and the card. Club colours must be hex colours before the card uses them. Season and club codes are checked before they go into an API address, and API answers over 5 MB are refused.
+
+### Notes
+- The repository has a SECURITY.md with how to report a vulnerability privately, and CodeQL code scanning. The release and screenshot workflows give their write access only to the step that needs it, and every action is pinned to a commit.
+- The card tests now all run: since v0.8.0 the test runner had been stopping before the last few tests of each file. They all passed.
+- Refresh your browser or the app after updating, so the new card loads.
+
 ## v0.9.0 (2026-11-29)
 
 ### Box score

@@ -16,7 +16,7 @@ import {
 } from "./format";
 import { styles } from "./styles";
 import "./tile-features";
-import { clubAccent, themeVars, type ThemeName } from "./theme";
+import { clubAccent, safeColor, safeImage, themeVars, type ThemeName } from "./theme";
 
 // The integration loads the card as ".../euroleague-tracker-card.js?v=<version>".
 const CARD_VERSION = (() => {
@@ -637,7 +637,7 @@ export class EuroLeagueTrackerCard extends LitElement {
 
   private _teamColor(a: Attrs): string {
     const c = this._config.team_color || a.team_color || a.team_colors?.[0];
-    return /^#[0-9a-f]{3,8}$/i.test(String(c ?? "")) ? c : "#C62828";
+    return safeColor(c) ?? "#C62828";
   }
 
   private _locale() {
@@ -692,7 +692,7 @@ export class EuroLeagueTrackerCard extends LitElement {
     code: string,
     cls = "crest",
   ): TemplateResult {
-    if (!url || this._broken.has(url)) {
+    if (!url || !safeImage(url) || this._broken.has(url)) {
       return html`<div class="crest-fallback" role="img" aria-label=${code}>
         ${code}
       </div>`;
@@ -781,7 +781,7 @@ export class EuroLeagueTrackerCard extends LitElement {
     return html`<ha-card style=${style} class=${this._pulse ? "pulse" : ""}>
       ${this._confetti ? this._renderConfetti() : nothing}
       ${
-        theme === "team" && a.team_logo && !this._broken.has(a.team_logo)
+        theme === "team" && safeImage(a.team_logo) && !this._broken.has(a.team_logo)
           ? html`<img
               class="watermark"
               src=${a.team_logo}
@@ -1355,7 +1355,7 @@ export class EuroLeagueTrackerCard extends LitElement {
     const them = this._side(a, "opponent");
     const [left, right] = us.homeaway === "away" ? [them, us] : [us, them];
     const crest = (s: ReturnType<typeof this._side>) =>
-      s.logo && !this._broken.has(s.logo)
+      safeImage(s.logo) && !this._broken.has(s.logo)
         ? html`<img
             class="c-crest"
             src=${s.logo}
@@ -1764,7 +1764,7 @@ export class EuroLeagueTrackerCard extends LitElement {
     const url =
       (st.table ?? []).find((r: Attrs) => r.code === code)?.crest ??
       st.scoreboard?.crests?.[code];
-    return url && !this._broken.has(url)
+    return safeImage(url) && !this._broken.has(url)
       ? html`<img
           class="mini-crest"
           src=${url}
@@ -2193,7 +2193,7 @@ export class EuroLeagueTrackerCard extends LitElement {
     );
     return html`<div
       class="vs"
-      style=${oppColor ? `--elt-vs-other:${oppColor}` : ""}
+      style=${safeColor(oppColor) ? `--elt-vs-other:${oppColor}` : ""}
     >
       <div class="vs-teams">
         <div class="vs-side">
@@ -2361,7 +2361,7 @@ export class EuroLeagueTrackerCard extends LitElement {
       </button>
       <div class="phead">
         ${
-          p.headshot && !this._broken.has(p.headshot)
+          safeImage(p.headshot) && !this._broken.has(p.headshot)
             ? html`<img
                 class="head-shot big"
                 src=${p.headshot}
@@ -2462,7 +2462,7 @@ export class EuroLeagueTrackerCard extends LitElement {
         @keydown=${(e: KeyboardEvent) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), open())}
       >
         ${
-          p.headshot && !this._broken.has(p.headshot)
+          safeImage(p.headshot) && !this._broken.has(p.headshot)
             ? html`<img
                 class="head-shot"
                 src=${p.headshot}
@@ -2585,7 +2585,7 @@ export class EuroLeagueTrackerCard extends LitElement {
                   : `Leader: ${top.name} (${top.team}) ${top.value}`;
               return html`<div class="leader">
                 ${
-                  r.image && !this._broken.has(r.image)
+                  safeImage(r.image) && !this._broken.has(r.image)
                     ? html`<img
                         class="head-shot"
                         src=${r.image}
@@ -2959,7 +2959,7 @@ export class EuroLeagueTrackerCard extends LitElement {
           : "fixtures";
     const crest = (code: string) => {
       const url = board.crests?.[code];
-      return url && !this._broken.has(url)
+      return safeImage(url) && !this._broken.has(url)
         ? html`<img
             class="mini-crest"
             src=${url}

@@ -53,6 +53,17 @@ ZONE_CATCH_UP: Final = timedelta(minutes=1)
 POSITION_READS: Final = 10
 # Finished games' box scores read per update for the round's top performer (each is read once).
 BOX_READS: Final = 10
+# A catch-up read (shots, a past round's standings, a box score) that fails this
+# many times is given up until the next restart, so one bad feed can't keep the
+# coordinator on its one-minute catch-up loop.
+READ_TRIES: Final = 3
+# When catch-up updates stop getting anywhere, the wait doubles up to this.
+CATCH_UP_MAX: Final = timedelta(minutes=15)
+# After a failed update the wait doubles from ERROR_BACKOFF_MIN up to ERROR_BACKOFF_MAX
+# (a server's Retry-After is honoured up to RETRY_AFTER_MAX).
+ERROR_BACKOFF_MIN: Final = timedelta(seconds=30)
+ERROR_BACKOFF_MAX: Final = timedelta(minutes=15)
+RETRY_AFTER_MAX: Final = timedelta(hours=1)
 
 
 def zone_store_key(entry_id: str) -> str:

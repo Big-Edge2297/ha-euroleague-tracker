@@ -40,7 +40,7 @@ Follow your **EuroLeague** or **EuroCup** basketball team in Home Assistant: liv
 - **Bundled cards**: the full card with four themes (follow Home Assistant, dark, light, team colours) and a visual editor, and a compact one-line card for sections dashboards.
 - **Blueprints** you can import in one click: flash the lights when your team scores, a final-score notification, a tip-off reminder, a game-day reminder with both clubs' places and spoken announcements on a speaker.
 - **Tile card features**: the live score or result, and the next game, as small rows under a Home Assistant tile card.
-- **Adaptive polling**: every 15 minutes between games, every minute before tip-off, every 15 seconds during a game (adjustable).
+- **Adaptive polling**: every 15 minutes between games, every minute before tip-off, every 15 seconds during a game (adjustable). After errors it waits longer between tries, up to 15 minutes, and respects EuroLeague's rate limits.
 - Follow several teams, in EuroLeague and EuroCup, by adding the integration once per team, and show up to three of them in one card.
 
 ## Installation
@@ -141,11 +141,11 @@ The bulky attributes (`play_by_play`, `top_players`, `box_score`, `game_stats`, 
 <summary>Where the season stats come from</summary>
 
 - **The Stats boxes** show the EuroLeague's own figures from its three team tables (traditional, advanced and opponents), as the API gives them. The card only ranks them among all clubs; the Vs tab ranks both clubs from the same figures. Rank 1 is the best; for points allowed, opponents' shooting, turnovers, turnover ratio, fouls committed and blocks against that means the lowest. A figure a table doesn't have (the EuroCup has fewer) is left out.
-- **Position by round** is the team's place in the EuroLeague's table after each round. Each finished round is read once, ten a minute on the first start.
+- **Position by round** is the team's place in the EuroLeague's table after each round. Each finished round is read once, ten a minute on the first start; a round the API can't give after three tries is left out.
 - **The round's top PIR** is the best PIR line in each finished game's box score, for your team's round and the one before. Each game is read once.
 - **`attack_defence`** (points scored and allowed per game, kept for scripts) is worked out from every game played this season, so overtime counts.
 - **Clinched and eliminated** are worked out from wins alone, counting every tie against your team, so they never appear too early.
-- **Shot zones** add up the shot locations from each of your team's finished games. Each game is read once, ten at a time a minute apart, and saved, so after the first start the zones are complete within a few minutes and a restart doesn't read them again. While they fill in, the card says how many games are in so far ("10 of 14 games"). They are not read during a live game.
+- **Shot zones** add up the shot locations from each of your team's finished games. Each game is read once, ten at a time a minute apart, and saved, so after the first start the zones are complete within a few minutes and a restart doesn't read them again. While they fill in, the card says how many games are in so far ("10 of 14 games"). They are not read during a live game. A game with no shot data (a forfeit, say) is left out after three tries.
 
 </details>
 
@@ -368,13 +368,13 @@ Every answer also has `team_abbr`, `competition` and `season`.
 ## FAQ
 
 **Is the data official?**
-It comes from EuroLeague's public API, the same one its website uses. There's no published developer programme, so EuroLeague could change or lock it at any time. If it starts refusing requests, a notice appears under **Settings → Repairs** and the integration keeps retrying; check the [issues](https://github.com/Big-Edge2297/ha-euroleague-tracker/issues) for news.
+It comes from EuroLeague's public API, the same one its website uses. There's no published developer programme, so EuroLeague could change or lock it at any time. If it starts refusing requests, a notice appears under **Settings → Repairs** and the integration keeps retrying, waiting longer between tries; check the [issues](https://github.com/Big-Edge2297/ha-euroleague-tracker/issues) for news.
 
 **Why do standings points differ from points scored?**
 EuroLeague leaves overtime points out of the standings (points for, against and difference). The standings sensor shows the official standings values; the stats sensor shows real points scored.
 
 **The logos don't show.**
-They load from EuroLeague's image servers in your browser. If a network blocks them, the card shows the team code instead.
+They load from EuroLeague's image servers in your browser (the card shows images from those servers only). If a network blocks them, the card shows the team code instead.
 
 **Why don't I see the integration's icon?**
 Home Assistant shows icons that ship with a custom integration from version 2026.3. On older versions you'll see a placeholder; everything else works.
@@ -412,7 +412,11 @@ pytest               # integration tests, against real recorded API data
 python scripts/make_demo_states.py && python scripts/screenshots.py   # regenerate docs/images
 ```
 
-Every push runs the integration tests on the oldest supported Home Assistant (2025.1) and the newest, the card tests, HACS and hassfest validation, and a dependency audit. Dependabot proposes updates every Monday. See [CONTRIBUTING.md](CONTRIBUTING.md) for how releases work.
+Every push runs the integration tests on the oldest supported Home Assistant (2025.1) and the newest, the card tests, HACS and hassfest validation, a dependency audit and CodeQL code scanning. Workflow actions are pinned to commits, and Dependabot proposes updates every Monday. See [CONTRIBUTING.md](CONTRIBUTING.md) for how releases work.
+
+### Security
+
+Please report a vulnerability privately, not in an issue: see [SECURITY.md](SECURITY.md), which also sums up what the integration contacts and what it checks.
 
 ## Changelog
 

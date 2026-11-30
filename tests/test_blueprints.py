@@ -190,3 +190,48 @@ async def test_game_day_reminder_sends_the_opponent_time_and_both_places(hass: H
     assert len(sent) == 1
     # Switch it off, so its daily time trigger doesn't outlive the test.
     await hass.services.async_call("automation", "turn_off", {"entity_id": "all"}, blocking=True)
+
+
+async def test_names_with_template_syntax_are_spoken_as_they_are(hass: HomeAssistant):
+    """A player or team name from the API is data: templates inside it never run."""
+    from pytest_homeassistant_custom_component.common import async_mock_service
+
+    blueprint = models.Blueprint(
+        load_yaml(FOLDER / "announce.yaml"), expected_domain="automation", schema=AUTOMATION_BLUEPRINT_SCHEMA
+    )
+    inputs = {**INPUTS["announce.yaml"], "announce": ["milestone", "game_final"]}
+    config = models.BlueprintInputs(
+        blueprint, {"use_blueprint": {"path": "x", "input": inputs}}
+    ).async_substitute()
+    config.pop("use_blueprint", None)
+    spoken = async_mock_service(hass, "tts", "speak")
+    hass.states.async_set("sensor.secret", "TOPSECRET")
+    entity = INPUTS["announce.yaml"]["game_events"]
+    hass.states.async_set(entity, "unknown", {"event_type": None})
+    assert await async_setup_component(hass, "automation", {"automation": [config]})
+    await hass.async_block_till_done()
+
+    secret = "{{ states('sensor.secret') }}"
+    loop = "{% for i in range(10**9) %}x{% endfor %}"
+    hass.states.async_set(
+        entity, "t1", {"event_type": "milestone", "player": secret, "kind": "20_points", "points": 21}
+    )
+    await hass.async_block_till_done()
+    hass.states.async_set(
+        entity,
+        "t2",
+        {
+            "event_type": "game_final",
+            "won": False,
+            "team_name": loop,
+            "opponent_name": secret,
+            "team_score": 70,
+            "opponent_score": 72,
+        },
+    )
+    await hass.async_block_till_done()
+    messages = [c.data["message"] for c in spoken]
+    assert len(messages) == 2
+    assert all("TOPSECRET" not in m and "xxx" not in m for m in messages)
+    assert messages[0] == f"{secret} has 21 points."
+    assert loop in messages[1] and secret in messages[1]

@@ -8,11 +8,15 @@ The images are public EuroLeague crests, so the view needs no login (the
 frontend loads entity pictures with a plain <img>). It only ever serves crests
 the integration has seen in EuroLeague data, from the EuroLeague image hosts;
 the image is fetched once, size-limited and embedded as a raster data URI, so
-nothing in the response can run script.
+nothing in the response can run script. A failed fetch is remembered for a few
+minutes and only one fetch per club runs at a time, so requests to this view
+can't turn into a stream of outbound requests. Unknown clubs and failed fetches
+get the same 404.
 """
 
 from __future__ import annotations
 
+import asyncio
 import base64
 import re
 import time
@@ -25,6 +29,7 @@ from homeassistant.components.http import HomeAssistantView  # type: ignore[attr
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
+from .api import ResponseTooLarge, read_capped
 from .const import DOMAIN, IMAGE_HOSTS
 
 CREST_PATH = f"/api/{DOMAIN}/crest"
@@ -32,6 +37,7 @@ CODE = re.compile(r"^[A-Z0-9]{2,5}$")
 ALLOWED_HOSTS = IMAGE_HOSTS
 MAX_BYTES = 512 * 1024
 CACHE_SECONDS = 24 * 3600
+FAIL_SECONDS = 5 * 60
 TIMEOUT = aiohttp.ClientTimeout(total=10)
 
 
@@ -89,7 +95,16 @@ class CrestView(HomeAssistantView):
 
     def __init__(self, hass: HomeAssistant) -> None:
         self.hass = hass
-        self._cache: dict[str, tuple[float, str]] = {}
+        # code -> (when, source, svg or None for a failed fetch). Keys are known club codes only.
+        self._cache: dict[str, tuple[float, str, str | None]] = {}
+        self._locks: dict[str, asyncio.Lock] = {}
+
+    def _fresh(self, code: str, source: str) -> tuple[float, str, str | None] | None:
+        cached = self._cache.get(code)
+        if cached is None or cached[1] != source:
+            return None
+        ttl = CACHE_SECONDS if cached[2] is not None else FAIL_SECONDS
+        return cached if time.monotonic() - cached[0] <= ttl else None
 
     async def get(self, request: web.Request, code: str) -> web.Response:
         if not CODE.match(code):
@@ -97,15 +112,18 @@ class CrestView(HomeAssistantView):
         source = (self.hass.data.get(DOMAIN) or {}).get("crests", {}).get(code)
         if not allowed_source(source):
             return web.Response(status=404)
-        cached = self._cache.get(code)
-        if cached is None or time.monotonic() - cached[0] > CACHE_SECONDS:
-            svg = await self._fetch(source)
-            if svg is None:
-                return web.Response(status=502)
-            cached = (time.monotonic(), svg)
-            self._cache[code] = cached
+        cached = self._fresh(code, source)
+        if cached is None:
+            # One fetch per club at a time; requests that arrive meanwhile share its result.
+            async with self._locks.setdefault(code, asyncio.Lock()):
+                cached = self._fresh(code, source)
+                if cached is None:
+                    cached = (time.monotonic(), source, await self._fetch(source))
+                    self._cache[code] = cached
+        if cached[2] is None:
+            return web.Response(status=404)
         return web.Response(
-            text=cached[1],
+            text=cached[2],
             content_type="image/svg+xml",
             headers={
                 "Cache-Control": f"public, max-age={CACHE_SECONDS}",
@@ -120,10 +138,10 @@ class CrestView(HomeAssistantView):
             async with session.get(source, timeout=TIMEOUT, allow_redirects=False) as resp:
                 if resp.status != 200:
                     return None
-                body = await resp.content.read(MAX_BYTES + 1)
-        except (aiohttp.ClientError, TimeoutError):
+                body = await read_capped(resp, MAX_BYTES)
+        except (aiohttp.ClientError, TimeoutError, ResponseTooLarge):
             return None
-        if not body or len(body) > MAX_BYTES:
+        if not body:
             return None
         # Go by the bytes, not the header: CDNs label images inconsistently, and
         # only plain raster images are ever embedded (never SVG or HTML).

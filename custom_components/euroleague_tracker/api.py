@@ -9,7 +9,9 @@ from __future__ import annotations
 import asyncio
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
+import json
 import logging
+import re
 import time
 from typing import Any
 
@@ -32,6 +34,11 @@ from .const import (
 _LOGGER = logging.getLogger(__name__)
 
 TIMEOUT = aiohttp.ClientTimeout(total=30)
+# The largest answers (the season's games, the leaders) are under 1 MB.
+MAX_RESPONSE_BYTES = 5 * 1024 * 1024
+# Codes that go into URL paths. The API's own values always match these.
+SEASON_CODE = re.compile(r"^[EU]\d{4}$")
+CLUB_CODE = re.compile(r"^[A-Z0-9]{2,5}$")
 USER_AGENT = "ha-euroleague-tracker (+https://github.com/Big-Edge2297/ha-euroleague-tracker)"
 
 
@@ -41,6 +48,54 @@ class EuroLeagueApiError(Exception):
 
 class EuroLeagueAuthError(EuroLeagueApiError):
     """Raised when the API starts refusing anonymous access."""
+
+
+class EuroLeagueRateLimitError(EuroLeagueApiError):
+    """Raised on HTTP 429; retry_after is the server's wait in seconds, when it gives one."""
+
+    def __init__(self, message: str, retry_after: float | None = None) -> None:
+        super().__init__(message)
+        self.retry_after = retry_after
+
+
+class ResponseTooLarge(Exception):
+    """The body went over the size limit."""
+
+
+async def read_capped(resp: aiohttp.ClientResponse, limit: int) -> bytes:
+    """The whole body, or ResponseTooLarge once it passes limit bytes.
+
+    resp.content.read(n) only returns what is buffered so far, so read to the end.
+    """
+    declared = resp.headers.get("Content-Length")
+    if declared and declared.isdigit() and int(declared) > limit:
+        raise ResponseTooLarge
+    body = bytearray()
+    async for chunk in resp.content.iter_chunked(64 * 1024):
+        body += chunk
+        if len(body) > limit:
+            raise ResponseTooLarge
+    return bytes(body)
+
+
+def season_path(code: Any) -> str:
+    """A season code safe to put in a URL path ("E2025", "U2025")."""
+    if not isinstance(code, str) or not SEASON_CODE.match(code):
+        raise EuroLeagueApiError(f"Unexpected season code from the API: {code!r}")
+    return code
+
+
+def club_path(code: Any) -> str:
+    """A club code safe to put in a URL path ("OLY", "PAN")."""
+    if not isinstance(code, str) or not CLUB_CODE.match(code):
+        raise EuroLeagueApiError(f"Unexpected club code: {code!r}")
+    return code
+
+
+def _retry_after(value: str | None) -> float | None:
+    if value and value.strip().isdigit():
+        return float(value.strip())
+    return None
 
 
 @dataclass
@@ -72,10 +127,18 @@ class EuroLeagueApi:
                 if resp.status in (401, 403):
                     raise EuroLeagueAuthError(f"EuroLeague API refused access ({resp.status}) for {url}")
                 if resp.status == 429:
-                    raise EuroLeagueApiError("EuroLeague API rate limit reached")
+                    raise EuroLeagueRateLimitError(
+                        "EuroLeague API rate limit reached", _retry_after(resp.headers.get("Retry-After"))
+                    )
                 if resp.status >= 400:
                     raise EuroLeagueApiError(f"HTTP {resp.status} for {url}")
-                return await resp.json(content_type=None)
+                body = await read_capped(resp, MAX_RESPONSE_BYTES)
+            text = body.decode("utf-8-sig")
+            return json.loads(text) if text.strip() else None
+        except ResponseTooLarge as err:
+            raise EuroLeagueApiError(
+                f"Response from {url} is larger than {MAX_RESPONSE_BYTES} bytes"
+            ) from err
         except (TimeoutError, aiohttp.ClientError) as err:
             raise EuroLeagueApiError(f"Error talking to EuroLeague API: {err}") from err
         except ValueError as err:  # invalid JSON
@@ -89,6 +152,12 @@ class EuroLeagueApi:
         value = await self._get_json(url, params)
         self._cache[key] = _CacheEntry(value, now + ttl.total_seconds())
         return value
+
+    def prune(self) -> None:
+        """Drop expired entries, so answers from a past season don't stay in memory."""
+        now = time.monotonic()
+        for key in [k for k, e in self._cache.items() if e.expires <= now]:
+            del self._cache[key]
 
     def invalidate(self, prefix: str) -> None:
         """Drop cached entries whose key starts with prefix."""
@@ -104,7 +173,7 @@ class EuroLeagueApi:
             try:
                 return await self._get_json(
                     f"{LIVE_BASE}/{endpoint}",
-                    {"gamecode": game_code, "seasoncode": season_code},
+                    {"gamecode": int(game_code), "seasoncode": season_path(season_code)},
                 )
             finally:
                 self._last_live_call = time.monotonic()
@@ -129,18 +198,18 @@ class EuroLeagueApi:
             start = _parse_dt(season.get("startDate"))
             end = _parse_dt(season.get("endDate"))
             if start and end and start <= now <= end:
-                return season
-        return max(seasons, key=lambda s: s.get("year", 0))
+                return _checked_season(season)
+        return _checked_season(max(seasons, key=lambda s: s.get("year") or 0))
 
     async def clubs(self, season_code: str) -> list[dict[str, Any]]:
         data = await self._cached(
-            f"clubs:{season_code}", CACHE_CLUBS, f"{self._comp}/seasons/{season_code}/clubs"
+            f"clubs:{season_code}", CACHE_CLUBS, f"{self._comp}/seasons/{season_path(season_code)}/clubs"
         )
         return data.get("data", []) if isinstance(data, dict) else []
 
     async def rounds(self, season_code: str) -> list[dict[str, Any]]:
         data = await self._cached(
-            f"rounds:{season_code}", CACHE_ROUNDS, f"{self._comp}/seasons/{season_code}/rounds"
+            f"rounds:{season_code}", CACHE_ROUNDS, f"{self._comp}/seasons/{season_path(season_code)}/rounds"
         )
         return data.get("data", []) if isinstance(data, dict) else []
 
@@ -149,30 +218,30 @@ class EuroLeagueApi:
         key = f"games:{season_code}"
         if force:
             self.invalidate(key)
-        data = await self._cached(key, CACHE_GAMES, f"{self._comp}/seasons/{season_code}/games")
+        data = await self._cached(key, CACHE_GAMES, f"{self._comp}/seasons/{season_path(season_code)}/games")
         return data.get("data", []) if isinstance(data, dict) else []
 
     async def past_games(self, season_code: str) -> list[dict[str, Any]]:
         """A finished season's games, not cached (callers keep only what they need)."""
-        data = await self._get_json(f"{self._comp}/seasons/{season_code}/games")
+        data = await self._get_json(f"{self._comp}/seasons/{season_path(season_code)}/games")
         return data.get("data", []) if isinstance(data, dict) else []
 
     async def team_traditional(self, season_code: str) -> Any:
         """Per-game averages for every club, used to rank the team."""
         url = f"{API_BASE}/v3/competitions/{self.competition}/statistics/teams/traditional"
-        params = {"seasonMode": "Single", "seasonCode": season_code, "statisticMode": "PerGame"}
+        params = {"seasonMode": "Single", "seasonCode": season_path(season_code), "statisticMode": "PerGame"}
         return await self._cached(f"teamtrad:{season_code}", CACHE_TEAM_STATS, url, params)
 
     async def team_advanced(self, season_code: str) -> Any:
         """Every club's shooting efficiency, rebound shares and ratios (eFG%, TS%, OREB%...)."""
         url = f"{API_BASE}/v3/competitions/{self.competition}/statistics/teams/advanced"
-        params = {"seasonMode": "Single", "seasonCode": season_code, "statisticMode": "PerGame"}
+        params = {"seasonMode": "Single", "seasonCode": season_path(season_code), "statisticMode": "PerGame"}
         return await self._cached(f"teamadv:{season_code}", CACHE_TEAM_STATS, url, params)
 
     async def team_opponents(self, season_code: str) -> Any:
         """What every club's opponents averaged against it: points allowed, their shooting..."""
         url = f"{API_BASE}/v3/competitions/{self.competition}/statistics/teams/opponentsTraditional"
-        params = {"seasonMode": "Single", "seasonCode": season_code, "statisticMode": "PerGame"}
+        params = {"seasonMode": "Single", "seasonCode": season_path(season_code), "statisticMode": "PerGame"}
         return await self._cached(f"teamopp:{season_code}", CACHE_TEAM_STATS, url, params)
 
     async def roster(self, season_code: str, club_code: str) -> list[dict[str, Any]]:
@@ -180,20 +249,30 @@ class EuroLeagueApi:
         data = await self._cached(
             f"roster:{season_code}:{club_code}",
             CACHE_ROSTER,
-            f"{self._comp}/seasons/{season_code}/clubs/{club_code}/people",
+            f"{self._comp}/seasons/{season_path(season_code)}/clubs/{club_path(club_code)}/people",
         )
         return data if isinstance(data, list) else []
 
     async def player_traditional(self, season_code: str) -> Any:
         """Per-game averages for every player in the league (~200 KB), for the roster."""
         url = f"{API_BASE}/v3/competitions/{self.competition}/statistics/players/traditional"
-        params = {"seasonMode": "Single", "seasonCode": season_code, "statisticMode": "PerGame", "limit": 500}
+        params = {
+            "seasonMode": "Single",
+            "seasonCode": season_path(season_code),
+            "statisticMode": "PerGame",
+            "limit": 500,
+        }
         return await self._cached(f"playertrad:{season_code}", CACHE_TEAM_STATS, url, params)
 
     async def player_advanced(self, season_code: str) -> Any:
         """Every player's shooting efficiency, rebound shares and ratios, for the player page."""
         url = f"{API_BASE}/v3/competitions/{self.competition}/statistics/players/advanced"
-        params = {"seasonMode": "Single", "seasonCode": season_code, "statisticMode": "PerGame", "limit": 500}
+        params = {
+            "seasonMode": "Single",
+            "seasonCode": season_path(season_code),
+            "statisticMode": "PerGame",
+            "limit": 500,
+        }
         return await self._cached(f"playeradv:{season_code}", CACHE_TEAM_STATS, url, params)
 
     async def standings(self, season_code: str, round_number: int, *, force: bool = False) -> dict[str, Any]:
@@ -201,14 +280,14 @@ class EuroLeagueApi:
         if force:
             self.invalidate(key)
         url = (
-            f"{API_BASE}/v3/competitions/{self.competition}/seasons/{season_code}"
-            f"/rounds/{round_number}/basicstandings"
+            f"{API_BASE}/v3/competitions/{self.competition}/seasons/{season_path(season_code)}"
+            f"/rounds/{int(round_number)}/basicstandings"
         )
         data = await self._cached(key, CACHE_STANDINGS, url)
         return data if isinstance(data, dict) else {}
 
     async def team_stats(self, season_code: str, club_code: str) -> dict[str, Any]:
-        url = f"{API_BASE}/v3/competitions/{self.competition}/seasons/{season_code}/clubs/{club_code}/stats"
+        url = f"{API_BASE}/v3/competitions/{self.competition}/seasons/{season_path(season_code)}/clubs/{club_path(club_code)}/stats"
         data = await self._cached(f"teamstats:{season_code}:{club_code}", CACHE_TEAM_STATS, url)
         if isinstance(data, list):
             data = data[0] if data else {}
@@ -219,7 +298,7 @@ class EuroLeagueApi:
         url = f"{API_BASE}/v3/competitions/{self.competition}/statistics/players/leaders"
         params = {
             "seasonMode": "Single",
-            "seasonCode": season_code,
+            "seasonCode": season_path(season_code),
             "statisticMode": "PerGame",
             "category": "Score",
         }
@@ -244,6 +323,13 @@ class EuroLeagueApi:
     async def evolution(self, season_code: str, game_code: int) -> dict[str, Any]:
         """Score after every minute ("Evolution" feed)."""
         return await self._get_live("Evolution", season_code, game_code) or {}
+
+
+def _checked_season(season: Any) -> dict[str, Any]:
+    if not isinstance(season, dict):
+        raise EuroLeagueApiError("Unexpected season from the API")
+    season_path(season.get("code"))
+    return season
 
 
 def _parse_dt(value: str | None) -> datetime | None:

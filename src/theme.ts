@@ -181,6 +181,31 @@ export function themeVars(
   }
 }
 
+const HEX = /^#[0-9a-f]{3,8}$/i;
+
+/** The colour if it is a plain hex colour, else undefined: nothing else goes into a style. */
+export function safeColor(c: unknown): string | undefined {
+  return typeof c === "string" && HEX.test(c) ? c : undefined;
+}
+
+const IMAGE_HOSTS = ["media-cdn.incrowdsports.com", "media-cdn.cortextech.io"];
+
+/**
+ * The URL if it is an https image on the EuroLeague image hosts (or the
+ * integration's own crest view), else undefined, so the card never loads
+ * images from anywhere else.
+ */
+export function safeImage(url: unknown): string | undefined {
+  if (typeof url !== "string") return undefined;
+  if (/^\/api\/euroleague_tracker\/crest\/[A-Z0-9]{2,5}$/.test(url)) return url;
+  try {
+    const u = new URL(url);
+    return u.protocol === "https:" && IMAGE_HOSTS.includes(u.hostname) ? url : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 /**
  * Another club's colour for highlights on the card, kept visible like the
  * accent. On the team theme the card is the main club's colour, so other
@@ -192,7 +217,7 @@ export function clubAccent(
   color: string | undefined,
   darkMode?: boolean,
 ): string | undefined {
-  if (!color || theme === "team") return undefined;
+  if (!color || !safeColor(color) || theme === "team") return undefined;
   const text = (bg: number) => visibleAccent(color, bg, 4.5);
   if (theme === "dark") return text(DARK_CARD);
   if (theme === "light") return text(LIGHT_CARD);

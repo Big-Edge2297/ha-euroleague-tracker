@@ -261,7 +261,7 @@ def parse_standings(payload: dict[str, Any], fmt: Format = FORMATS["E"]) -> list
                 "code": clean_code(club.get("code")),
                 "name": short_name(club),
                 "full_name": club.get("name"),
-                "crest": (club.get("images") or {}).get("crest"),
+                "crest": safe_image((club.get("images") or {}).get("crest")),
                 "played": to_int(team.get("gamesPlayed")),
                 "wins": to_int(team.get("gamesWon")),
                 "losses": to_int(team.get("gamesLost")),
@@ -677,7 +677,7 @@ def _leader_row(row: dict[str, Any]) -> dict[str, Any]:
         "team": clean_code((details.get("team") or {}).get("code")),
         "value": round(avg, 1) if isinstance(avg, (int, float)) else None,
         "games": to_int(row.get("gamesPlayed")),
-        "image": details.get("imageUrl"),
+        "image": safe_image(details.get("imageUrl")),
     }
 
 
@@ -696,7 +696,7 @@ def summarize_game(game: dict[str, Any], team_code: str) -> dict[str, Any]:
         "homeaway": "home" if home else "away",
         "opponent_abbr": clean_code(club_of(them).get("code")),
         "opponent_name": short_name(club_of(them)),
-        "opponent_logo": (club_of(them).get("images") or {}).get("crest"),
+        "opponent_logo": safe_image((club_of(them).get("images") or {}).get("crest")),
         "venue": (game.get("venue") or {}).get("name"),
     }
     if game.get("played"):
@@ -766,7 +766,7 @@ def build_game_attributes(
             "team_rank": None,
             "team_position": (standings.get(us_code) or {}).get("position"),
             "team_homeaway": "home" if is_home else "away",
-            "team_logo": (us_club.get("images") or {}).get("crest"),
+            "team_logo": safe_image((us_club.get("images") or {}).get("crest")),
             "team_colors": [team_color(us_code) or "#444444", "#FFFFFF"],
             "team_form": (standings.get(us_code) or {}).get("last5"),
             "team_score": None,
@@ -782,7 +782,7 @@ def build_game_attributes(
             "opponent_rank": None,
             "opponent_position": (standings.get(them_code) or {}).get("position"),
             "opponent_homeaway": "away" if is_home else "home",
-            "opponent_logo": (them_club.get("images") or {}).get("crest"),
+            "opponent_logo": safe_image((them_club.get("images") or {}).get("crest")),
             "opponent_colors": [team_color(them_code) or "#444444", "#FFFFFF"],
             "opponent_form": (standings.get(them_code) or {}).get("last5"),
             "opponent_score": None,
@@ -1163,6 +1163,27 @@ def zone_counts(points: dict[str, Any], team_code: str) -> dict[str, list[int]]:
     return counts
 
 
+def valid_zone_counts(counts: Any) -> dict[str, list[int]] | None:
+    """One game's saved zone counts, if they have the shape zone_counts makes; else None.
+
+    The zones file is read back from disk, so anything in it is checked before use.
+    """
+    if not isinstance(counts, dict):
+        return None
+    clean: dict[str, list[int]] = {}
+    for zone in SHOT_ZONES:
+        pair = counts.get(zone, [0, 0])
+        if (
+            not isinstance(pair, list)
+            or len(pair) != 2
+            or not all(isinstance(n, int) and not isinstance(n, bool) and 0 <= n <= 1000 for n in pair)
+            or pair[0] > pair[1]
+        ):
+            return None
+        clean[zone] = [pair[0], pair[1]]
+    return clean
+
+
 def merge_zones(per_game: list[dict[str, list[int]]]) -> dict[str, Any] | None:
     """Season totals per zone, with percentage and points per shot."""
     if not per_game:
@@ -1292,7 +1313,7 @@ def round_scoreboard(
         local, road = game.get("local") or {}, game.get("road") or {}
         lc, rc = club_of(local), club_of(road)
         for club in (lc, rc):
-            crest = (club.get("images") or {}).get("crest")
+            crest = safe_image((club.get("images") or {}).get("crest"))
             if crest:
                 crests[clean_code(club.get("code"))] = crest
         start = game_start(game)
@@ -1930,6 +1951,11 @@ def image_allowed(url: Any) -> bool:
     return parts.scheme == "https" and parts.hostname in IMAGE_HOSTS
 
 
+def safe_image(url: Any) -> str | None:
+    """The URL if it is an https image on the EuroLeague image hosts, else None."""
+    return url if image_allowed(url) else None
+
+
 def player_code(raw: Any) -> str | None:
     """'P003469   ' (play-by-play, box score) -> '003469' (the roster's code)."""
     code = clean_code(raw)
@@ -2194,7 +2220,7 @@ def parse_roster(
                 "position": entry.get("positionName") or POSITIONS.get(to_int(entry.get("position")) or 0),
                 "country": (person.get("country") or {}).get("code") or None,
                 "height": height if height else None,
-                "headshot": headshot if image_allowed(headshot) else None,
+                "headshot": safe_image(headshot),
                 "joined": joined,
                 **({"stats": averages[code]} if code in averages else {}),
                 **({"season": figures[code]} if code in figures else {}),
