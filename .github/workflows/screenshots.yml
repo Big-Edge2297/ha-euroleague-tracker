@@ -28,28 +28,35 @@ jobs:
     steps:
       # Always start from the newest main (a re-run or a queued run would
       # otherwise render an older commit).
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           ref: main
           fetch-depth: 0
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 26
           cache: npm
-      - uses: actions/setup-python@v7
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.13"
       - run: npm ci && npm run build
-      - run: pip install playwright && python -m playwright install --with-deps chromium
+      - run: pip install playwright==1.65.2 && python -m playwright install --with-deps chromium
       - run: python scripts/make_demo_states.py
       - run: python scripts/screenshots.py
+      # The checkout keeps no credentials, so npm, pip and the renderer above
+      # ran without the write token. It is set up only now, for the push.
+      - name: Allow the push
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: git remote set-url origin "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
       # Files uploaded while this ran would make the push fail; catch up first.
       - name: Catch up with main
         run: >-
           git -c user.name="github-actions[bot]"
           -c user.email="41898282+github-actions[bot]@users.noreply.github.com"
           pull --rebase --autostash origin main
-      - uses: stefanzweifel/git-auto-commit-action@v7
+      - uses: stefanzweifel/git-auto-commit-action@d0b01107b5db882071f96de5dd4b54961ea93f4c # v7.2.1
         with:
           commit_message: "docs: update card screenshots"
           file_pattern: "docs/images/*.png"
