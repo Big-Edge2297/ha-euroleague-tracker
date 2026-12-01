@@ -386,7 +386,14 @@ Yes. The 2026-27 EuroCup is played in four groups of eight: the standings show y
 Nothing to set up. Games get their proper names (Play-in, Playoffs · Game 3, Final Four · Semifinal), the card shows the series score and seeds, the standings stay at the final regular-season table (the seeds), and the Standings view turns into a bracket. "If necessary" games of a series that is already decided are skipped.
 
 **Can I use it with ha-teamtracker-card?**
-Yes. Point the teamtracker card at the game sensor.
+Yes. Point the teamtracker card at the game sensor. The teamtracker card's visual editor only lists Team Tracker's own entities, so the game sensor won't show in its picker. Click **Show code editor** and set it there:
+
+```yaml
+type: custom:teamtracker-card
+entity: sensor.your_game_sensor   # the Game sensor of your team
+```
+
+Keep the card in the code editor afterwards; switching back to the visual editor can clear the entity.
 
 ### Known limitations
 

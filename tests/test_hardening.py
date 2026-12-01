@@ -48,7 +48,10 @@ CREST = "https://media-cdn.incrowdsports.com/e33c6d1a-95ca-4dbc-b8cb-0201812104c
 
 
 def _calls(aioclient_mock, part: str) -> int:
-    return sum(part in str(c[1]) for c in aioclient_mock.mock_calls)
+    """Requests to one full URL, or to any URL whose path contains part."""
+    if part.startswith("https://"):
+        return sum(str(c[1]).split("?")[0] == part for c in aioclient_mock.mock_calls)
+    return sum(part in urlsplit(str(c[1])).path for c in aioclient_mock.mock_calls)
 
 
 async def _setup(hass: HomeAssistant):

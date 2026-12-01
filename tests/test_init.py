@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from datetime import timedelta
+from urllib.parse import urlsplit
 
 from freezegun.api import FrozenDateTimeFactory
 from homeassistant.config_entries import ConfigEntryState
@@ -99,7 +100,7 @@ async def test_setup_pre_game(hass: HomeAssistant, aioclient_mock, freezer: Froz
     live_calls = {
         str(call[1]).split("?")[0]
         for call in aioclient_mock.mock_calls
-        if "//live.euroleague.net" in str(call[1])
+        if urlsplit(str(call[1])).hostname == "live.euroleague.net"
     }
     assert live_calls == {
         "https://live.euroleague.net/api/Points",
