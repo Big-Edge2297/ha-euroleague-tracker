@@ -290,7 +290,7 @@ def test_streak_record_and_result_text():
     assert parser.streak([], "OLY") is None
     assert parser.result_text(parser.summarize_game(played[-1], "OLY")) == "W 104-79 vs HTA"
     tel = next(g for g in played if g["gameCode"] == 117)
-    assert parser.result_text(parser.summarize_game(tel, "OLY")) == "W 97-95 @ TEL"
+    assert parser.result_text(parser.summarize_game(tel, "OLY")) == "W 97-95 @ MTA"
     assert parser.result_text(None) is None
 
 
@@ -698,3 +698,13 @@ def test_player_figures_rank_against_every_player_in_the_tables():
     assert figures["A"]["points"] == [20.0, 3] and figures["C"]["points"] == [25.0, 1]
     assert figures["A"]["turnovers"] == [1.0, 2] and figures["C"]["turnovers"] == [0.5, 1]
     assert figures["A"]["ts_pct"] == [70.5, 1] and "ts_pct" not in figures["C"]
+
+
+def test_shown_codes_for_clubs_named_after_old_sponsors():
+    assert parser.shown_code("PAM") == "VBC"
+    assert parser.shown_code("ULK") == "FBT"
+    assert parser.shown_code("IST") == "EFS"
+    assert parser.shown_code("TEL") == "MTA"
+    assert parser.shown_code("MAD") == "RMB"
+    assert parser.shown_code("OLY") == "OLY"
+    assert parser.shown_code(None) == ""

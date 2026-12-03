@@ -76,7 +76,7 @@ def test_series_score_as_it_stood_after_each_game():
         391: "PAN lead 2-0",
         395: "PAN lead 2-1",
         399: "Series tied 2-2",
-        403: "PAM win the series 3-2",
+        403: "VBC win the series 3-2",
     }
     final = parser.series_state(pam, by_code[403], "PAM")
     assert (final["game_number"], final["wins"], final["opponent_wins"], final["decided"]) == (5, 3, 2, True)

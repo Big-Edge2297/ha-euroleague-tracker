@@ -1,3 +1,4 @@
+import { clubCode } from "./clubs";
 /**
  * Tile card features for a team's Game sensor: small rows under a Home
  * Assistant tile card, for people who don't want the full card.
@@ -46,8 +47,8 @@ export function scoreLine(
     if (a.team_score == null || a.opponent_score == null) return null;
     const home = a.team_homeaway !== "away";
     const [l, ls, r, rs] = home
-      ? [a.team_abbr, a.team_score, a.opponent_abbr, a.opponent_score]
-      : [a.opponent_abbr, a.opponent_score, a.team_abbr, a.team_score];
+      ? [clubCode(a.team_abbr), a.team_score, clubCode(a.opponent_abbr), a.opponent_score]
+      : [clubCode(a.opponent_abbr), a.opponent_score, clubCode(a.team_abbr), a.team_score];
     const sub =
       state === "IN"
         ? (a.clock ?? "Live")
@@ -85,7 +86,7 @@ export function nextLine(
       timeFormat === "12" ? true : timeFormat === "24" ? false : undefined,
   }).format(new Date(g.date));
   return {
-    main: `${g.homeaway === "away" ? "@" : "vs"} ${g.opponent_abbr} · ${when}`,
+    main: `${g.homeaway === "away" ? "@" : "vs"} ${clubCode(g.opponent_abbr)} · ${when}`,
     sub: kickoffIn(g.date, now, tz),
   };
 }

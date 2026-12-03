@@ -16,6 +16,7 @@ import {
 } from "./format";
 import { styles } from "./styles";
 import "./tile-features";
+import { clubCode } from "./clubs";
 import { clubAccent, safeColor, safeImage, themeVars, type ThemeName } from "./theme";
 
 // The integration loads the card as ".../euroleague-tracker-card.js?v=<version>".
@@ -216,7 +217,7 @@ const LEADER_BOXES: [string, string][] = [
 
 /** "Cory Joseph · 31 PIR · 27 pts, 1 reb, 3 ast": a box-score line, its own figures. */
 export function playerLine(p: Attrs, team = false): string {
-  return `${p.name}${team && p.team ? ` (${p.team})` : ""} · ${p.pir} PIR · ${p.points} pts, ${p.rebounds} reb, ${p.assists} ast`;
+  return `${p.name}${team && p.team ? ` (${clubCode(p.team)})` : ""} · ${p.pir} PIR · ${p.points} pts, ${p.rebounds} reb, ${p.assists} ast`;
 }
 
 /** A box figure as the API writes it: "60.2%", "90.4", PIR "107". */
@@ -693,8 +694,8 @@ export class EuroLeagueTrackerCard extends LitElement {
     cls = "crest",
   ): TemplateResult {
     if (!url || !safeImage(url) || this._broken.has(url)) {
-      return html`<div class="crest-fallback" role="img" aria-label=${code}>
-        ${code}
+      return html`<div class="crest-fallback" role="img" aria-label=${clubCode(code)}>
+        ${clubCode(code)}
       </div>`;
     }
     // A light disc behind the crest keeps dark crests (ASVEL, Partizan…) visible on dark backgrounds.
@@ -860,7 +861,7 @@ export class EuroLeagueTrackerCard extends LitElement {
         >
           ${this._crest(a.team_logo, a.team_abbr ?? "?", "")}
           <span class="tc-text">
-            <span class="tc-code">${a.team_abbr ?? "?"}</span>
+            <span class="tc-code">${clubCode(a.team_abbr) || "?"}</span>
             <span class="tc-status ${live ? "live" : ""}"
               >${live ? html`<span class="dot"></span>` : nothing}${text}</span
             >
@@ -1052,7 +1053,7 @@ export class EuroLeagueTrackerCard extends LitElement {
       ${labels.map((l, i) => html`<span class="label ${i === current ? "current" : ""}">${l}</span>`)}
       ${rows.map(
         ([side, vals]: any) =>
-          html`<span class="name">${side.code}</span> ${labels.map((_, i) =>
+          html`<span class="name">${clubCode(side.code)}</span> ${labels.map((_, i) =>
               vals?.[i] === undefined || vals?.[i] === null
                 ? html`<span class="empty">–</span>`
                 : html`<span class=${i === current ? "current" : ""}
@@ -1125,7 +1126,7 @@ export class EuroLeagueTrackerCard extends LitElement {
     if (!rows || !plays.length) return nothing;
     const run = a.run;
     const runText = run?.points
-      ? `${run.side === "team" ? a.team_abbr : a.opponent_abbr} on a ${run.points}-0 run`
+      ? `${clubCode(run.side === "team" ? a.team_abbr : a.opponent_abbr)} on a ${run.points}-0 run`
       : "";
     return html`<div>
       <div class="head" style="margin-bottom:6px">
@@ -1287,7 +1288,7 @@ export class EuroLeagueTrackerCard extends LitElement {
     );
     if (!valid.length) return nothing;
     return html`<div>
-      <div class="section-title">${a.team_abbr} vs ${a.opponent_abbr}</div>
+      <div class="section-title">${clubCode(a.team_abbr)} vs ${clubCode(a.opponent_abbr)}</div>
       <div class="bars">
         ${valid.map(([label, x, y, title, digits]) => {
           const share = x + y > 0 ? (100 * x) / (x + y) : 50;
@@ -1321,7 +1322,7 @@ export class EuroLeagueTrackerCard extends LitElement {
       parts.push(`Fouls ${a.team_fouls}–${a.opponent_fouls}`);
     if (state === "POST" && a.next_game?.date) {
       parts.push(
-        `Next: ${a.next_game.homeaway === "home" ? "vs" : "@"} ${a.next_game.opponent_abbr}, ${this._fmtDay(a.next_game.date)}`,
+        `Next: ${a.next_game.homeaway === "home" ? "vs" : "@"} ${clubCode(a.next_game.opponent_abbr)}, ${this._fmtDay(a.next_game.date)}`,
       );
     }
     return parts.length
@@ -1363,13 +1364,13 @@ export class EuroLeagueTrackerCard extends LitElement {
             referrerpolicy="no-referrer"
             @error=${() => (this._broken = new Set([...this._broken, s.logo]))}
           />`
-        : html`<span class="c-crest fallback">${s.code}</span>`;
+        : html`<span class="c-crest fallback">${clubCode(s.code)}</span>`;
     let main: TemplateResult;
     let sub: string;
     let pill: TemplateResult;
     const round = a.round_name ?? (a.round ? `Round ${a.round}` : "");
     if (state === "PRE") {
-      main = html`<span class="cmain">${left.code} vs ${right.code}</span>`;
+      main = html`<span class="cmain">${clubCode(left.code)} vs ${clubCode(right.code)}</span>`;
       sub = [
         a.date ? `${this._fmtDay(a.date)} · ${this._fmtTime(a.date)}` : "",
         round,
@@ -1381,8 +1382,8 @@ export class EuroLeagueTrackerCard extends LitElement {
       const l = left.score ?? 0;
       const r = right.score ?? 0;
       main = html`<span class="cmain score-line"
-        >${left.code} <b class=${l < r ? "trailing" : ""}>${l}</b> –
-        <b class=${r < l ? "trailing" : ""}>${r}</b> ${right.code}</span
+        >${clubCode(left.code)} <b class=${l < r ? "trailing" : ""}>${l}</b> –
+        <b class=${r < l ? "trailing" : ""}>${r}</b> ${clubCode(right.code)}</span
       >`;
       if (state === "IN") {
         sub = a.last_play ?? round;
@@ -1394,7 +1395,7 @@ export class EuroLeagueTrackerCard extends LitElement {
         sub =
           a.series?.status ??
           (a.next_game?.date
-            ? `Next: ${a.next_game.homeaway === "home" ? "vs" : "@"} ${a.next_game.opponent_abbr}, ${this._fmtDay(a.next_game.date)}`
+            ? `Next: ${a.next_game.homeaway === "home" ? "vs" : "@"} ${clubCode(a.next_game.opponent_abbr)}, ${this._fmtDay(a.next_game.date)}`
             : round);
         if (a.series?.status) sub = `${round} · ${sub}`;
         pill = html`<span class="pill ${won ? "win" : "loss"}"
@@ -1572,7 +1573,7 @@ export class EuroLeagueTrackerCard extends LitElement {
       if (!s) return "–";
       const [me, other] =
         s.top.code === code ? [s.top, s.bottom] : [s.bottom, s.top];
-      return `${me.wins}-${other?.wins ?? 0} ${other?.code ?? ""}`;
+      return `${me.wins}-${other?.wins ?? 0} ${clubCode(other?.code)}`;
     };
     const rec = (code: string) => {
       const r = table.find((t) => t.code === code);
@@ -1605,7 +1606,7 @@ export class EuroLeagueTrackerCard extends LitElement {
     const side = (code: string, score: any, win: boolean, seed?: number) =>
       html`<div class="bside ${win ? "w" : "dim"}">
         <span class="seed">${seed ?? seeds[code] ?? ""}</span
-        >${this._mini(code, st)}<span class="c">${code}</span
+        >${this._mini(code, st)}<span class="c">${clubCode(code)}</span
         ><span class="s">${score ?? ""}</span>
       </div>`;
     const game = (g: Attrs, label: string) =>
@@ -1636,10 +1637,10 @@ export class EuroLeagueTrackerCard extends LitElement {
                 ${b.playoffs.map((s: Attrs) => {
                   const mine = s.top?.code === me || s.bottom?.code === me;
                   const label = s.winner
-                    ? `${s.winner} win ${Math.max(s.top.wins, s.bottom?.wins ?? 0)}-${Math.min(s.top.wins, s.bottom?.wins ?? 0)}`
+                    ? `${clubCode(s.winner)} win ${Math.max(s.top.wins, s.bottom?.wins ?? 0)}-${Math.min(s.top.wins, s.bottom?.wins ?? 0)}`
                     : s.top.wins === (s.bottom?.wins ?? 0)
                       ? `Tied ${s.top.wins}-${s.top.wins}`
-                      : `${s.top.wins > (s.bottom?.wins ?? 0) ? s.top.code : s.bottom.code} lead ${Math.max(s.top.wins, s.bottom?.wins ?? 0)}-${Math.min(s.top.wins, s.bottom?.wins ?? 0)}`;
+                      : `${clubCode(s.top.wins > (s.bottom?.wins ?? 0) ? s.top.code : s.bottom.code)} lead ${Math.max(s.top.wins, s.bottom?.wins ?? 0)}-${Math.min(s.top.wins, s.bottom?.wins ?? 0)}`;
                   return html`<div class="bbox ${mine ? "me" : ""}">
                     <div class="bl">Playoff ${s.group} · ${label}</div>
                     ${side(s.top.code, s.top.wins, s.winner === s.top.code, s.top.seed)}
@@ -1676,16 +1677,16 @@ export class EuroLeagueTrackerCard extends LitElement {
       html`<div class="bside ${win ? "w" : "dim"}">
         <span class="seed">${s.seed ?? ""}</span>${this._mini(s.code, st)}<span
           class="c"
-          >${s.code}</span
+          >${clubCode(s.code)}</span
         ><span class="s">${s.wins}</span>
       </div>`;
     const status = (s: Attrs) => {
       const a = s.top.wins;
       const z = s.bottom?.wins ?? 0;
       if (s.winner)
-        return `${s.winner} win ${Math.max(a, z)}-${Math.min(a, z)}`;
+        return `${clubCode(s.winner)} win ${Math.max(a, z)}-${Math.min(a, z)}`;
       if (a === z) return a ? `Tied ${a}-${z}` : `Best of ${s.best_of}`;
-      return `${a > z ? s.top.code : s.bottom.code} lead ${Math.max(a, z)}-${Math.min(a, z)}`;
+      return `${clubCode(a > z ? s.top.code : s.bottom.code)} lead ${Math.max(a, z)}-${Math.min(a, z)}`;
     };
     return html`${rounds.map((r) => {
       const open = Math.max(0, (r.size ?? 0) - r.series.length);
@@ -1909,7 +1910,7 @@ export class EuroLeagueTrackerCard extends LitElement {
     const lead =
       h.wins === h.losses
         ? `Level ${h.wins}-${h.losses}`
-        : `${h.wins > h.losses ? a.team_abbr : h.opponent_abbr} leads ${Math.max(h.wins, h.losses)}-${Math.min(h.wins, h.losses)}`;
+        : `${clubCode(h.wins > h.losses ? a.team_abbr : h.opponent_abbr)} leads ${Math.max(h.wins, h.losses)}-${Math.min(h.wins, h.losses)}`;
     return html`<div>
       <div class="head" style="margin-bottom:4px">
         <span class="section-title" style="margin:0"
@@ -1968,17 +1969,17 @@ export class EuroLeagueTrackerCard extends LitElement {
     const area = `M 0,${zero.toFixed(1)} L ${diffs.map((d, m) => `${x(m)},${y(d)}`).join(" L ")} L ${x(diffs.length - 1)},${zero.toFixed(1)} Z`;
     const quarters = [10, 20, 30, ...(minutes > 40 ? [40] : [])];
     const id = `flow-${a.game_code ?? "x"}`;
-    const label = `Score flow: largest ${a.team_abbr} lead ${f.largest_lead ?? 0}, largest ${a.opponent_abbr} lead ${f.largest_deficit ?? 0}`;
+    const label = `Score flow: largest ${clubCode(a.team_abbr)} lead ${f.largest_lead ?? 0}, largest ${clubCode(a.opponent_abbr)} lead ${f.largest_deficit ?? 0}`;
     return html`<div>
       <div class="head" style="margin-bottom:6px">
         <span class="section-title" style="margin:0">Score flow</span>
         <span class="legend">
           <span
-            ><i style="background:var(--elt-accent)"></i>${a.team_abbr}
+            ><i style="background:var(--elt-accent)"></i>${clubCode(a.team_abbr)}
             ahead</span
           >
           <span
-            ><i style="background:var(--elt-other)"></i>${a.opponent_abbr}
+            ><i style="background:var(--elt-other)"></i>${clubCode(a.opponent_abbr)}
             ahead</span
           >
         </span>
@@ -2015,7 +2016,7 @@ export class EuroLeagueTrackerCard extends LitElement {
           </div>
         </div>
         <div class="tile small">
-          <div class="k">${a.opponent_abbr} biggest</div>
+          <div class="k">${clubCode(a.opponent_abbr)} biggest</div>
           <div class="v">
             ${f.largest_deficit ? `+${f.largest_deficit} · ${f.largest_deficit_minute}'` : "–"}
           </div>
@@ -2149,7 +2150,7 @@ export class EuroLeagueTrackerCard extends LitElement {
       return html`<div
         class="vsrow"
         role="row"
-        aria-label=${`${label}: ${me} ${boxValue(key, l)}${nl ? `, ${nl}${ordinalSuffix(nl)}` : ""}; ${opp} ${boxValue(key, r)}${nr ? `, ${nr}${ordinalSuffix(nr)}` : ""}`}
+        aria-label=${`${label}: ${clubCode(me)} ${boxValue(key, l)}${nl ? `, ${nl}${ordinalSuffix(nl)}` : ""}; ${clubCode(opp)} ${boxValue(key, r)}${nr ? `, ${nr}${ordinalSuffix(nr)}` : ""}`}
       >
         <span class="vv ${lBetter ? "b" : ""}">${boxValue(key, l)}</span
         >${rk(nl, "l")}<span class="vk">${label}</span>${rk(nr, "r")}<span
@@ -2163,8 +2164,8 @@ export class EuroLeagueTrackerCard extends LitElement {
       return lines.length
         ? html`<div class="sbox" role="table" aria-label=${title}>
             <div class="sbox-h vs3">
-              <span>${me}</span><span class="t">${title}</span
-              ><span class="r">${opp}</span>
+              <span>${clubCode(me)}</span><span class="t">${title}</span
+              ><span class="r">${clubCode(opp)}</span>
             </div>
             ${lines}
           </div>`
@@ -2402,7 +2403,7 @@ export class EuroLeagueTrackerCard extends LitElement {
               (r) =>
                 html`<div class="lrow ${r.team === me ? "me" : ""}" role="row">
                   <span class="lr">${r.rank}</span
-                  ><span class="lteam">${r.team}</span
+                  ><span class="lteam">${clubCode(r.team)}</span
                   ><span class="lname">${r.name}</span
                   ><span class="lv">${Number(r.value).toFixed(1)}</span>
                 </div>`,
@@ -2582,7 +2583,7 @@ export class EuroLeagueTrackerCard extends LitElement {
               const sub =
                 r.rank === 1 || !top
                   ? "League leader"
-                  : `Leader: ${top.name} (${top.team}) ${top.value}`;
+                  : `Leader: ${top.name} (${clubCode(top.team)}) ${top.value}`;
               return html`<div class="leader">
                 ${
                   safeImage(r.image) && !this._broken.has(r.image)
@@ -2697,9 +2698,9 @@ export class EuroLeagueTrackerCard extends LitElement {
                 const w = bw * 0.7 - (away ? 2 : 0);
                 const top = g.margin > 0 ? mid - h : mid;
                 const cx = x + w / 2;
-                return svg`<rect class="${g.margin > 0 ? "win" : "loss"} ${away ? "away" : ""}" x=${x.toFixed(1)} y=${top.toFixed(1)} width=${w.toFixed(1)} height=${h.toFixed(1)} rx="2"><title>${`R${g.round} ${g.homeaway === "home" ? "vs" : "@"} ${g.opponent_abbr} ${g.team_score}-${g.opponent_score}`}</title></rect>
+                return svg`<rect class="${g.margin > 0 ? "win" : "loss"} ${away ? "away" : ""}" x=${x.toFixed(1)} y=${top.toFixed(1)} width=${w.toFixed(1)} height=${h.toFixed(1)} rx="2"><title>${`R${g.round} ${g.homeaway === "home" ? "vs" : "@"} ${clubCode(g.opponent_abbr)} ${g.team_score}-${g.opponent_score}`}</title></rect>
               <text class="val" x=${cx.toFixed(1)} y=${(g.margin > 0 ? top - 4 : top + h + 11).toFixed(1)} text-anchor="middle">${signed(g.margin)}</text>
-              <text class="axis" x=${cx.toFixed(1)} y=${H + 12} text-anchor="middle">${g.opponent_abbr}</text>`;
+              <text class="axis" x=${cx.toFixed(1)} y=${H + 12} text-anchor="middle">${clubCode(g.opponent_abbr)}</text>`;
               })}
             </svg>
           </div>
@@ -2974,7 +2975,7 @@ export class EuroLeagueTrackerCard extends LitElement {
       html`<div
         class="side ${g.played && !win ? "dim" : ""} ${g.played && win ? "w" : ""}"
       >
-        ${crest(code)}<span class="c">${code}</span
+        ${crest(code)}<span class="c">${clubCode(code)}</span
         ><span class="s">${g.played ? score : ""}</span>
       </div>`;
     const arrow = (dir: -1 | 1) => {
@@ -3083,7 +3084,7 @@ export class EuroLeagueTrackerCard extends LitElement {
       <div class="head" style="margin-bottom:6px">
         <span class="section-title" style="margin:0"
           >Shot chart · ${a.team_homeaway === "away" ? "@" : "vs"}
-          ${a.opponent_abbr}</span
+          ${clubCode(a.opponent_abbr)}</span
         >
         <span style="font-size:13px">${made}/${shots.length} FG</span>
       </div>

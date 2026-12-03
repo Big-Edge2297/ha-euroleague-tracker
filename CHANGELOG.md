@@ -1,5 +1,15 @@
 # Changelog
 
+## v0.11.0 (2026-12-03)
+
+### 🏀 Club codes
+- Five clubs whose codes in EuroLeague's data come from old sponsor or club names now show EuroLeague's own TV codes on the card and the tile features: Valencia VBC (was PAM), Fenerbahçe FBT (was ULK), Anadolu Efes EFS (was IST), Maccabi MTA (was TEL) and Real Madrid RMB (was MAD). The same codes are used in the last-game result and playoff series texts.
+
+### 📝 Notes
+- Entity ids, attributes such as `team_abbr`, and automations keep the API codes, so nothing you've set up changes. The Team Tracker card reads `team_abbr`, so it still shows the API codes.
+- The README explains how to use the game sensor with the Team Tracker card, whose visual editor doesn't list it.
+- Refresh your browser or the app after updating, so the new card loads.
+
 ## v0.10.0 (2026-11-30)
 
 ### Security audit

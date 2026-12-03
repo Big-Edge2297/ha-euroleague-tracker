@@ -130,6 +130,16 @@ CARD_FILENAME: Final = "euroleague-tracker-card.js"
 # Approximate primary club colours, used for the card's "team" theme.
 # Users can override these with `team_color` in the card config.
 # The clubs whose short name in the API carries a sponsor word.
+# Codes shown in text for clubs whose API code comes from an old sponsor or
+# club name (the API code stays the key everywhere). EuroLeague's own TV codes.
+SHOWN_CODES: Final = {
+    "PAM": "VBC",  # Valencia Basket
+    "ULK": "FBT",  # Fenerbahce
+    "IST": "EFS",  # Anadolu Efes
+    "TEL": "MTA",  # Maccabi Tel Aviv
+    "MAD": "RMB",  # Real Madrid
+}
+
 SHORT_NAMES: Final = {
     "ASV": "ASVEL",
     "BAR": "Barcelona",

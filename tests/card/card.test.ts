@@ -597,7 +597,7 @@ test("stats · players: without a roster, the league leaders as before", async (
   // No headshot in the data: initials instead.
   assert.equal(
     rows[2],
-    "CM Codi Miller-McIntyre Assists · Leader: TJ Shorts (PAM) 5.9 5.1 4th",
+    "CM Codi Miller-McIntyre Assists · Leader: TJ Shorts (VBC) 5.9 5.1 4th",
   );
   assert.match(
     ($(el, ".leader img.head-shot") as HTMLImageElement).src,
@@ -1036,14 +1036,14 @@ test("standings: the bracket once the regular season is over, the table one tap 
   ]);
   assert.deepEqual(boxes.slice(3, 7), [
     "Playoff A · OLY win 3-0 1 OLY 3 8 MCO 0",
-    "Playoff B · ULK win 3-1 4 ULK 3 5 ZAL 1",
-    "Playoff C · MAD win 3-1 3 MAD 3 6 HTA 1",
-    "Playoff D · PAM win 3-2 2 PAM 3 7 PAN 2",
+    "Playoff B · FBT win 3-1 4 FBT 3 5 ZAL 1",
+    "Playoff C · RMB win 3-1 3 RMB 3 6 HTA 1",
+    "Playoff D · VBC win 3-2 2 VBC 3 7 PAN 2",
   ]);
   assert.deepEqual(boxes.slice(7), [
-    "Semifinal · 22 May 1 OLY 79 4 ULK 61",
-    "Semifinal · 22 May 2 PAM 90 3 MAD 105",
-    "Championship game · 24 May 1 OLY 92 3 MAD 85",
+    "Semifinal · 22 May 1 OLY 79 4 FBT 61",
+    "Semifinal · 22 May 2 VBC 90 3 RMB 105",
+    "Championship game · 24 May 1 OLY 92 3 RMB 85",
   ]);
   // Olympiacos's boxes are marked: series A, semifinal, final.
   assert.equal($$(el, ".bbox.me").length, 3);
@@ -1564,7 +1564,7 @@ test("several teams: one chip each, opening on the main team", async () => {
   );
   assert.deepEqual(
     chips(el).map((c) => text(c.querySelector(".tc-code")!)),
-    ["OLY", "MAD", "PAN"],
+    ["OLY", "RMB", "PAN"],
   );
   assert.equal(chips(el)[0].getAttribute("aria-selected"), "true");
   assert.match(
@@ -1633,7 +1633,7 @@ test("several teams: the compact card stacks them, live first, then by tip-off",
   const rows = $$(el, ".compact-row");
   assert.equal(rows.length, 3);
   assert.match(text(rows[0]), /OLY/);
-  assert.match(text(rows[1]), /MAD/);
+  assert.match(text(rows[1]), /RMB/);
   assert.match(text(rows[2]), /PAN/);
   assert.deepEqual(el.getGridOptions(), {
     columns: 12,

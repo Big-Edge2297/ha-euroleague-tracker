@@ -24,6 +24,7 @@ from .const import (
     FORMATS,
     IMAGE_HOSTS,
     SHORT_NAMES,
+    SHOWN_CODES,
     STATE_IN,
     STATE_NOT_FOUND,
     STATE_POST,
@@ -564,7 +565,7 @@ def result_text(summary: dict[str, Any] | None) -> str | None:
         return None
     where = "vs" if summary["homeaway"] == "home" else "@"
     letter = "W" if summary.get("won") else "L"
-    return f"{letter} {summary['team_score']}-{summary['opponent_score']} {where} {summary['opponent_abbr']}"
+    return f"{letter} {summary['team_score']}-{summary['opponent_score']} {where} {shown_code(summary['opponent_abbr'])}"
 
 
 def _play_text(row: dict[str, Any]) -> str | None:
@@ -1453,15 +1454,15 @@ def series_state(
             }
         )
     if wins >= need:
-        status = f"{team_code} win the series {wins}-{losses}"
+        status = f"{shown_code(team_code)} win the series {wins}-{losses}"
     elif losses >= need:
-        status = f"{opponent} win the series {losses}-{wins}"
+        status = f"{shown_code(opponent)} win the series {losses}-{wins}"
     elif wins == losses:
         status = f"Series tied {wins}-{losses}"
     elif wins > losses:
-        status = f"{team_code} lead {wins}-{losses}"
+        status = f"{shown_code(team_code)} lead {wins}-{losses}"
     else:
-        status = f"{opponent} lead {losses}-{wins}"
+        status = f"{shown_code(opponent)} lead {losses}-{wins}"
     return {
         "group": _group(game),
         "best_of": best_of,
@@ -1949,6 +1950,11 @@ def image_allowed(url: Any) -> bool:
         return False
     parts = urlsplit(url)
     return parts.scheme == "https" and parts.hostname in IMAGE_HOSTS
+
+
+def shown_code(code: Any) -> str:
+    """The club code to show in text: the familiar one for a few clubs, else the API code."""
+    return SHOWN_CODES.get(code, code) if isinstance(code, str) else ""
 
 
 def safe_image(url: Any) -> str | None:
