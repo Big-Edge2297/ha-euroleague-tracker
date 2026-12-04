@@ -706,9 +706,12 @@ class EuroLeagueCoordinator(DataUpdateCoordinator[TrackerData]):
         counts = (parser.to_int(header.get("TimeoutsA")) or 0, parser.to_int(header.get("TimeoutsB")) or 0)
         team_is_a = parser.clean_code(header.get("CodeTeamA")) == parser.clean_code(self.team_code)
         last = self._last_read if (self._last_read or {}).get("code") == code else None
-        same_period = last is not None and last["quarter"] == quarter
-        running = bool(
-            same_period and clock is not None and last["clock"] is not None and clock < last["clock"]
+        running = (
+            last is not None
+            and last["quarter"] == quarter
+            and clock is not None
+            and last["clock"] is not None
+            and clock < last["clock"]
         )
 
         if self._timeout and (self._timeout["quarter"] != quarter or self._timeout["clock"] != clock):
