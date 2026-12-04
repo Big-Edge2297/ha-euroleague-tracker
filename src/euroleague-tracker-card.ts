@@ -17,6 +17,9 @@ import {
 import { styles } from "./styles";
 import "./tile-features";
 import { clubCode } from "./clubs";
+
+/** How long the card counts the live clock down without fresh data (seconds). */
+const LIVE_EXTRAPOLATE = 30;
 import { clubAccent, safeColor, safeImage, themeVars, type ThemeName } from "./theme";
 
 // The integration loads the card as ".../euroleague-tracker-card.js?v=<version>".
@@ -312,6 +315,7 @@ export class EuroLeagueTrackerCard extends LitElement {
   private _vsCode: string | null = null;
   private _vsOpen = false;
   private _tick?: number;
+  private _clockTimer?: number;
   private _rosterSort: RosterSort = "pir";
   private _rosterAll = false;
   /** The team picked from the chips; null = the card picks (live first, then the next to play). */
@@ -553,6 +557,7 @@ export class EuroLeagueTrackerCard extends LitElement {
   disconnectedCallback(): void {
     super.disconnectedCallback();
     clearTimeout(this._tick);
+    clearTimeout(this._clockTimer);
     clearTimeout(this._pulseTimer);
     clearTimeout(this._confettiTimer);
   }
@@ -666,6 +671,50 @@ export class EuroLeagueTrackerCard extends LitElement {
       this._tick = window.setTimeout(() => this.requestUpdate(), 60_000);
     }
     return kickoffIn(a.date, now, this._locale().tz) || (a.kickoff_in ?? "");
+  }
+
+  /**
+   * The live clock, counted down here between the integration's updates while
+   * it is running. The feed has no "clock running" flag: the integration sets
+   * clock_running when the clock moved since its last read, and it is off
+   * during a timeout. The count stops after LIVE_EXTRAPOLATE seconds without
+   * fresh data, so a stopped clock never runs on for long.
+   */
+  private _liveClock(a: Attrs): string | undefined {
+    const shown: string | undefined = a.clock ?? undefined;
+    if (!shown || !a.clock_running || a.timeout || !a.clock_at) return shown;
+    const m = /^(.*?)(\d{1,2}):(\d{2})$/.exec(shown);
+    const elapsed = Math.floor((Date.now() - Date.parse(a.clock_at)) / 1000);
+    if (!m || !(elapsed > 0)) {
+      this._scheduleClock(elapsed <= 0);
+      return shown;
+    }
+    const counted = Math.min(elapsed, LIVE_EXTRAPOLATE);
+    const left = Math.max(0, Number(m[2]) * 60 + Number(m[3]) - counted);
+    this._scheduleClock(left > 0 && elapsed < LIVE_EXTRAPOLATE);
+    const mm = String(Math.floor(left / 60)).padStart(m[2].length, "0");
+    return `${m[1]}${mm}:${String(left % 60).padStart(2, "0")}`;
+  }
+
+  private _scheduleClock(again: boolean): void {
+    clearTimeout(this._clockTimer);
+    if (again && this.isConnected) {
+      this._clockTimer = window.setTimeout(() => this.requestUpdate(), 1000);
+    }
+  }
+
+  /** "Timeout · OLY", "TV timeout", or nothing. */
+  private _timeoutLabel(a: Attrs): string | undefined {
+    const t = a.timeout;
+    if (!t) return undefined;
+    if (t.tv) return "TV timeout";
+    const code = t.side === "team" ? a.team_abbr : t.side === "opponent" ? a.opponent_abbr : undefined;
+    return code ? `Timeout · ${clubCode(code)}` : "Timeout";
+  }
+
+  private _timeoutPill(a: Attrs) {
+    const label = this._timeoutLabel(a);
+    return label ? html`<span class="pill timeout" role="status">${label}</span>` : nothing;
   }
 
   private _fmtDay(iso: string): string {
@@ -920,8 +969,9 @@ export class EuroLeagueTrackerCard extends LitElement {
     const round = a.round_name ?? (a.round ? `Round ${a.round}` : "");
     let pill: TemplateResult;
     if (state === "IN") {
-      pill = html`<span class="pill live"
-        ><span class="dot"></span>LIVE${a.clock ? ` · ${a.clock}` : ""}</span
+      const clock = this._liveClock(a);
+      pill = html`${this._timeoutPill(a)}<span class="pill live"
+        ><span class="dot"></span>LIVE${clock ? ` · ${clock}` : ""}</span
       >`;
     } else if (state === "POST") {
       const won = a.team_winner === true;
@@ -1387,8 +1437,8 @@ export class EuroLeagueTrackerCard extends LitElement {
       >`;
       if (state === "IN") {
         sub = a.last_play ?? round;
-        pill = html`<span class="pill live"
-          ><span class="dot"></span>${a.clock ?? "LIVE"}</span
+        pill = html`${this._timeoutPill(a)}<span class="pill live"
+          ><span class="dot"></span>${this._liveClock(a) ?? "LIVE"}</span
         >`;
       } else {
         const won = a.team_winner === true;
@@ -1560,7 +1610,7 @@ export class EuroLeagueTrackerCard extends LitElement {
       const [x, y] = mine
         ? [g.home_score, g.away_score]
         : [g.away_score, g.home_score];
-      return `${x > y ? "W" : "L"} ${x}-${y} ${other}`;
+      return `${x > y ? "W" : "L"} ${x}-${y} ${clubCode(other)}`;
     };
     const semi = (code: string) =>
       b.final_four?.semifinals?.find(
@@ -1927,8 +1977,8 @@ export class EuroLeagueTrackerCard extends LitElement {
           return html`<div class="h2h-row">
             <span class="d">${m.date ? this._fmtDate(m.date) : ""}</span>
             <span
-              ><span class=${hs > as ? "w" : "dim"}>${hc} ${hs}</span> –
-              <span class=${as > hs ? "w" : "dim"}>${as} ${ac}</span></span
+              ><span class=${hs > as ? "w" : "dim"}>${clubCode(hc)} ${hs}</span> –
+              <span class=${as > hs ? "w" : "dim"}>${as} ${clubCode(ac)}</span></span
             >
             <span class="chip ${m.won ? "W" : "L"}">${m.won ? "W" : "L"}</span>
           </div>`;
@@ -3023,7 +3073,10 @@ export class EuroLeagueTrackerCard extends LitElement {
                   mine &&
                   g.game_code === a.game_code &&
                   this._state(this._entity)?.state === "IN";
-                const shown = liveMine
+                const live = !liveMine && !g.played ? g.live : undefined;
+                const shown = live
+                  ? { ...g, played: true, home_score: live.home_score, away_score: live.away_score }
+                  : liveMine
                   ? {
                       ...g,
                       played: true,
@@ -3038,8 +3091,12 @@ export class EuroLeagueTrackerCard extends LitElement {
                 const t = g.played
                   ? nothing
                   : liveMine
-                    ? html`<span class="t live">${a.clock ?? "Live"}</span>`
-                    : started
+                    ? html`<span class="t live">${this._liveClock(a) ?? "Live"}</span>`
+                    : live
+                      ? live.final
+                        ? html`<span class="t">${live.clock ?? "Final"}</span>`
+                        : html`<span class="t live">${live.clock ?? "Live"}</span>`
+                      : started
                       ? html`<span class="t live">Live</span>`
                       : g.date
                         ? html`<span class="t">${this._fmtTime(g.date)}</span>`

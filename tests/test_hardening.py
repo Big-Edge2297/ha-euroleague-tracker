@@ -151,7 +151,7 @@ async def test_failed_updates_back_off_and_recover(hass: HomeAssistant, aioclien
     for _ in range(8):
         await coordinator.async_refresh()
         waits.append(coordinator.update_interval)
-    assert waits == sorted(waits) and waits[0] >= timedelta(seconds=30)
+    assert waits == sorted(waits) and waits[0] >= timedelta(seconds=10)
     assert waits[-1] == ERROR_BACKOFF_MAX
 
     coordinator._update = real
@@ -161,7 +161,7 @@ async def test_failed_updates_back_off_and_recover(hass: HomeAssistant, aioclien
     assert coordinator._failures == 0
     assert coordinator._good_interval == coordinator.update_interval <= INTERVAL_IDLE
     coordinator._back_off(EuroLeagueApiError("HTTP 503"))
-    assert coordinator.update_interval == max(coordinator._good_interval, timedelta(seconds=30))
+    assert coordinator.update_interval == max(coordinator._good_interval, timedelta(seconds=10))
 
 
 async def test_live_rate_limit_backs_off_from_the_live_interval(hass: HomeAssistant, aioclient_mock, freezer):
@@ -169,11 +169,11 @@ async def test_live_rate_limit_backs_off_from_the_live_interval(hass: HomeAssist
     mock_api(aioclient_mock)
     entry = await _setup(hass)
     coordinator = entry.runtime_data
-    coordinator._good_interval = timedelta(seconds=15)  # as during a game
+    coordinator._good_interval = timedelta(seconds=5)  # as during a game
     coordinator._back_off(EuroLeagueApiError("HTTP 500"))
-    assert coordinator.update_interval == timedelta(seconds=30)
+    assert coordinator.update_interval == timedelta(seconds=10)
     coordinator._back_off(EuroLeagueApiError("HTTP 500"))
-    assert coordinator.update_interval == timedelta(seconds=60)
+    assert coordinator.update_interval == timedelta(seconds=20)
     coordinator._back_off(EuroLeagueRateLimitError("429", retry_after=600))
     assert coordinator.update_interval == timedelta(seconds=600)
 

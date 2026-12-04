@@ -1016,7 +1016,7 @@ test("Final Four: neutral venue, seeds instead of home and away, the road there"
   assert.deepEqual($$(el, ".team-sub").map(text), ["1st seed", "3rd seed"]);
   assert.equal(
     text($(el, ".compare")),
-    "W 79-61 ULK Semifinal W 105-90 PAM 3-0 MCO Playoffs 3-1 HTA 26-12 Regular season 24-14",
+    "W 79-61 FBT Semifinal W 105-90 VBC 3-0 MCO Playoffs 3-1 HTA 26-12 Regular season 24-14",
   );
   assert.match(text($(el, ".foot")), /^Neutral venue · Telekom Center Athens/);
 });

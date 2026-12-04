@@ -863,9 +863,7 @@ def build_game_attributes(
     if state == STATE_IN:
         q = to_int(header.get("Quarter")) or attrs.get("quarter")
         attrs["quarter"] = q
-        clock = (header.get("RemainingPartialTime") or "").strip() or None
-        label = "OT" if q and q > 4 else f"Q{q}" if q else ""
-        attrs["clock"] = f"{label} {clock}".strip() if clock else label or None
+        attrs["clock"] = clock_label(q, header.get("RemainingPartialTime"))
     elif state == STATE_POST:
         ts, os_ = attrs["team_score"] or 0, attrs["opponent_score"] or 0
         attrs["team_winner"] = ts > os_
@@ -874,6 +872,37 @@ def build_game_attributes(
         attrs["clock"] = "Final/OT" if len(quarters) > 4 else "Final"
         attrs["quarter"] = len(quarters) or 4
     return attrs
+
+
+def clock_label(quarter: int | None, clock: Any) -> str | None:
+    """'Q3 04:12', 'OT 01:30', or just the period when there's no clock."""
+    clock = (clock or "").strip() if isinstance(clock, str) else None
+    label = "OT" if quarter and quarter > 4 else f"Q{quarter}" if quarter else ""
+    return f"{label} {clock}".strip() if clock else label or None
+
+
+def round_live(header: dict[str, Any], home: str, state: str) -> dict[str, Any] | None:
+    """A started game's score and clock from its live header, for the Round tab."""
+    a, b = to_int(header.get("ScoreA")), to_int(header.get("ScoreB"))
+    if a is None or b is None:
+        return None
+    a_is_home = clean_code(header.get("CodeTeamA")) == home or not header.get("CodeTeamA")
+    home_s, away_s = (a, b) if a_is_home else (b, a)
+    if state == STATE_POST:
+        overtime = any(to_int(header.get(k)) for k in ("ScoreExtraTimeA", "ScoreExtraTimeB"))
+        return {
+            "home_score": home_s,
+            "away_score": away_s,
+            "clock": "Final/OT" if overtime else "Final",
+            "final": True,
+        }
+    q = to_int(header.get("Quarter"))
+    return {
+        "home_score": home_s,
+        "away_score": away_s,
+        "clock": clock_label(q, header.get("RemainingPartialTime")),
+        "final": False,
+    }
 
 
 def _quarters_from_header(header: dict[str, Any], a_side_is_us: bool) -> dict[str, list[int]] | None:
@@ -1792,10 +1821,49 @@ CLOSE_MARGIN = 5
 CLOSE_CLOCK = 120  # seconds left in the 4th quarter or overtime
 
 
+def clock_seconds(clock: str | None) -> int | None:
+    """Seconds left from '04:21', 'Q4 04:21' or 'OT 01:30'."""
+    return _clock_seconds(clock)
+
+
 def _clock_seconds(clock: str | None) -> int | None:
     # "04:21", or the game sensor's "Q4 04:21" / "OT1 01:30".
     m = re.search(r"(\d{1,2}):(\d{2})\s*$", clock or "")
     return int(m.group(1)) * 60 + int(m.group(2)) if m else None
+
+
+def timeout_now(
+    pbp: dict[str, Any] | None, header: dict[str, Any] | None, team_code: str
+) -> dict[str, Any] | None:
+    """The timeout under way, if the latest play is one and the clock hasn't moved since.
+
+    {"side": "team" | "opponent" | None, "tv": bool}. Substitutions made during
+    the timeout come after it in the feed, so they are skipped.
+    """
+    if not pbp or not header:
+        return None
+    rows = list(_pbp_rows(pbp))
+    last = next(
+        ((q, r) for q, r in reversed(rows) if (r.get("PLAYTYPE") or "").strip() not in ("IN", "OUT")),
+        None,
+    )
+    if last is None:
+        return None
+    q, row = last
+    ptype = (row.get("PLAYTYPE") or "").strip()
+    if ptype not in ("TOUT", "TOUT_TV"):
+        return None
+    hq = to_int(header.get("Quarter")) or 0
+    if not (q == hq or (q == 5 and hq >= 5)):
+        return None
+    clock = _clock_seconds(header.get("RemainingPartialTime"))
+    if clock is None or clock != _clock_seconds(row.get("MARKERTIME")):
+        return None
+    if ptype == "TOUT_TV":
+        return {"side": None, "tv": True}
+    team_code = clean_code(team_code)
+    code = clean_code(row.get("CODETEAM"))
+    return {"side": "team" if code == team_code else "opponent" if code else None, "tv": False}
 
 
 def _timeout_allowance(quarter: int) -> tuple[int, tuple[int, ...]]:

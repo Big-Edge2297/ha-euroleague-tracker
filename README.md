@@ -22,7 +22,7 @@ Follow your **EuroLeague** or **EuroCup** basketball team in Home Assistant: liv
 ## Features
 
 - **Game sensor**, compatible with [ha-teamtracker](https://github.com/vasqued2/ha-teamtracker): state `PRE`, `IN`, `POST` or `NOT_FOUND`, plus the attributes teamtracker uses. [ha-teamtracker-card](https://github.com/vasqued2/ha-teamtracker-card) works with it unchanged.
-- **Live games**: score, quarter and clock, quarter-by-quarter scores, a score-flow chart, play-by-play with the current scoring run, timeouts left, team fouls this quarter and who is in the bonus, top players by PIR. The card pulses when your team scores and throws confetti when they win.
+- **Live games**: score, quarter and clock (the card counts the clock down between updates while it runs), a badge while a timeout is on, quarter-by-quarter scores, a score-flow chart, play-by-play with the current scoring run, timeouts left, team fouls this quarter and who is in the bonus, top players by PIR. The card pulses when your team scores and throws confetti when they win.
 - **Box score**: every player of both clubs, live and after the game: points, rebounds, assists and PIR, with minutes, shooting, steals, turnovers, blocks and fouls under each. Tap one of your players to open his page.
 - **Final result**: score flow with the biggest leads, the box score, a team comparison, the game's shot chart, the coaches and the referees.
 - **Next game**: tip-off in your time zone, a countdown in calendar days ("tomorrow", "in 5 days", then hours and minutes on the day), both teams' league position, last 5, home/away record, last 10, point difference and the last meetings between the two teams.
@@ -40,7 +40,7 @@ Follow your **EuroLeague** or **EuroCup** basketball team in Home Assistant: liv
 - **Bundled cards**: the full card with four themes (follow Home Assistant, dark, light, team colours) and a visual editor, and a compact one-line card for sections dashboards.
 - **Blueprints** you can import in one click: flash the lights when your team scores, a final-score notification, a tip-off reminder, a game-day reminder with both clubs' places and spoken announcements on a speaker.
 - **Tile card features**: the live score or result, and the next game, as small rows under a Home Assistant tile card.
-- **Adaptive polling**: every 15 minutes between games, every minute before tip-off, every 15 seconds during a game (adjustable). After errors it waits longer between tries, up to 15 minutes, and respects EuroLeague's rate limits.
+- **Adaptive polling**: every 15 minutes between games, every minute before tip-off, every 15 seconds during a game (adjustable). During a game only the score and clock are read at that pace; the box score and play-by-play every 30 seconds (at once after a basket), shots and score flow every minute. After errors it waits longer between tries, up to 15 minutes, and respects EuroLeague's rate limits.
 - Follow several teams, in EuroLeague and EuroCup, by adding the integration once per team, and show up to three of them in one card.
 
 ## Installation
@@ -86,7 +86,7 @@ Open the integration and click **Configure**:
 
 | Option | Default | What it does |
 |---|---|---|
-| Update interval during live games | 15 s | How often the score refreshes while a game is on (5–120 s). |
+| Update interval during live games | 15 s | How often the score and clock refresh while a game is on (5–120 s). Each refresh is one request; the heavier feeds keep their own 30–60 s pace. |
 | Keep showing the final result for | 24 h | How long the game sensor stays on `POST` before switching to the next game. |
 | Delay live events by | 0 s | Holds baskets, lead changes and other live events back, so lights and notifications match a TV or stream that runs behind the live data. Usually 20–60 s. |
 | Fetch league leaders | on | League leader rankings (a larger download, refreshed twice a day). |
@@ -124,6 +124,8 @@ Each team adds a device. For Olympiacos in the EuroLeague (entity ids start with
 <summary>All game sensor attributes</summary>
 
 **teamtracker-compatible:** `sport`, `league`, `event_name`, `date`, `kickoff_in` ("in 3 hours", "tomorrow", "in 5 days": days are calendar days in your Home Assistant time zone), `venue`, `location`, `team_abbr`, `team_id`, `team_name`, `team_record`, `team_homeaway`, `team_logo`, `team_colors`, `team_score`, `team_winner`, `team_timeouts`, the same `opponent_*` set, `quarter`, `clock`, `last_play`, `last_update`, `api_message`.
+
+**Live clock and timeouts (v0.12.0):** `clock_running` (the clock moved since the last read), `clock_at` (when the clock was read), and `timeout` (`{side, tv}` while a timeout is on: `side` is `team` or `opponent`, empty for a TV timeout). EuroLeague's feed has no running or timeout flag, so these are worked out from successive reads: a timeout is a team's timeout count going up, or the latest play being one, and it ends when the clock moves again.
 
 **EuroLeague extras:** `competition`, `season`, `round`, `round_name`, `phase`, `game_code`, `team_position`, `opponent_position`, `team_form`, `opponent_form` (last 5, oldest first), `team_fouls`, `opponent_fouls`, `attendance`, `capacity`, `quarter_scores`, `top_players`, `box_score` (every player of both clubs: number, name, starter, minutes or none if he didn't play, points, 2P/3P/FT made and attempted, rebounds, assists, steals, turnovers, blocks, fouls and PIR), `game_stats`, `play_by_play`, `shots`, `score_flow` (the score after every minute, with the biggest leads), `head_to_head` (the last five meetings with this opponent, from this season and the two before), `phase_code` (`RS`, `PI`, `PO` or `FF`), `series` (the best-of-five score, game number and every game of the series), `team_seed`, `opponent_seed`, `neutral_site`, `coach`, `previous_game`, `next_game`, `team_color`.
 
@@ -168,7 +170,7 @@ entity: sensor.olympiacos_piraeus_euroleague_game
 | `play_by_play_rows` | `4` | Plays shown during a live game (0 hides them). |
 | `standings_rows` | all | Show fewer rows, centred on your team. |
 | `show_shot_chart` | `true` | The game's shot chart under the final result. |
-| `show_round_tab` | `true` | The Round tab with the round's scoreboard. |
+| `show_round_tab` | `true` | The Round tab with the round's scoreboard, with live scores and clocks while games are on. |
 | `animations` | `true` | The pulse when your team scores and the confetti when they win. They are always off if your device asks for reduced motion. |
 | `standings_entity`, `stats_entity` | found automatically | Only needed if you renamed the sensors. |
 
@@ -384,6 +386,9 @@ Yes. The 2026-27 EuroCup is played in four groups of eight: the standings show y
 
 **What changes in the playoffs?**
 Nothing to set up. Games get their proper names (Play-in, Playoffs · Game 3, Final Four · Semifinal), the card shows the series score and seeds, the standings stay at the final regular-season table (the seeds), and the Standings view turns into a bracket. "If necessary" games of a series that is already decided are skipped.
+
+**How live is the live score?**
+As live as EuroLeague's own feed, which runs a few seconds to about a minute behind the arena. The integration reads the score and clock every 15 seconds by default (as often as every 5 in the options), and the card counts the clock down between reads while it's running, so it doesn't sit still. If the feed itself goes quiet, the card stops counting after 30 seconds and waits for the next read. Watching on TV? The stream is often behind too; **Delay live events by** in the options holds game events back to match it.
 
 **Why does Valencia show as VBC, not PAM?**
 A few clubs' codes in EuroLeague's data come from old sponsor or club names: PAM (Valencia, from Pamesa), ULK (Fenerbahçe, from Ülker), IST (Anadolu Efes), TEL (Maccabi) and MAD (Real Madrid). The card and the tile features show EuroLeague's own TV codes for those five instead: VBC, FBT, EFS, MTA and RMB. Entity ids, attributes such as `team_abbr`, and automations keep the API codes, so nothing you've set up changes.

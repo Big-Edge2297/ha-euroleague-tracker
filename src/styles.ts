@@ -107,6 +107,12 @@ export const styles = css`
     background: currentColor;
     animation: pulse 1.6s ease-in-out infinite;
   }
+  .pill.timeout {
+    background: var(--elt-surface);
+    color: var(--elt-fg);
+    box-shadow: inset 0 0 0 1px var(--elt-accent);
+    margin-right: 6px;
+  }
   .pill.win {
     background: var(--elt-win-bg);
     color: var(--elt-win-fg);

@@ -83,6 +83,9 @@ class GameSensor(_Base):
             "previous_game",
             "next_game",
             "last_update",
+            "clock_at",
+            "clock_running",
+            "timeout",
         }
     )
 

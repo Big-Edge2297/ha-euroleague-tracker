@@ -1,5 +1,24 @@
 # Changelog
 
+## v0.12.0 (2026-12-04)
+
+### 🔴 Live games
+- Faster and lighter: during a game the integration reads only the score and clock at your live interval, one request per update instead of five. The box score and play-by-play follow every 30 seconds, or at once when a basket or a timeout changes the score line, and the shot chart and score flow every minute. A short interval such as 5 seconds is now practical.
+- The card counts the game clock down between updates while it's running, so it no longer sits still and then jumps. It stops counting if no fresh data comes in for 30 seconds.
+- Timeouts: a badge next to the clock shows "Timeout · OLY" or "TV timeout" while one is on, until play restarts.
+- A rate limit on one of the heavier feeds now only delays that feed; the score and clock keep their pace. After a failed update the first retry comes sooner (from 10 seconds).
+
+### 🏀 Round tab
+- Games that are on show their live score and clock, and games that just finished show their final score straight away, instead of "Live" until EuroLeague's results catch up. While other games are on, the Round tab refreshes every minute.
+
+### 🐛 Fixes
+- Head to head in the Game tab and the results line in the Vs tab now show the familiar club codes (VBC, EFS…) too.
+
+### 📝 Notes
+- New game sensor attributes: `clock_running`, `clock_at` and `timeout`. They aren't kept in history.
+- EuroLeague's live feed itself runs a few seconds to a minute behind the arena; this release removes the extra delay on top, not that one.
+- Refresh your browser or the app after updating, so the new card loads.
+
 ## v0.11.0 (2026-12-03)
 
 ### 🏀 Club codes

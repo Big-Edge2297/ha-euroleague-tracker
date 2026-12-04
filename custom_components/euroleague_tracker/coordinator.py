@@ -6,6 +6,7 @@ from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 import logging
+import time
 from typing import Any, TypeVar
 
 from homeassistant.config_entries import ConfigEntry
@@ -44,9 +45,13 @@ from .const import (
     INTERVAL_IDLE,
     INTERVAL_POST_GAME,
     INTERVAL_PRE_GAME,
+    INTERVAL_ROUND_LIVE,
+    LIVE_FEED_EVERY,
     POSITION_READS,
     READ_TRIES,
     RETRY_AFTER_MAX,
+    ROUND_LIVE_EVERY,
+    ROUND_LIVE_HOURS,
     STATE_IN,
     STATE_NOT_FOUND,
     STATE_POST,
@@ -172,6 +177,17 @@ class EuroLeagueCoordinator(DataUpdateCoordinator[TrackerData]):
         self._failures = 0
         self._throttle: timedelta | None = None
         self._season: str | None = None
+        # The live game's heavier feeds: kind -> (monotonic time read, payload).
+        self._live_code: int | None = None
+        self._live_feeds: dict[str, tuple[float, Any]] = {}
+        self._pbp_mark: tuple[int | None, ...] | None = None
+        self._feed_hold: dict[str, float] = {}
+        # The previous header read of the live game, to tell a running clock and a new timeout.
+        self._last_read: dict[str, Any] | None = None
+        self._timeout: dict[str, Any] | None = None
+        # Other games of the round while they're on: (season, game) -> (monotonic time, header).
+        self._round_headers: dict[tuple[str, int], tuple[float, dict[str, Any]]] = {}
+        self._round_live_on = False
 
     # ------------------------------------------------------------- options
 
@@ -276,7 +292,9 @@ class EuroLeagueCoordinator(DataUpdateCoordinator[TrackerData]):
                 state = STATE_PRE
 
             if state in (STATE_IN, STATE_POST):
-                box, pbp, shots, evo = await self._game_feeds(season_code, code, final=state == STATE_POST)
+                box, pbp, shots, evo = await self._game_feeds(
+                    season_code, code, final=state == STATE_POST, header=header
+                )
                 if state == STATE_POST and header is None:
                     header = await self._safe(api.header(season_code, code)) or {}
 
@@ -349,6 +367,10 @@ class EuroLeagueCoordinator(DataUpdateCoordinator[TrackerData]):
                 # Timeouts, fouls and runs only mean something while the game is on.
                 situation.update(timeouts_left=None, quarter_fouls=None, bonus=None, run=None)
             game_attrs.update(situation)
+            if state == STATE_IN and header:
+                game_attrs.update(self._clock_and_timeout(game["gameCode"], header, pbp))
+            else:
+                game_attrs.update(clock_running=None, clock_at=None, timeout=None)
             home = game_attrs.get("team_homeaway") == "home"
             game_attrs["score_flow"] = parser.parse_evolution(evo, home) if evo else None
             past = await self._past_meetings(season)
@@ -388,6 +410,9 @@ class EuroLeagueCoordinator(DataUpdateCoordinator[TrackerData]):
         scoreboard = parser.round_scoreboard(all_games, current=centre) if all_games else {}
         if scoreboard and centre:
             await self._round_tops(season_code, scoreboard, centre)
+            await self._round_live(
+                season_code, scoreboard, centre, now, game["gameCode"] if game and state == STATE_IN else None
+            )
 
         traditional = await self._safe(api.team_traditional(season_code)) or {}
         advanced = await self._safe(api.team_advanced(season_code)) or {}
@@ -463,8 +488,12 @@ class EuroLeagueCoordinator(DataUpdateCoordinator[TrackerData]):
             self.update_interval = min(self.update_interval, self._catch_up)
         else:
             self._catch_up = ZONE_CATCH_UP
-        if self._throttle:
-            # An optional read was rate limited: don't come back before the server asked.
+        if self._round_live_on:
+            # Other games of the round are on: keep their scores fresh.
+            self.update_interval = min(self.update_interval, INTERVAL_ROUND_LIVE)
+        if self._throttle and state != STATE_IN:
+            # An optional read was rate limited (during a game the score and clock keep
+            # their pace; the live feeds wait on their own): don't come back before the server asked.
             self.update_interval = max(self.update_interval, self._throttle)
         return data
 
@@ -486,6 +515,7 @@ class EuroLeagueCoordinator(DataUpdateCoordinator[TrackerData]):
             self._box_tries,
             self._zone_tries,
             self._position_tries,
+            self._round_headers,
         ):
             for key in [k for k in cache if k[0] != season_code]:
                 del cache[key]
@@ -594,20 +624,156 @@ class EuroLeagueCoordinator(DataUpdateCoordinator[TrackerData]):
                     "complete": len(lines) == len(rnd["games"]),
                 }
 
-    async def _game_feeds(self, season_code: str, code: int, final: bool) -> Feeds:
+    async def _game_feeds(
+        self, season_code: str, code: int, final: bool, header: dict[str, Any] | None = None
+    ) -> Feeds:
         """Box score, play-by-play, shots and score flow. A finished game is fetched once."""
         if final and code in self._final_box_cache:
             return self._final_box_cache[code]
-        box = await self._safe(self.api.boxscore(season_code, code)) or {}
-        pbp = await self._safe(self.api.play_by_play(season_code, code)) or {}
-        shots = await self._safe(self.api.shots(season_code, code)) or {}
-        evo = await self._safe(self.api.evolution(season_code, code)) or {}
+        if final:
+            box = await self._safe(self.api.boxscore(season_code, code)) or {}
+            pbp = await self._safe(self.api.play_by_play(season_code, code)) or {}
+            shots = await self._safe(self.api.shots(season_code, code)) or {}
+            evo = await self._safe(self.api.evolution(season_code, code)) or {}
+        else:
+            # Live: the score and clock come from the header on every update; these
+            # heavier feeds are read every 30-60 seconds, which keeps a 5-second
+            # interval to about one request per update.
+            if code != self._live_code:
+                self._live_code, self._live_feeds, self._pbp_mark, self._feed_hold = code, {}, None, {}
+            # A basket or a timeout since the last play-by-play read: read it now, so
+            # basket events and the timeout's kind aren't held back.
+            mark = tuple(
+                parser.to_int((header or {}).get(k)) for k in ("ScoreA", "ScoreB", "TimeoutsA", "TimeoutsB")
+            )
+            changed = header is not None and mark != self._pbp_mark
+            box = await self._live_feed("box", lambda: self.api.boxscore(season_code, code))
+            read_before = self._live_feeds.get("pbp", (None, None))[0]
+            pbp = await self._live_feed(
+                "pbp", lambda: self.api.play_by_play(season_code, code), force=changed
+            )
+            if self._live_feeds.get("pbp", (None, None))[0] != read_before:
+                self._pbp_mark = mark  # read this update; a failed read is tried again next time
+            shots = await self._live_feed("shots", lambda: self.api.shots(season_code, code))
+            evo = await self._live_feed("evo", lambda: self.api.evolution(season_code, code))
         if final and box:
             self._final_box_cache = {code: (box, pbp, shots, evo)}  # keep only the latest final
             if shots:
                 self._zones[(season_code, code)] = parser.zone_counts(shots, self.team_code)
                 self._save_zones()
         return box, pbp, shots, evo
+
+    async def _live_feed(self, kind: str, fetch: Callable[[], Awaitable[Any]], *, force: bool = False) -> Any:
+        """One of the live game's heavier feeds, read again once it's LIVE_FEED_EVERY old.
+
+        A failed read keeps the last good payload; a rate limit only delays this feed,
+        so the score and clock keep their own pace.
+        """
+        now = time.monotonic()
+        every = LIVE_FEED_EVERY[kind]
+        at, value = self._live_feeds.get(kind, (None, None))
+        if now < self._feed_hold.get(kind, 0.0):
+            return value or {}  # rate limited: wait as the server asked, even for a basket
+        if at is not None and now - at < every and not force:
+            return value or {}
+        try:
+            fresh = await fetch()
+        except EuroLeagueAuthError:
+            raise
+        except EuroLeagueRateLimitError as err:
+            wait = min(err.retry_after or 60, RETRY_AFTER_MAX.total_seconds())
+            _LOGGER.debug("Live %s feed rate limited; next read in %ss", kind, wait)
+            self._feed_hold[kind] = now + wait
+            return value or {}
+        except EuroLeagueApiError as err:
+            _LOGGER.debug("Live %s feed failed: %s", kind, err)
+            return value or {}
+        # An empty answer (no plays yet) counts as read too; the last good payload is kept.
+        self._live_feeds[kind] = (now, fresh or value)
+        return fresh or value or {}
+
+    def _clock_and_timeout(
+        self, code: int, header: dict[str, Any], pbp: dict[str, Any] | None
+    ) -> dict[str, Any]:
+        """Whether the live clock is running, when it was read, and any timeout under way.
+
+        The header has no "clock running" or "timeout" flag: the clock is running when
+        it moved down since the last read, and a timeout has just been called when a
+        team's timeouts-used count went up. It lasts until the clock moves again.
+        """
+        quarter = parser.to_int(header.get("Quarter"))
+        clock = parser.clock_seconds(header.get("RemainingPartialTime"))
+        counts = (parser.to_int(header.get("TimeoutsA")) or 0, parser.to_int(header.get("TimeoutsB")) or 0)
+        team_is_a = parser.clean_code(header.get("CodeTeamA")) == parser.clean_code(self.team_code)
+        last = self._last_read if (self._last_read or {}).get("code") == code else None
+        same_period = last is not None and last["quarter"] == quarter
+        running = bool(
+            same_period and clock is not None and last["clock"] is not None and clock < last["clock"]
+        )
+
+        if self._timeout and (self._timeout["quarter"] != quarter or self._timeout["clock"] != clock):
+            self._timeout = None  # the clock moved on: play has restarted
+        if last is not None:
+            for i, side_is_us in ((0, team_is_a), (1, not team_is_a)):
+                if counts[i] > last["counts"][i]:
+                    side = "team" if side_is_us else "opponent"
+                    self._timeout = {"side": side, "tv": False, "quarter": quarter, "clock": clock}
+        from_pbp = parser.timeout_now(pbp, header, self.team_code)
+        if from_pbp is not None:
+            # The play-by-play says which kind (a TV timeout has no team).
+            self._timeout = {**from_pbp, "quarter": quarter, "clock": clock}
+        self._last_read = {"code": code, "quarter": quarter, "clock": clock, "counts": counts}
+        timeout = {"side": self._timeout["side"], "tv": self._timeout["tv"]} if self._timeout else None
+        return {
+            "clock_running": running and timeout is None,
+            "clock_at": dt_util.utcnow().isoformat(timespec="seconds"),
+            "timeout": timeout,
+        }
+
+    async def _round_live(
+        self, season_code: str, scoreboard: dict[str, Any], centre: int, now: datetime, mine: int | None
+    ) -> None:
+        """Add the live score and clock of the round's games that are on (the games list has none).
+
+        Each game's header is read once a minute while it's on; a finished game's
+        final score is kept until the games list has it.
+        """
+        self._round_live_on = False
+        rnd = next((r for r in scoreboard.get("rounds", []) if r.get("round") == centre), None)
+        if rnd is None:
+            return
+        mono = time.monotonic()
+        for g in rnd["games"]:
+            code = g.get("game_code")
+            start = parser.parse_dt(g.get("date"))
+            if g.get("played") or code is None or code == mine or start is None:
+                continue
+            if not (start <= now <= start + timedelta(hours=ROUND_LIVE_HOURS)):
+                continue
+            key = (season_code, code)
+            at, header = self._round_headers.get(key, (None, None))
+            final = header is not None and parser.live_state(header, start, now) == STATE_POST
+            if not final and (at is None or mono - at >= ROUND_LIVE_EVERY):
+                try:
+                    fresh = await self.api.header(season_code, code)
+                except EuroLeagueAuthError:
+                    raise
+                except EuroLeagueApiError as err:
+                    _LOGGER.debug("Live score of game %s failed: %s", code, err)
+                    fresh = None
+                if fresh:
+                    header = fresh
+                self._round_headers[key] = (mono, header or {})
+            if not header:
+                self._round_live_on = True  # started, nothing yet: look again soon
+                continue
+            state = parser.live_state(header, start, now)
+            if state == STATE_PRE:
+                self._round_live_on = True
+                continue
+            g["live"] = parser.round_live(header, g["home"], state)
+            if state == STATE_IN:
+                self._round_live_on = True
 
     async def _season_zones(
         self, season_code: str, played: list[dict[str, Any]], *, fetch: bool

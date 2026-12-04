@@ -61,7 +61,7 @@ READ_TRIES: Final = 3
 CATCH_UP_MAX: Final = timedelta(minutes=15)
 # After a failed update the wait doubles from ERROR_BACKOFF_MIN up to ERROR_BACKOFF_MAX
 # (a server's Retry-After is honoured up to RETRY_AFTER_MAX).
-ERROR_BACKOFF_MIN: Final = timedelta(seconds=30)
+ERROR_BACKOFF_MIN: Final = timedelta(seconds=10)
 ERROR_BACKOFF_MAX: Final = timedelta(minutes=15)
 RETRY_AFTER_MAX: Final = timedelta(hours=1)
 
@@ -76,6 +76,14 @@ H2H_PAST_SEASONS: Final = 2
 
 # Minimum spacing between calls to the rate-limited live host.
 LIVE_MIN_SPACING: Final = 0.25  # seconds
+# During a game the score and clock (the Header feed) are read on every update;
+# the heavier feeds only this often (seconds), so a short live interval stays light.
+LIVE_FEED_EVERY: Final = {"box": 30, "pbp": 30, "shots": 60, "evo": 60}
+# Other games of the round: their live score is read this often while they're on.
+ROUND_LIVE_EVERY: Final = 60  # seconds
+INTERVAL_ROUND_LIVE: Final = timedelta(minutes=1)
+# A started game still missing from the results is looked for this long.
+ROUND_LIVE_HOURS: Final = 4
 
 EVENT_NAME: Final = "euroleague_tracker_event"
 

@@ -189,7 +189,7 @@ async def test_two_baskets_in_one_update_fire_in_order(hass: HomeAssistant, aioc
     # Next update: Vezenkov's two and then a Hapoel three, both new.
     aioclient_mock.clear_requests()
     mock_api(aioclient_mock, live=True, feeds={"PlayByPlay": _live_pbp(extra=[HTA_THREE])})
-    await _tick(hass, freezer, 16)
+    await _tick(hass, freezer, 31)  # the play-by-play is read every 30 s when the score is unchanged
 
     scored = [e.data for e in bus if e.data["type"] in ("team_scored", "opponent_scored")]
     assert [(s["type"], s["player"], s["shot"], s["team_score"], s["opponent_score"]) for s in scored] == [
@@ -249,7 +249,7 @@ async def test_delay_holds_events_back(hass: HomeAssistant, aioclient_mock, free
 
     aioclient_mock.clear_requests()
     mock_api(aioclient_mock, live=True)
-    await _tick(hass, freezer, 16)  # Vezenkov's basket is seen...
+    await _tick(hass, freezer, 31)  # Vezenkov's basket is seen...
     assert not [e for e in bus if e.data["type"] == "team_scored"]
     assert hass.states.get(f"event.{PREFIX}_team_scored").state == "unknown"
 
