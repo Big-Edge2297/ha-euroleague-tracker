@@ -89,3 +89,5 @@ def mock_api(
     )
     aioclient_mock.get(f"{LIVE_BASE}/Points", json=load("points_140.json"))
     aioclient_mock.get(f"{LIVE_BASE}/Evolution", json=feeds.get("Evolution", load("evolution_140.json")))
+    # Real Comparison feed fields (Olympiacos v ASVEL, 4 Dec 2026, Q2 07:11).
+    aioclient_mock.get(f"{LIVE_BASE}/Comparison", json=feeds.get("Comparison", load("comparison_live.json")))

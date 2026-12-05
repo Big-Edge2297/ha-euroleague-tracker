@@ -36,6 +36,7 @@ from .const import (
     DEFAULT_LIVE_INTERVAL,
     DEFAULT_POST_GAME_HOURS,
     DOMAIN,
+    END_QUIET,
     ERROR_BACKOFF_MAX,
     ERROR_BACKOFF_MIN,
     EVENT_NAME,
@@ -182,6 +183,10 @@ class EuroLeagueCoordinator(DataUpdateCoordinator[TrackerData]):
         self._live_feeds: dict[str, tuple[float, Any]] = {}
         self._pbp_mark: tuple[int | None, ...] | None = None
         self._feed_hold: dict[str, float] = {}
+        self._cmp: dict[str, Any] = {}  # the live or final game's Comparison feed
+        # Games over before EuroLeague's feeds say so, and the last change seen at the buzzer.
+        self._ended: set[tuple[str, int]] = set()
+        self._end_watch: tuple[int, tuple[Any, ...], float] | None = None
         # The previous header read of the live game, to tell a running clock and a new timeout.
         self._last_read: dict[str, Any] | None = None
         self._timeout: dict[str, Any] | None = None
@@ -286,6 +291,8 @@ class EuroLeagueCoordinator(DataUpdateCoordinator[TrackerData]):
             if mode == "check_live":
                 header = await api.header(season_code, code)
                 state = parser.live_state(header, start, now)
+                if state == STATE_IN and (season_code, code) in self._ended:
+                    state = STATE_POST  # over, though EuroLeague's feeds haven't said so yet
             elif mode == "post":
                 state = STATE_POST
             else:
@@ -297,6 +304,10 @@ class EuroLeagueCoordinator(DataUpdateCoordinator[TrackerData]):
                 )
                 if state == STATE_POST and header is None:
                     header = await self._safe(api.header(season_code, code)) or {}
+                if state == STATE_IN and header:
+                    header = parser.freshest_header(header, pbp)
+                    if self._game_over(code, header, pbp):
+                        self._ended.add((season_code, code))
 
             following = self._following(code, state)
             baskets = self._new_baskets(code, state, pbp)
@@ -367,10 +378,17 @@ class EuroLeagueCoordinator(DataUpdateCoordinator[TrackerData]):
                 # Timeouts, fouls and runs only mean something while the game is on.
                 situation.update(timeouts_left=None, quarter_fouls=None, bonus=None, run=None)
             game_attrs.update(situation)
+            if state in (STATE_IN, STATE_POST) and game_attrs.get("game_stats"):
+                for side, extra in parser.comparison_extras(self._cmp, header, self.team_code).items():
+                    game_attrs["game_stats"].setdefault(side, {}).update(extra)
             if state == STATE_IN and header:
                 game_attrs.update(self._clock_and_timeout(game["gameCode"], header, pbp))
+                gap = parser.period_break(pbp, header)
+                game_attrs["period_break"] = gap
+                if gap:
+                    game_attrs.update(clock_running=False, timeout=None)
             else:
-                game_attrs.update(clock_running=None, clock_at=None, timeout=None)
+                game_attrs.update(clock_running=None, clock_at=None, timeout=None, period_break=None)
             home = game_attrs.get("team_homeaway") == "home"
             game_attrs["score_flow"] = parser.parse_evolution(evo, home) if evo else None
             past = await self._past_meetings(season)
@@ -520,6 +538,7 @@ class EuroLeagueCoordinator(DataUpdateCoordinator[TrackerData]):
             for key in [k for k in cache if k[0] != season_code]:
                 del cache[key]
         self._zones_given_up = {k for k in self._zones_given_up if k[0] == season_code}
+        self._ended = {k for k in self._ended if k[0] == season_code}
         if self._season is not None:
             self._final_box_cache.clear()
             self._milestones_seen.clear()
@@ -635,6 +654,7 @@ class EuroLeagueCoordinator(DataUpdateCoordinator[TrackerData]):
             pbp = await self._safe(self.api.play_by_play(season_code, code)) or {}
             shots = await self._safe(self.api.shots(season_code, code)) or {}
             evo = await self._safe(self.api.evolution(season_code, code)) or {}
+            self._cmp = await self._safe(self.api.comparison(season_code, code)) or {}
         else:
             # Live: the score and clock come from the header on every update; these
             # heavier feeds are read every 30-60 seconds, which keeps a 5-second
@@ -648,6 +668,7 @@ class EuroLeagueCoordinator(DataUpdateCoordinator[TrackerData]):
             )
             changed = header is not None and mark != self._pbp_mark
             box = await self._live_feed("box", lambda: self.api.boxscore(season_code, code))
+            self._cmp = await self._live_feed("cmp", lambda: self.api.comparison(season_code, code))
             read_before = self._live_feeds.get("pbp", (None, None))[0]
             pbp = await self._live_feed(
                 "pbp", lambda: self.api.play_by_play(season_code, code), force=changed
@@ -692,6 +713,31 @@ class EuroLeagueCoordinator(DataUpdateCoordinator[TrackerData]):
         self._live_feeds[kind] = (now, fresh or value)
         return fresh or value or {}
 
+    def _game_over(self, code: int, header: dict[str, Any], pbp: dict[str, Any] | None) -> bool:
+        """Whether the game is over, from the plays, before the Header's Live flag catches up.
+
+        EuroLeague can keep a finished game "live" for minutes. It's over when the
+        play-by-play has the End Game play, or the end of the 4th quarter or an
+        overtime with the score not level; or when the clock has sat at 0:01 or less
+        in the 4th quarter or overtime, the score not level, with no change for
+        END_QUIET seconds (a review or free throws at the buzzer change something
+        well within that).
+        """
+        if parser.game_ended_in_plays(pbp, header):
+            return True
+        quarter = parser.to_int(header.get("Quarter")) or 0
+        clock = parser.clock_seconds(header.get("RemainingPartialTime"))
+        a, b = parser.to_int(header.get("ScoreA")), parser.to_int(header.get("ScoreB"))
+        if quarter < 4 or clock is None or clock > 1 or a is None or a == b:
+            self._end_watch = None
+            return False
+        mark = (quarter, clock, a, b, len(parser.pbp_rows(pbp)))
+        now = time.monotonic()
+        if self._end_watch is None or self._end_watch[:2] != (code, mark):
+            self._end_watch = (code, mark, now)
+            return False
+        return now - self._end_watch[2] >= END_QUIET
+
     def _clock_and_timeout(
         self, code: int, header: dict[str, Any], pbp: dict[str, Any] | None
     ) -> dict[str, Any]:
@@ -720,13 +766,21 @@ class EuroLeagueCoordinator(DataUpdateCoordinator[TrackerData]):
             for i, side_is_us in ((0, team_is_a), (1, not team_is_a)):
                 if counts[i] > last["counts"][i]:
                     side = "team" if side_is_us else "opponent"
-                    self._timeout = {"side": side, "tv": False, "quarter": quarter, "clock": clock}
+                    self._timeout = {
+                        "side": side,
+                        "tv": False,
+                        "challenge": False,
+                        "quarter": quarter,
+                        "clock": clock,
+                    }
         from_pbp = parser.timeout_now(pbp, header, self.team_code)
         if from_pbp is not None:
             # The play-by-play says which kind (a TV timeout has no team).
             self._timeout = {**from_pbp, "quarter": quarter, "clock": clock}
         self._last_read = {"code": code, "quarter": quarter, "clock": clock, "counts": counts}
-        timeout = {"side": self._timeout["side"], "tv": self._timeout["tv"]} if self._timeout else None
+        timeout = (
+            {k: self._timeout.get(k, False) for k in ("side", "tv", "challenge")} if self._timeout else None
+        )
         return {
             "clock_running": running and timeout is None,
             "clock_at": dt_util.utcnow().isoformat(timespec="seconds"),

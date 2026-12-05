@@ -278,7 +278,8 @@ async def test_other_bus_events_still_fire(hass: HomeAssistant, aioclient_mock, 
     freezer.move_to("2026-11-25T19:05:00+00:00")
     header = copy.deepcopy(load("header_140_live.json"))
     header.update({"ScoreA": "58", "ScoreB": "60", "Quarter": "2"})  # trailing, in Q2
-    mock_api(aioclient_mock, live=True, feeds={"Header": header})
+    # No Q3 plays yet either (the play-by-play would otherwise move the clock on).
+    mock_api(aioclient_mock, live=True, feeds={"Header": header, "PlayByPlay": {}})
     await _setup(hass, _entry())
     bus = async_capture_events(hass, EVENT_NAME)
 

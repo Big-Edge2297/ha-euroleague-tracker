@@ -243,7 +243,7 @@ def _mock_e2025(aioclient_mock, games):
     aioclient_mock.get(f"{v3}/statistics/players/traditional", json={})
     aioclient_mock.get(f"{v3}/statistics/players/advanced", json={})
     aioclient_mock.get(f"{comp}/seasons/E2025/clubs/OLY/people", json=[])
-    for feed in ("Header", "Boxscore", "PlayByPlay", "Points", "Evolution"):
+    for feed in ("Header", "Boxscore", "PlayByPlay", "Points", "Evolution", "Comparison"):
         aioclient_mock.get(f"{LIVE_BASE}/{feed}", json={})
 
 

@@ -111,7 +111,12 @@ export const styles = css`
     background: var(--elt-surface);
     color: var(--elt-fg);
     box-shadow: inset 0 0 0 1px var(--elt-accent);
-    margin-right: 6px;
+  }
+  /* A timeout or challenge: centred under the score, where it has room. */
+  .pause-line {
+    display: flex;
+    justify-content: center;
+    margin: -4px 0 4px;
   }
   .pill.win {
     background: var(--elt-win-bg);
@@ -1666,6 +1671,117 @@ export const styles = css`
     background: var(--elt-surface);
     color: var(--elt-fg);
     box-shadow: 0 0 0 1px var(--elt-divider);
+  }
+  /* The Game tab's switch and its Stats view: the two teams side by side. */
+  .seg.game-views {
+    margin: 4px 0 2px;
+  }
+  .ms {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .ms-h {
+    display: flex;
+    align-items: center;
+    min-height: 30px;
+    font-size: 12px;
+    color: var(--elt-fg2);
+    border-bottom: 1px solid var(--elt-divider);
+  }
+  .ms-h .t {
+    flex: 1;
+    font-size: 15px;
+    font-weight: 700;
+    color: var(--elt-fg);
+  }
+  .ms-shot {
+    display: grid;
+    grid-template-columns: 46px 44px minmax(0, 1fr) 44px 46px;
+    column-gap: 8px;
+    align-items: center;
+    padding: 6px 0;
+    font-variant-numeric: tabular-nums;
+  }
+  .ms-shot + .ms-shot,
+  .ms-row + .ms-row {
+    border-top: 1px solid var(--elt-divider);
+  }
+  .ms-shot .v,
+  .ms-vals span {
+    font-size: 15px;
+    color: var(--elt-fg2);
+  }
+  .ms-shot .v.r,
+  .ms-vals .r {
+    text-align: right;
+  }
+  .ms-shot .lead,
+  .ms-vals .lead {
+    color: var(--elt-fg);
+    font-weight: 700;
+  }
+  .ms-shot .k,
+  .ms-vals .k {
+    text-align: center;
+    font-size: 13px;
+    color: var(--elt-fg2);
+    font-weight: 400;
+  }
+  .ms-ring {
+    width: 44px;
+    height: 44px;
+  }
+  .ms-ring circle {
+    fill: none;
+    stroke-width: 4;
+  }
+  .ms-ring .track {
+    stroke: var(--elt-divider);
+  }
+  .ms-ring .arc {
+    stroke-linecap: round;
+  }
+  .ms-ring text {
+    font-size: 11px;
+    font-weight: 700;
+    fill: var(--elt-fg2);
+  }
+  .ms-ring text.lead {
+    fill: var(--elt-fg);
+  }
+  .ms-row {
+    padding: 8px 0 9px;
+  }
+  .ms-vals {
+    display: grid;
+    grid-template-columns: 44px minmax(0, 1fr) 44px;
+    align-items: baseline;
+    font-variant-numeric: tabular-nums;
+  }
+  .ms-bar {
+    display: flex;
+    gap: 3px;
+    height: 6px;
+    margin-top: 6px;
+  }
+  .ms-bar span {
+    flex-basis: 0;
+    min-width: 0;
+  }
+  .ms-bar .us {
+    background: var(--elt-accent);
+    border-radius: 3px 0 0 3px;
+  }
+  .ms-bar .them {
+    background: var(--elt-other);
+    border-radius: 0 3px 3px 0;
+  }
+  .ms-bar .dim {
+    opacity: 0.45;
+  }
+  .ms-bar.empty span {
+    background: var(--elt-divider);
   }
   /* The box score: points, rebounds, assists, PIR on a line; the rest under it. */
   .bs-row {

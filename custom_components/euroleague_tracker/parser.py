@@ -419,6 +419,9 @@ def _box_line(p: dict[str, Any]) -> dict[str, Any]:
 def _team_totals(tot: dict[str, Any]) -> dict[str, Any]:
     if not tot:
         return {}
+    # Field goals: the 2- and 3-point shots together.
+    fg_m = (to_int(tot.get("FieldGoalsMade2")) or 0) + (to_int(tot.get("FieldGoalsMade3")) or 0)
+    fg_a = (to_int(tot.get("FieldGoalsAttempted2")) or 0) + (to_int(tot.get("FieldGoalsAttempted3")) or 0)
     return {
         "points": to_int(tot.get("Points")),
         "fg2": f"{to_int(tot.get('FieldGoalsMade2'))}/{to_int(tot.get('FieldGoalsAttempted2'))}",
@@ -427,7 +430,11 @@ def _team_totals(tot: dict[str, Any]) -> dict[str, Any]:
         "fg3_pct": _pct(tot.get("FieldGoalsMade3"), tot.get("FieldGoalsAttempted3")),
         "ft": f"{to_int(tot.get('FreeThrowsMade'))}/{to_int(tot.get('FreeThrowsAttempted'))}",
         "ft_pct": _pct(tot.get("FreeThrowsMade"), tot.get("FreeThrowsAttempted")),
+        "fg": f"{fg_m}/{fg_a}",
+        "fg_pct": _pct(fg_m, fg_a),
         "rebounds": to_int(tot.get("TotalRebounds")),
+        "off_rebounds": to_int(tot.get("OffensiveRebounds")),
+        "def_rebounds": to_int(tot.get("DefensiveRebounds")),
         "assists": to_int(tot.get("Assistances")),
         "steals": to_int(tot.get("Steals")),
         "turnovers": to_int(tot.get("Turnovers")),
@@ -1832,13 +1839,135 @@ def _clock_seconds(clock: str | None) -> int | None:
     return int(m.group(1)) * 60 + int(m.group(2)) if m else None
 
 
+def _row_clock(quarter: int, row: dict[str, Any]) -> int | None:
+    """Seconds left at a play; the period start and end plays have no time of their own."""
+    ptype = (row.get("PLAYTYPE") or "").strip()
+    if ptype == "BP":
+        return 300 if quarter >= 5 else 600
+    if ptype in ("EP", "EG"):
+        return 0
+    return _clock_seconds(row.get("MARKERTIME"))
+
+
+def pbp_rows(pbp: dict[str, Any] | None) -> list[tuple[int, dict[str, Any]]]:
+    """Every play with its period (1-4, 5 for overtime), in the feed's order."""
+    return list(_pbp_rows(pbp)) if pbp else []
+
+
+def game_ended_in_plays(pbp: dict[str, Any] | None, header: dict[str, Any] | None) -> bool:
+    """The play-by-play shows the game over: End Game, or the end of the 4th quarter
+    or an overtime with the score not level."""
+    rows = pbp_rows(pbp)
+    last = next(
+        ((q, r) for q, r in reversed(rows) if (r.get("PLAYTYPE") or "").strip() not in ("IN", "OUT")),
+        None,
+    )
+    if last is None:
+        return False
+    q, row = last
+    ptype = (row.get("PLAYTYPE") or "").strip()
+    if ptype == "EG":
+        return True
+    if ptype == "EP" and q >= 4:
+        a, b = to_int((header or {}).get("ScoreA")), to_int((header or {}).get("ScoreB"))
+        return a is not None and b is not None and a != b
+    return False
+
+
+def period_break(pbp: dict[str, Any] | None, header: dict[str, Any] | None) -> dict[str, Any] | None:
+    """The break between periods, while the latest play is an "End Period".
+
+    {"after": 1-4, or 5 for overtime}. At the end of the 4th quarter or an
+    overtime it's only a break when the score is level (overtime follows);
+    otherwise the game is over.
+    """
+    rows = list(_pbp_rows(pbp)) if pbp else []
+    last = next(
+        ((q, r) for q, r in reversed(rows) if (r.get("PLAYTYPE") or "").strip() not in ("IN", "OUT")),
+        None,
+    )
+    if last is None or (last[1].get("PLAYTYPE") or "").strip() != "EP":
+        return None
+    q = last[0]
+    if q >= 4:
+        a, b = to_int((header or {}).get("ScoreA")), to_int((header or {}).get("ScoreB"))
+        if a is None or a != b:
+            return None
+    return {"after": q}
+
+
+def comparison_extras(
+    comparison: dict[str, Any] | None, header: dict[str, Any] | None, team_code: str
+) -> dict[str, dict[str, Any]]:
+    """Per side: timeouts used (header), bench points, biggest run and biggest lead (Comparison feed).
+
+    Both feeds call the home team A; the side is matched by the header's team code.
+    """
+    if not header or not header.get("CodeTeamA"):
+        return {}  # without the header's team codes the sides can't be told apart
+    comparison = comparison or {}
+    a_is_us = clean_code(header.get("CodeTeamA")) == clean_code(team_code)
+    out: dict[str, dict[str, Any]] = {}
+    for letter, us in (("A", a_is_us), ("B", not a_is_us)):
+        side = out.setdefault("team" if us else "opponent", {})
+        if (n := to_int(header.get(f"Timeouts{letter}"))) is not None:
+            side["timeouts"] = n
+        starters, bench = (
+            to_int(comparison.get(f"PointsStarters{letter}")),
+            to_int(comparison.get(f"PointsBench{letter}")),
+        )
+        if bench is not None and starters is not None:
+            side["bench_points"] = bench
+        for key, field in (("max_run", "max"), ("max_lead", "maxLead")):
+            if (n := to_int(comparison.get(f"{field}{letter}"))) is not None:
+                side[key] = n
+    return out
+
+
+def freshest_header(header: dict[str, Any], pbp: dict[str, Any] | None) -> dict[str, Any]:
+    """The header, moved on to the play-by-play's latest play when that is newer.
+
+    EuroLeague's Header feed can lag its own play-by-play by up to a minute (the
+    clock sits still, then jumps), so the clock, quarter and score are taken from
+    whichever of the two is further into the game. A copy is returned.
+    """
+    rows = list(_pbp_rows(pbp)) if pbp else []
+    if not rows:
+        return header
+    hq = to_int(header.get("Quarter")) or 0
+    hclock = _clock_seconds(header.get("RemainingPartialTime"))
+    q, last = rows[-1]
+    pclock = _row_clock(q, last)
+    same = q == hq or (q == 5 and hq >= 5)
+    ahead = pclock is not None and (q > hq if not same else hclock is None or pclock < hclock)
+    fresh = dict(header)
+    if ahead and pclock is not None:
+        fresh["Quarter"] = str(max(q, hq) if q >= 5 else q)
+        fresh["RemainingPartialTime"] = f"{pclock // 60:02d}:{pclock % 60:02d}"
+    scored = next(
+        (
+            r
+            for _, r in reversed(rows)
+            if to_int(r.get("POINTS_A")) is not None and to_int(r.get("POINTS_B")) is not None
+        ),
+        None,
+    )
+    if scored is not None:
+        pa, pb = to_int(scored.get("POINTS_A")) or 0, to_int(scored.get("POINTS_B")) or 0
+        ha, hb = to_int(header.get("ScoreA")) or 0, to_int(header.get("ScoreB")) or 0
+        if pa + pb > ha + hb:
+            fresh["ScoreA"], fresh["ScoreB"] = str(pa), str(pb)
+    return fresh
+
+
 def timeout_now(
     pbp: dict[str, Any] | None, header: dict[str, Any] | None, team_code: str
 ) -> dict[str, Any] | None:
-    """The timeout under way, if the latest play is one and the clock hasn't moved since.
+    """The timeout or coach's challenge under way: the latest play is one and the clock hasn't moved since.
 
-    {"side": "team" | "opponent" | None, "tv": bool}. Substitutions made during
-    the timeout come after it in the feed, so they are skipped.
+    {"side": "team" | "opponent" | None, "tv": bool, "challenge": bool}. Substitutions
+    made during it come after it in the feed, so they are skipped. A review the
+    referees start themselves isn't in the feed.
     """
     if not pbp or not header:
         return None
@@ -1851,7 +1980,7 @@ def timeout_now(
         return None
     q, row = last
     ptype = (row.get("PLAYTYPE") or "").strip()
-    if ptype not in ("TOUT", "TOUT_TV"):
+    if ptype not in ("TOUT", "TOUT_TV", "CCH"):
         return None
     hq = to_int(header.get("Quarter")) or 0
     if not (q == hq or (q == 5 and hq >= 5)):
@@ -1860,10 +1989,11 @@ def timeout_now(
     if clock is None or clock != _clock_seconds(row.get("MARKERTIME")):
         return None
     if ptype == "TOUT_TV":
-        return {"side": None, "tv": True}
+        return {"side": None, "tv": True, "challenge": False}
     team_code = clean_code(team_code)
     code = clean_code(row.get("CODETEAM"))
-    return {"side": "team" if code == team_code else "opponent" if code else None, "tv": False}
+    side = "team" if code == team_code else "opponent" if code else None
+    return {"side": side, "tv": False, "challenge": ptype == "CCH"}
 
 
 def _timeout_allowance(quarter: int) -> tuple[int, tuple[int, ...]]:

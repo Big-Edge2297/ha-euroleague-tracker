@@ -6,6 +6,12 @@ import { beforeEach, mock, test } from "node:test";
 import { EuroLeagueTrackerCard } from "../../src/euroleague-tracker-card";
 import { IDS, gameState, makeHass, type GameKey } from "./fixture";
 
+/** During and after a game the Game tab has a switch: open one of its views. */
+async function openView(el: any, view: "stats" | "box" | "plays" | "flow") {
+  el._gameView = view;
+  await el.updateComplete;
+}
+
 // The card works out the countdown itself: pin the clock to the moment the demo
 // states were made (attributes.last_update), so "in 7 days" stays true.
 mock.timers.enable({ apis: ["Date"], now: Date.parse(gameState("pre").attributes.last_update) });
@@ -271,6 +277,7 @@ test("final: result pill, score and quarter scores", async () => {
 
 test("final: the full box score, starters first, two lines a player", async () => {
   const el = await game("final");
+  await openView(el, "box");
   const box = $(el, '.sbox[aria-label="Box score"]')!;
   assert.ok(box);
   const lines = [...box.querySelectorAll(".bs-line:not(.total)")];
@@ -295,8 +302,9 @@ test("final: the full box score, starters first, two lines a player", async () =
   assert.match(text(box), /Did not play: Nikolaos Plotas, Bryant Dunston/);
   // With tabs, your players open their page; the other club's are plain.
   const tabs = await game("final", { view: "tabs" });
+  await openView(tabs, "box");
   assert.ok($(tabs, "button.bs-name"));
-  ($$(el, ".seg button")[1] as HTMLElement).click();
+  ($$(el, '.sbox[aria-label="Box score"] .seg button')[1] as HTMLElement).click();
   await el.updateComplete;
   assert.match(text($(el, '.sbox[aria-label="Box score"]')), /Antonio Blakeney/);
   assert.equal($(el, '.sbox[aria-label="Box score"] button.bs-name'), null);
@@ -306,27 +314,37 @@ test("final: without the full box score (older integration), the top performers 
   const hass = makeHass("final");
   hass.states[IDS.game].attributes.box_score = null;
   const el = await mount({}, hass);
+  await openView(el, "box");
   assert.match(text($(el, ".players")), /^Player PTS REB AST PIR Cory Joseph #34 27 1 3 31/);
 });
 
-test("final: team comparison bars, our share drawn in the accent", async () => {
+test("final: the Game tab opens on Stats, the two teams side by side", async () => {
   const el = await game("final");
-  const labels = $$(el, ".bar-label").map(text);
-  assert.deepEqual(labels, [
-    "2P%",
-    "3P%",
-    "FT%",
-    "Rebounds",
-    "Assists",
-    "Turnovers",
-  ]);
-  const rebounds = $$(el, ".bar .us")[3] as HTMLElement;
-  assert.equal(
-    rebounds.getAttribute("style"),
-    "width:60.0%",
-    "36 of 60 rebounds",
-  );
-  assert.match(text($(el, ".bars")), /^65\.0 2P% 60\.9/);
+  assert.deepEqual($$(el, ".seg.game-views button").map(text), ["Stats", "Box score", "Plays", "Flow"]);
+  assert.equal(text($(el, '.seg.game-views button[aria-selected="true"]')), "Stats");
+  // Shooting: made/attempted and a ring with the percentage (field goals are 2P + 3P).
+  const fg = $(el, '.ms-shot[aria-label^="Field goals"]')!;
+  assert.match(fg.getAttribute("aria-label")!, /^Field goals: 38\/70, 54%/);
+  assert.match(text($(el, '.ms-shot[aria-label^="Free throws"]')), /^16\/22 73%/, "72.7% rounds to 73%");
+  // Split bars: our share in the accent, 36 of 60 rebounds.
+  const reb = $(el, '.ms-row[aria-label^="Total"]')!;
+  assert.equal(reb.getAttribute("aria-label"), "Total: 36 – 24");
+  assert.equal((reb.querySelector(".ms-bar .us") as HTMLElement).getAttribute("style"), "flex-grow:60.0");
+  // Fewer is better for turnovers and fouls: the side with fewer is the bold one.
+  const tov = $(el, '.ms-row[aria-label^="Turnovers"]')!;
+  const [l, , r] = [...tov.querySelectorAll(".ms-vals span")];
+  assert.equal(Number(text(l)) < Number(text(r)), l.classList.contains("lead"));
+});
+
+test("a 0-0 row has an empty bar, and halves round up (5/8 is 63%)", async () => {
+  const g = gameState("live");
+  g.attributes.game_stats = {
+    team: { fg2: "5/8", blocks: 0, fouls: 2 },
+    opponent: { fg2: "4/8", blocks: 0, fouls: 3 },
+  };
+  const el = await mount({}, makeHass("live", { game: g }));
+  assert.match(text($(el, '.ms-shot[aria-label^="2 pointers"]')), /^5\/8 63%/);
+  assert.ok($(el, '.ms-row[aria-label^="Blocks"] .ms-bar.empty'));
 });
 
 test("final: the footer points to the next game", async () => {
@@ -725,6 +743,7 @@ test("stats · shots: nothing yet shows a message", async () => {
 
 test("final: score flow with the biggest leads", async () => {
   const el = await game("final");
+  await openView(el, "flow");
   const label = $(el, "svg.chart")!.getAttribute("aria-label")!;
   assert.equal(label, "Score flow: largest OLY lead 25, largest HTA lead 6");
   assert.deepEqual($$(el, ".facts .tile").map(text), [
@@ -741,6 +760,7 @@ test("final: score flow with the biggest leads", async () => {
 
 test("live: the score flow so far", async () => {
   const el = await game("live");
+  await openView(el, "flow");
   assert.equal(
     $(el, "svg.chart polyline.flow")!.getAttribute("points")!.split(" ").length,
     26,
@@ -750,6 +770,7 @@ test("live: the score flow so far", async () => {
 
 test("final: the last game's shot chart has all 70 field goals, 38 made", async () => {
   const el = await game("final");
+  await openView(el, "flow");
   assert.equal($$(el, "svg.court circle.made").length, 38);
   assert.equal($$(el, "svg.court circle.miss").length, 32);
   assert.match(text($(el, ".shot-legend")), /2P 26\/40 · 3P 12\/30/);
@@ -1233,6 +1254,7 @@ test("the live panel shows timeouts left as dots, home team on the left", async 
     quarter_fouls: { team: 2, opponent: 6 },
     bonus: "team",
   });
+  await openView(el, "flow");
   const [home, away] = $$(el, ".situation .tdots");
   // Three allowed in the second half.
   assert.equal(home.querySelectorAll(".tdot").length, 3);
@@ -1249,6 +1271,7 @@ test("BONUS sits next to the side that shoots the free throws", async () => {
     quarter_fouls: { team: 2, opponent: 5 },
     bonus: "team",
   });
+  await openView(el, "flow");
   const [left, right] = $$(el, ".situation .fl");
   assert.ok(left.querySelector(".bonus"));
   assert.equal(right.querySelector(".bonus"), null);
@@ -1260,6 +1283,7 @@ test("overtime allows one timeout", async () => {
     timeouts_left: { team: 1, opponent: 0 },
     quarter_fouls: { team: 1, opponent: 1 },
   });
+  await openView(el, "flow");
   assert.equal(
     $$(el, ".situation .tdots")[0].querySelectorAll(".tdot").length,
     1,
@@ -2033,6 +2057,7 @@ test("box score: your player's name opens his page in Stats · Players", async (
   // A card showing only the game view has nowhere to go: plain names.
   assert.equal($(await game("final", { view: "game" }), "button.bs-name"), null);
   const el = await game("final", { view: "tabs" });
+  await openView(el, "box");
   const vez = $$(el, "button.bs-name").find((b) => /Vezenkov/.test(text(b))) as HTMLElement;
   vez.click();
   await el.updateComplete;

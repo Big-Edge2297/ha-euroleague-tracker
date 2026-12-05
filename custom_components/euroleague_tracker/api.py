@@ -320,6 +320,10 @@ class EuroLeagueApi:
         """Shot locations ("Points" feed), made and missed field goals."""
         return await self._get_live("Points", season_code, game_code) or {}
 
+    async def comparison(self, season_code: str, game_code: int) -> dict[str, Any]:
+        """Team comparison ("Comparison" feed): bench points, biggest run and lead."""
+        return await self._get_live("Comparison", season_code, game_code) or {}
+
     async def evolution(self, season_code: str, game_code: int) -> dict[str, Any]:
         """Score after every minute ("Evolution" feed)."""
         return await self._get_live("Evolution", season_code, game_code) or {}

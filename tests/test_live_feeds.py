@@ -87,25 +87,9 @@ async def test_score_and_clock_every_update_the_rest_less_often(hass: HomeAssist
     await _seconds(hass, freezer, 60)
     assert _count(aioclient_mock, "Header", 140) == 12  # every 5 s
     assert _count(aioclient_mock, "Boxscore", 140) <= 2  # every 30 s
-    assert _count(aioclient_mock, "PlayByPlay", 140) <= 2  # every 30 s while the score stands still
+    assert _count(aioclient_mock, "PlayByPlay", 140) == 12  # every 5 s too: the Header can lag it
     assert _count(aioclient_mock, "Points", 140) <= 1  # every 60 s
     assert _count(aioclient_mock, "Evolution", 140) <= 1
-
-
-async def test_a_basket_reads_the_play_by_play_at_once(hass: HomeAssistant, aioclient_mock, freezer):
-    freezer.move_to(LIVE_AT)
-    header = _Header()
-    _with_header(aioclient_mock, header)
-    await _setup(hass, _entry(5))
-    await _seconds(hass, freezer, 5)
-    before = _count(aioclient_mock, "PlayByPlay", 140)
-
-    header.value["ScoreA"] = "65"
-    await _seconds(hass, freezer, 5)
-    assert _count(aioclient_mock, "PlayByPlay", 140) == before + 1
-    # The score then stands still: no new read until 30 s have passed.
-    await _seconds(hass, freezer, 15)
-    assert _count(aioclient_mock, "PlayByPlay", 140) == before + 1
 
 
 async def test_a_rate_limited_feed_waits_without_slowing_the_score(
@@ -130,14 +114,14 @@ async def test_the_clock_is_running_when_it_moved_since_the_last_read(
     hass: HomeAssistant, aioclient_mock, freezer
 ):
     freezer.move_to(LIVE_AT)
-    header = _Header(RemainingPartialTime="05:00")
+    header = _Header(RemainingPartialTime="04:00")  # after the fixture's last play (04:21)
     _with_header(aioclient_mock, header)
     await _setup(hass, _entry(5))
     attrs = hass.states.get(GAME).attributes
     assert attrs["clock_running"] is False  # nothing to compare with yet
     assert attrs["clock_at"]
 
-    header.value["RemainingPartialTime"] = "04:55"
+    header.value["RemainingPartialTime"] = "03:55"
     await _seconds(hass, freezer, 5)
     assert hass.states.get(GAME).attributes["clock_running"] is True
 
@@ -147,7 +131,7 @@ async def test_the_clock_is_running_when_it_moved_since_the_last_read(
 
 async def test_a_timeout_shows_until_the_clock_moves_again(hass: HomeAssistant, aioclient_mock, freezer):
     freezer.move_to(LIVE_AT)
-    header = _Header(RemainingPartialTime="05:00", TimeoutsA="1", TimeoutsB="1")
+    header = _Header(RemainingPartialTime="04:00", TimeoutsA="1", TimeoutsB="1")
     _with_header(aioclient_mock, header)
     await _setup(hass, _entry(5))
     assert hass.states.get(GAME).attributes["timeout"] is None
@@ -155,15 +139,79 @@ async def test_a_timeout_shows_until_the_clock_moves_again(hass: HomeAssistant, 
     header.value["TimeoutsB"] = "2"  # Hapoel (team B) calls one
     await _seconds(hass, freezer, 5)
     attrs = hass.states.get(GAME).attributes
-    assert attrs["timeout"] == {"side": "opponent", "tv": False}
+    assert attrs["timeout"] == {"side": "opponent", "tv": False, "challenge": False}
     assert attrs["clock_running"] is False
 
     await _seconds(hass, freezer, 30)  # still the same clock: still a timeout
-    assert hass.states.get(GAME).attributes["timeout"] == {"side": "opponent", "tv": False}
+    assert hass.states.get(GAME).attributes["timeout"] == {
+        "side": "opponent",
+        "tv": False,
+        "challenge": False,
+    }
 
-    header.value["RemainingPartialTime"] = "04:58"
+    header.value["RemainingPartialTime"] = "03:58"
     await _seconds(hass, freezer, 5)
     assert hass.states.get(GAME).attributes["timeout"] is None
+
+
+def test_the_clock_and_score_come_from_whichever_feed_is_further_on():
+    header = {
+        "Quarter": "1",
+        "RemainingPartialTime": "09:45",
+        "ScoreA": "0",
+        "ScoreB": "0",
+        "CodeTeamA": "BES",
+    }
+    plays = [
+        {"PLAYTYPE": "2FGA", "MARKERTIME": "09:27", "POINTS_A": None, "POINTS_B": None, "NUMBEROFPLAY": 5},
+        {"PLAYTYPE": "2FGM", "MARKERTIME": "09:10", "POINTS_A": 2, "POINTS_B": 0, "NUMBEROFPLAY": 6},
+        {"PLAYTYPE": "D", "MARKERTIME": "08:58", "POINTS_A": None, "POINTS_B": None, "NUMBEROFPLAY": 7},
+    ]
+    pbp = {
+        "FirstQuarter": plays,
+        "SecondQuarter": [],
+        "ThirdQuarter": [],
+        "ForthQuarter": [],
+        "ExtraTime": [],
+    }
+    fresh = parser.freshest_header(header, pbp)
+    assert (fresh["Quarter"], fresh["RemainingPartialTime"]) == ("1", "08:58")
+    assert (fresh["ScoreA"], fresh["ScoreB"]) == ("2", "0")
+    assert header["RemainingPartialTime"] == "09:45"  # a copy; the original is untouched
+
+    # The header further on (the plays lag this time): the header stays.
+    ahead = {**header, "RemainingPartialTime": "08:30", "ScoreA": "4"}
+    assert parser.freshest_header(ahead, pbp) == ahead
+
+    # A new quarter in the plays before the header has it. The period start and end
+    # plays have no time ("Begin Period" / "End Period" with an empty MARKERTIME).
+    pbp["SecondQuarter"] = [{"PLAYTYPE": "BP", "MARKERTIME": "", "NUMBEROFPLAY": 99}]
+    late = {**header, "RemainingPartialTime": "00:12"}
+    fresh = parser.freshest_header(late, pbp)
+    assert (fresh["Quarter"], fresh["RemainingPartialTime"]) == ("2", "10:00")
+
+
+def test_the_end_of_a_quarter_moves_the_clock_to_zero_and_starts_a_break():
+    header = {"Quarter": "2", "RemainingPartialTime": "00:12", "ScoreA": "40", "ScoreB": "38"}
+    end = {"PLAYTYPE": "EP", "MARKERTIME": "", "PLAYINFO": "End Period", "NUMBEROFPLAY": 299}
+    pbp = {
+        "FirstQuarter": [],
+        "SecondQuarter": [end],
+        "ThirdQuarter": [],
+        "ForthQuarter": [],
+        "ExtraTime": [],
+    }
+    assert parser.freshest_header(header, pbp)["RemainingPartialTime"] == "00:00"
+    assert parser.period_break(pbp, header) == {"after": 2}
+    # Substitutions during the break don't end it; the next period's start does.
+    pbp["SecondQuarter"].append({"PLAYTYPE": "OUT", "MARKERTIME": "00:00", "NUMBEROFPLAY": 300})
+    assert parser.period_break(pbp, header) == {"after": 2}
+    pbp["ThirdQuarter"] = [{"PLAYTYPE": "BP", "MARKERTIME": "", "NUMBEROFPLAY": 310}]
+    assert parser.period_break(pbp, header) is None
+    # The end of the 4th quarter is a break only when the score is level (overtime follows).
+    pbp4 = {**pbp, "ThirdQuarter": [], "ForthQuarter": [end]}
+    assert parser.period_break(pbp4, {"ScoreA": "80", "ScoreB": "78"}) is None
+    assert parser.period_break(pbp4, {"ScoreA": "80", "ScoreB": "80"}) == {"after": 4}
 
 
 def test_tv_timeout_from_the_play_by_play():
@@ -172,10 +220,13 @@ def test_tv_timeout_from_the_play_by_play():
     tv = {"PLAYTYPE": "TOUT_TV", "CODETEAM": "", "MARKERTIME": "04:00", "NUMBEROFPLAY": 999}
     sub = {"PLAYTYPE": "OUT", "CODETEAM": "OLY", "MARKERTIME": "04:00", "NUMBEROFPLAY": 1000}
     pbp["ThirdQuarter"] += [tv, sub]
-    assert parser.timeout_now(pbp, header, "OLY") == {"side": None, "tv": True}
+    assert parser.timeout_now(pbp, header, "OLY") == {"side": None, "tv": True, "challenge": False}
     team = {**tv, "PLAYTYPE": "TOUT", "CODETEAM": "HTA       "}
     pbp["ThirdQuarter"][-2] = team
-    assert parser.timeout_now(pbp, header, "OLY") == {"side": "opponent", "tv": False}
+    assert parser.timeout_now(pbp, header, "OLY") == {"side": "opponent", "tv": False, "challenge": False}
+    # A coach's challenge (as Besiktas called one against Panathinaikos on 4 Dec 2026).
+    pbp["ThirdQuarter"][-2] = {**tv, "PLAYTYPE": "CCH", "CODETEAM": "OLY", "PLAYINFO": "Coach Challenge (1)"}
+    assert parser.timeout_now(pbp, header, "OLY") == {"side": "team", "tv": False, "challenge": True}
     # Play has restarted: the clock moved on from the timeout.
     assert parser.timeout_now(pbp, {**header, "RemainingPartialTime": "03:50"}, "OLY") is None
 
@@ -241,3 +292,75 @@ def test_round_live_maps_header_sides_to_home_and_away():
         "clock": "Final",
         "final": True,
     }
+
+
+async def test_game_stats_carry_the_match_stats(hass: HomeAssistant, aioclient_mock, freezer):
+    """Field goals, rebounds by kind, timeouts used, and the Comparison feed's bench points, run and lead."""
+    freezer.move_to(LIVE_AT)
+    aioclient_mock.get(f"{LIVE_BASE}/Boxscore", json=load("boxscore_140.json"))
+    _with_header(aioclient_mock, _Header(TimeoutsA="2", TimeoutsB="1"))
+    await _setup(hass, _entry(5))
+    stats = hass.states.get(GAME).attributes["game_stats"]
+    us, them = stats["team"], stats["opponent"]
+    assert us["fg"] and "/" in us["fg"] and us["off_rebounds"] is not None and us["def_rebounds"] is not None
+    # Olympiacos is team A (home) in the header: A's Comparison figures are ours.
+    assert (us["timeouts"], them["timeouts"]) == (2, 1)
+    assert (us["bench_points"], them["bench_points"]) == (7, 15)
+    assert (us["max_run"], them["max_run"]) == (10, 6)
+    assert (us["max_lead"], them["max_lead"]) == (13, 0)
+
+
+def test_comparison_sides_follow_the_header():
+    cmp = {
+        "PointsStartersA": 25,
+        "PointsBenchA": 7,
+        "PointsStartersB": 6,
+        "PointsBenchB": 15,
+        "maxA": 10,
+        "maxB": 6,
+    }
+    away = parser.comparison_extras(cmp, {"CodeTeamA": "ASV", "TimeoutsA": "1", "TimeoutsB": "0"}, "OLY")
+    assert away["team"] == {"timeouts": 0, "bench_points": 15, "max_run": 6}
+    assert parser.comparison_extras(cmp, {}, "OLY") == {}  # no header: sides unknown, nothing added
+
+
+async def test_a_game_stuck_at_the_buzzer_is_treated_as_over(hass: HomeAssistant, aioclient_mock, freezer):
+    """4 Dec 2026, Olympiacos 97-81 ASVEL: the last basket at 0:01, then EuroLeague kept the game "live"."""
+    freezer.move_to(LIVE_AT)
+    header = _Header(Quarter="4", RemainingPartialTime="00:01", ScoreA="97", ScoreB="81")
+    _with_header(aioclient_mock, header, feeds={"PlayByPlay": {}})
+    await _setup(hass, _entry(5))
+    assert hass.states.get(GAME).state == "IN"
+    await _seconds(hass, freezer, 120)
+    assert hass.states.get(GAME).state == "IN"  # a review or free throws could still change it
+    await _seconds(hass, freezer, 90)
+    assert hass.states.get(GAME).state == "POST"
+
+
+async def test_a_change_at_the_buzzer_restarts_the_wait(hass: HomeAssistant, aioclient_mock, freezer):
+    freezer.move_to(LIVE_AT)
+    header = _Header(Quarter="4", RemainingPartialTime="00:01", ScoreA="96", ScoreB="81")
+    _with_header(aioclient_mock, header, feeds={"PlayByPlay": {}})
+    await _setup(hass, _entry(5))
+    await _seconds(hass, freezer, 150)
+    header.value["ScoreA"] = "97"  # free throw after a review
+    await _seconds(hass, freezer, 150)
+    assert hass.states.get(GAME).state == "IN"
+    await _seconds(hass, freezer, 40)
+    assert hass.states.get(GAME).state == "POST"
+
+
+def test_end_game_in_the_plays():
+    end = {"PLAYTYPE": "EG", "MARKERTIME": "", "NUMBEROFPLAY": 600}
+    pbp = {
+        "FirstQuarter": [],
+        "SecondQuarter": [],
+        "ThirdQuarter": [],
+        "ForthQuarter": [end],
+        "ExtraTime": [],
+    }
+    assert parser.game_ended_in_plays(pbp, {})
+    ep = {**end, "PLAYTYPE": "EP"}
+    pbp["ForthQuarter"] = [ep]
+    assert parser.game_ended_in_plays(pbp, {"ScoreA": "80", "ScoreB": "78"})
+    assert not parser.game_ended_in_plays(pbp, {"ScoreA": "80", "ScoreB": "80"})  # overtime follows

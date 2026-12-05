@@ -295,6 +295,7 @@ export class EuroLeagueTrackerCard extends LitElement {
     _rosterAll: { state: true },
     _team: { state: true },
     _boxSide: { state: true },
+    _gameView: { state: true },
     _player: { state: true },
     _playersView: { state: true },
   };
@@ -322,6 +323,7 @@ export class EuroLeagueTrackerCard extends LitElement {
   private _team: string | null = null;
   /** Whose players the box score shows. */
   private _boxSide: "team" | "opponent" = "team";
+  private _gameView: "stats" | "box" | "plays" | "flow" = "stats";
   /** The player whose page is open in the Players tab (his code); null = the roster. */
   private _player: string | null = null;
   private _playersView: "roster" | "leaders" = "roster";
@@ -682,7 +684,7 @@ export class EuroLeagueTrackerCard extends LitElement {
    */
   private _liveClock(a: Attrs): string | undefined {
     const shown: string | undefined = a.clock ?? undefined;
-    if (!shown || !a.clock_running || a.timeout || !a.clock_at) return shown;
+    if (!shown || !a.clock_running || a.timeout || a.period_break || !a.clock_at) return shown;
     const m = /^(.*?)(\d{1,2}):(\d{2})$/.exec(shown);
     const elapsed = Math.floor((Date.now() - Date.parse(a.clock_at)) / 1000);
     if (!m || !(elapsed > 0)) {
@@ -703,13 +705,25 @@ export class EuroLeagueTrackerCard extends LitElement {
     }
   }
 
-  /** "Timeout · OLY", "TV timeout", or nothing. */
+  /** "End of Q1", "Halftime", "End of Q3", "Before overtime", or nothing. */
+  private _breakLabel(a: Attrs): string | undefined {
+    const gap = a.period_break?.after;
+    if (!gap) return undefined;
+    return gap === 2 ? "Halftime" : gap >= 4 ? "Before overtime" : `End of Q${gap}`;
+  }
+
+  /**
+   * A break, "Timeout · OLY", "TV timeout", "Challenge · OLY", or nothing.
+   */
   private _timeoutLabel(a: Attrs): string | undefined {
+    const gap = this._breakLabel(a);
+    if (gap) return gap;
     const t = a.timeout;
     if (!t) return undefined;
     if (t.tv) return "TV timeout";
+    const what = t.challenge ? "Challenge" : "Timeout";
     const code = t.side === "team" ? a.team_abbr : t.side === "opponent" ? a.opponent_abbr : undefined;
-    return code ? `Timeout · ${clubCode(code)}` : "Timeout";
+    return code ? `${what} · ${clubCode(code)}` : what;
   }
 
   private _timeoutPill(a: Attrs) {
@@ -969,9 +983,11 @@ export class EuroLeagueTrackerCard extends LitElement {
     const round = a.round_name ?? (a.round ? `Round ${a.round}` : "");
     let pill: TemplateResult;
     if (state === "IN") {
+      // One pill: during a break it names the break instead of showing 00:00.
+      const gap = this._breakLabel(a);
       const clock = this._liveClock(a);
-      pill = html`${this._timeoutPill(a)}<span class="pill live"
-        ><span class="dot"></span>LIVE${clock ? ` · ${clock}` : ""}</span
+      pill = html`<span class="pill live"
+        ><span class="dot"></span>${gap ?? `LIVE${clock ? ` · ${clock}` : ""}`}</span
       >`;
     } else if (state === "POST") {
       const won = a.team_winner === true;
@@ -989,7 +1005,11 @@ export class EuroLeagueTrackerCard extends LitElement {
         >
         ${pill}
       </div>
-      ${this._renderMatchup(state, a)} ${this._renderSeries(state, a)}
+      ${this._renderMatchup(state, a)}
+      ${state === "IN" && !this._breakLabel(a) && this._timeoutLabel(a)
+        ? html`<div class="pause-line">${this._timeoutPill(a)}</div>`
+        : nothing}
+      ${this._renderSeries(state, a)}
       ${
         state === "PRE"
           ? a.phase_code === "FF"
@@ -997,15 +1017,164 @@ export class EuroLeagueTrackerCard extends LitElement {
             : this._renderPreCompare(a)
           : this._renderQuarters(state, a)
       }
-      ${state === "PRE" ? this._renderH2H(a) : this._renderFlow(state, a)}
-      ${state === "IN" ? this._renderSituation(a) : nothing}
-      ${state === "IN" ? this._renderPlays(a) : nothing}
-      ${state !== "PRE" ? this._renderPlayers(state, a) : nothing}
-      ${state === "POST" ? this._renderBars(a) : nothing}
-      ${state === "POST" && this._config.show_shot_chart !== false ? this._renderShots(a) : nothing}
+      ${state === "PRE" ? this._renderH2H(a) : this._renderGameViews(state, a)}
       ${state === "POST" ? this._renderOfficials(a) : nothing}
       ${this._renderFoot(state, a)}
     `;
+  }
+
+  /**
+   * During and after a game: a switch under the score between the team
+   * comparison (Stats), the box score, the play-by-play and the score flow.
+   * Views without data are left out.
+   */
+  private _renderGameViews(state: string, a: Attrs) {
+    const hasStats = !!(a.game_stats?.team && a.game_stats?.opponent);
+    const hasBox = !!(a.box_score?.team?.length || a.box_score?.opponent?.length || a.top_players?.team?.length);
+    const hasPlays = (this._config.play_by_play_rows ?? 4) > 0 && !!a.play_by_play?.length;
+    const views = (
+      [
+        ["stats", "Stats", hasStats],
+        ["box", "Box score", hasBox],
+        ["plays", "Plays", hasPlays],
+        ["flow", "Flow", true],
+      ] as const
+    ).filter(([, , on]) => on);
+    const view = views.some(([k]) => k === this._gameView) ? this._gameView : views[0][0];
+    const body =
+      view === "stats"
+        ? this._renderMatchStats(state, a)
+        : view === "box"
+          ? this._renderPlayers(state, a)
+          : view === "plays"
+            ? this._renderPlays(a)
+            : html`${this._renderFlow(state, a)}
+              ${state === "IN" ? this._renderSituation(a) : nothing}
+              ${state === "POST" && this._config.show_shot_chart !== false ? this._renderShots(a) : nothing}`;
+    return html`${views.length > 1
+        ? html`<div class="seg game-views" role="tablist" aria-label="Game">
+            ${views.map(
+              ([k, label]) =>
+                html`<button
+                  role="tab"
+                  aria-selected=${view === k ? "true" : "false"}
+                  @click=${() => (this._gameView = k)}
+                >
+                  ${label}
+                </button>`,
+            )}
+          </div>`
+        : nothing}
+      ${body}`;
+  }
+
+  /** The two teams side by side: shooting with rings, then split bars. Straight from the API. */
+  private _renderMatchStats(state: string, a: Attrs) {
+    const t: Attrs | undefined = a.game_stats?.team;
+    const o: Attrs | undefined = a.game_stats?.opponent;
+    if (!t || !o) return nothing;
+    const frac = (v: unknown): [number, number] | undefined => {
+      const m = /^(\d+)\/(\d+)$/.exec(String(v ?? ""));
+      return m ? [Number(m[1]), Number(m[2])] : undefined;
+    };
+    // Halves round up, as people expect (5/8 is 63%).
+    const pct = ([m, att]: [number, number]) => (att ? Math.floor((100 * m) / att + 0.5) : 0);
+    const ring = (p: number, color: string, lead: boolean) => {
+      const c = 2 * Math.PI * 17;
+      return svg`<svg class="ms-ring" viewBox="0 0 44 44" aria-hidden="true">
+        <circle cx="22" cy="22" r="17" class="track"></circle>
+        <circle cx="22" cy="22" r="17" class="arc" style=${`stroke:${lead ? color : "var(--elt-muted)"}`}
+          stroke-dasharray=${`${((c * p) / 100).toFixed(1)} ${c.toFixed(1)}`} transform="rotate(-90 22 22)"></circle>
+        <text x="22" y="26" text-anchor="middle" class=${lead ? "lead" : ""}>${p}%</text>
+      </svg>`;
+    };
+    const shots = (
+      [
+        ["Field goals", "fg"],
+        ["2 pointers", "fg2"],
+        ["3 pointers", "fg3"],
+        ["Free throws", "ft"],
+      ] as const
+    )
+      .map(([label, key]) => [label, frac(t[key]), frac(o[key])] as const)
+      .filter(([, l, r]) => l && r);
+    const shootRows = shots.map(([label, l, r]) => {
+      const lp = pct(l!);
+      const rp = pct(r!);
+      return html`<div class="ms-shot" role="group" aria-label=${`${label}: ${l![0]}/${l![1]}, ${lp}%; ${r![0]}/${r![1]}, ${rp}%`}>
+        <span class=${lp >= rp ? "v lead" : "v"}>${l![0]}/${l![1]}</span>${ring(lp, "var(--elt-accent)", lp >= rp)}
+        <span class="k">${label}</span>
+        ${ring(rp, "var(--elt-other)", rp >= lp)}<span class=${rp >= lp ? "v r lead" : "v r"}>${r![0]}/${r![1]}</span>
+      </div>`;
+    });
+    // [label, key, fewer is better]
+    const groups: [string, [string, string, boolean][]][] = [
+      [
+        "Rebounds",
+        [
+          ["Total", "rebounds", false],
+          ["Defensive", "def_rebounds", false],
+          ["Offensive", "off_rebounds", false],
+        ],
+      ],
+      [
+        "Ball",
+        [
+          ["Assists", "assists", false],
+          ["Steals", "steals", false],
+          ["Blocks", "blocks", false],
+          ["Turnovers", "turnovers", true],
+        ],
+      ],
+      [
+        "Game",
+        [
+          ["Fouls", "fouls", true],
+          ["Timeouts used", "timeouts", true],
+          ["Bench points", "bench_points", false],
+          ["Biggest run", "max_run", false],
+          ["Biggest lead", "max_lead", false],
+        ],
+      ],
+    ];
+    const barRow = ([label, key, fewer]: [string, string, boolean]) => {
+      const l = t[key];
+      const r = o[key];
+      if (typeof l !== "number" || typeof r !== "number") return nothing;
+      const total = l + r;
+      const share = total ? (100 * l) / total : 50;
+      const lLead = fewer ? l < r : l > r;
+      const rLead = fewer ? r < l : r > l;
+      return html`<div class="ms-row" role="group" aria-label=${`${label}: ${l} – ${r}`}>
+        <div class="ms-vals">
+          <span class=${lLead ? "lead" : ""}>${l}</span><span class="k">${label}</span
+          ><span class=${rLead ? "r lead" : "r"}>${r}</span>
+        </div>
+        <div class=${total ? "ms-bar" : "ms-bar empty"}>
+          <span class=${`us${lLead || l === r ? "" : " dim"}`} style=${`flex-grow:${share.toFixed(1)}`}></span
+          ><span class=${`them${rLead || l === r ? "" : " dim"}`} style=${`flex-grow:${(100 - share).toFixed(1)}`}></span>
+        </div>
+      </div>`;
+    };
+    const codes = `${clubCode(a.team_abbr)} · ${clubCode(a.opponent_abbr)}`;
+    return html`<div class="ms">
+      ${shootRows.length
+        ? html`<div class="sbox">
+            <div class="ms-h"><span class="t">Shooting</span><span class="dim">${codes}</span></div>
+            ${shootRows}
+          </div>`
+        : nothing}
+      ${groups.map(([title, rows]) => {
+        const shown = rows.filter(([, k]) => typeof t[k] === "number" && typeof o[k] === "number");
+        return shown.length
+          ? html`<div class="sbox">
+              <div class="ms-h"><span class="t">${title}</span></div>
+              ${shown.map(barRow)}
+            </div>`
+          : nothing;
+      })}
+      ${state === "IN" ? html`<div class="foot">Updates with the live score.</div>` : nothing}
+    </div>`;
   }
 
   private _side(a: Attrs, who: "team" | "opponent") {
@@ -1437,8 +1606,9 @@ export class EuroLeagueTrackerCard extends LitElement {
       >`;
       if (state === "IN") {
         sub = a.last_play ?? round;
-        pill = html`${this._timeoutPill(a)}<span class="pill live"
-          ><span class="dot"></span>${this._liveClock(a) ?? "LIVE"}</span
+        // Compact: a break, timeout or challenge takes the clock's place.
+        pill = html`<span class="pill live"
+          ><span class="dot"></span>${this._timeoutLabel(a) ?? this._liveClock(a) ?? "LIVE"}</span
         >`;
       } else {
         const won = a.team_winner === true;
@@ -2073,7 +2243,14 @@ export class EuroLeagueTrackerCard extends LitElement {
         </div>
         <div class="tile small">
           <div class="k">${state === "IN" ? "Now" : "Final margin"}</div>
-          <div class="v">${signed(diffs[diffs.length - 1])}</div>
+          <div class="v">
+            ${signed(
+              // Live: the score's own margin (the flow is read once a minute and can lag it).
+              state === "IN" && a.team_score != null && a.opponent_score != null
+                ? Number(a.team_score) - Number(a.opponent_score)
+                : diffs[diffs.length - 1],
+            )}
+          </div>
         </div>
       </div>
     </div>`;

@@ -69,8 +69,37 @@ test("a timeout shows a badge with the club that called it, and the clock holds"
     timeout: { side: "opponent", tv: false },
   });
   assert.equal(badge(el), "Timeout · VBC");
+  // Under the score, not crowding the top line.
+  assert.ok(el.shadowRoot.querySelector(".pause-line .pill.timeout"));
+  assert.equal(el.shadowRoot.querySelectorAll(".head .pill").length, 1);
   await seconds(el, 5);
   assert.equal(pill(el), "LIVE · Q2 03:10");
+});
+
+test("breaks between periods show a badge, and the clock holds", async () => {
+  for (const [after, label] of [
+    [1, "End of Q1"],
+    [2, "Halftime"],
+    [3, "End of Q3"],
+    [4, "Before overtime"],
+    [5, "Before overtime"],
+  ] as const) {
+    const el = await mount({
+      clock: "Q1 00:00",
+      clock_running: true,
+      clock_at: new Date(NOW).toISOString(),
+      period_break: { after },
+    });
+    // The live pill itself names the break; no second pill.
+    assert.equal(pill(el), label);
+    assert.equal(badge(el), undefined);
+    el.remove();
+  }
+});
+
+test("a coach's challenge shows its own badge", async () => {
+  const el = await mount({ team_abbr: "OLY", timeout: { side: "team", tv: false, challenge: true } });
+  assert.equal(badge(el), "Challenge · OLY");
 });
 
 test("a TV timeout has its own label; no badge without a timeout", async () => {
@@ -112,4 +141,15 @@ test("round: other live games show their score and clock, finished ones their fi
   assert.match(text(box(done)), /77\D+81 Final$/);
   // The finished game's loser is dimmed, as for any result.
   assert.equal(box(done).querySelectorAll(".side.w").length, 1);
+});
+
+test("score flow: 'Now' is the live margin, even when the flow lags behind", async () => {
+  const el = await mount({ team_score: 2, opponent_score: 2 });
+  el._gameView = "flow";
+  await el.updateComplete;
+  const now = [...el.shadowRoot.querySelectorAll(".facts .tile")].find(
+    (t: Element) => t.querySelector(".k")?.textContent?.trim() === "Now",
+  ) as Element | undefined;
+  assert.ok(now, "the live fixture has a score flow");
+  assert.equal(now!.querySelector(".v")?.textContent?.trim(), "0");
 });

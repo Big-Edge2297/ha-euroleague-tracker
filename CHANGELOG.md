@@ -1,5 +1,27 @@
 # Changelog
 
+## v0.13.0 (2026-12-05)
+
+### 📊 Match stats
+- The Game tab has a switch during and after a game: **Stats**, **Box score**, **Plays** and **Flow**. The score, clock and quarters stay at the top.
+- Stats puts the two teams side by side: field goals, 2- and 3-pointers and free throws with made/attempted and a percentage ring, then rebounds (total, defensive, offensive), assists, steals, blocks, turnovers, fouls, timeouts used, bench points, biggest run and biggest lead, each with a bar in the two clubs' colours. All of it comes straight from EuroLeague's box score and live comparison feed.
+
+### 🔴 Live games
+- The clock and score now keep pace with the play-by-play. EuroLeague's Header feed can run up to a minute behind its own plays, so the clock sat still and then jumped; the integration now reads both on every update and uses whichever is further into the game.
+- A new quarter shows as soon as it starts, and the end of a quarter straight away.
+- Badges for coach's challenges ("Challenge · OLY") and for breaks between quarters ("End of Q1", "Halftime", "End of Q3", "Before overtime").
+- A game EuroLeague's feeds keep "live" after the final buzzer is now shown as final: at once when the plays show the end, or after 3 minutes with the clock at 0:01 or less and nothing changing.
+
+### 🎨 Card
+- One pill on the top line: during a break the live pill names it, and a timeout or challenge shows on its own line under the score, so the line no longer wraps on a phone.
+- In the score flow, "Now" is the live margin, so it can't lag behind the score.
+
+### 📝 Notes
+- During a game each update now makes two requests (the score and the plays) instead of one; the heavier feeds keep their 30-60 second pace. 5 seconds is still a fine live interval.
+- New in `game_stats`: field goals, offensive and defensive rebounds, timeouts used, bench points, biggest run and biggest lead. New game sensor attribute `period_break`; `timeout` gains `challenge`. None of these are kept in history.
+- The comparison bars under a finished game are replaced by the Stats view.
+- Refresh your browser or the app after updating, so the new card loads.
+
 ## v0.12.0 (2026-12-04)
 
 ### 🔴 Live games

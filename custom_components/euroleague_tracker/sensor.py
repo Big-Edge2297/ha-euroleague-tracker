@@ -86,6 +86,7 @@ class GameSensor(_Base):
             "clock_at",
             "clock_running",
             "timeout",
+            "period_break",
         }
     )
 

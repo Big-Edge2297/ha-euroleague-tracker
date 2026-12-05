@@ -76,12 +76,16 @@ H2H_PAST_SEASONS: Final = 2
 
 # Minimum spacing between calls to the rate-limited live host.
 LIVE_MIN_SPACING: Final = 0.25  # seconds
-# During a game the score and clock (the Header feed) are read on every update;
+# During a game the score and clock are read on every update, from both the
+# Header and the play-by-play (the Header can lag the plays by up to a minute);
 # the heavier feeds only this often (seconds), so a short live interval stays light.
-LIVE_FEED_EVERY: Final = {"box": 30, "pbp": 30, "shots": 60, "evo": 60}
+LIVE_FEED_EVERY: Final = {"box": 30, "pbp": 0, "shots": 60, "evo": 60, "cmp": 30}
 # Other games of the round: their live score is read this often while they're on.
 ROUND_LIVE_EVERY: Final = 60  # seconds
 INTERVAL_ROUND_LIVE: Final = timedelta(minutes=1)
+# A game sitting at 0:01 or less in the 4th quarter or overtime, the score not
+# level, with nothing changing for this long (seconds) is treated as over.
+END_QUIET: Final = 180
 # A started game still missing from the results is looked for this long.
 ROUND_LIVE_HOURS: Final = 4
 
