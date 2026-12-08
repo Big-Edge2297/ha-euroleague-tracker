@@ -2,7 +2,7 @@
 
 <p align="center">
 
-[![HACS Custom](https://img.shields.io/badge/HACS-Custom-41BDF5.svg?style=flat-square)](https://hacs.xyz/docs/faq/custom_repositories/)
+[![Home Assistant Marketplace](https://img.shields.io/badge/Home%20Assistant-Marketplace-41BDF5.svg?style=flat-square)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=Big-Edge2297&repository=ha-euroleague-tracker&category=integration)
 [![GitHub release](https://img.shields.io/github/v/release/Big-Edge2297/ha-euroleague-tracker?style=flat-square)](https://github.com/Big-Edge2297/ha-euroleague-tracker/releases/latest)
 [![Downloads](https://img.shields.io/github/downloads/Big-Edge2297/ha-euroleague-tracker/total?style=flat-square&label=downloads)](https://github.com/Big-Edge2297/ha-euroleague-tracker/releases)
 [![Latest release downloads](https://img.shields.io/github/downloads/Big-Edge2297/ha-euroleague-tracker/latest/total?style=flat-square&label=latest%20release)](https://github.com/Big-Edge2297/ha-euroleague-tracker/releases/latest)
@@ -45,18 +45,19 @@ Follow your **EuroLeague** or **EuroCup** basketball team in Home Assistant: liv
 
 ## Installation
 
-### HACS (recommended)
+### Marketplace (recommended)
 
-The integration is waiting to join the HACS default list. Until then, add it as a custom repository:
+EuroLeague Tracker is in the Home Assistant Marketplace, built into Home Assistant 2026.11 and newer:
 
-[![Open your Home Assistant instance and open this repository inside HACS.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=Big-Edge2297&repository=ha-euroleague-tracker&category=integration)
+[![Open your Home Assistant instance and open a repository in the Marketplace.](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=Big-Edge2297&repository=ha-euroleague-tracker&category=integration)
 
 Or by hand:
 
-1. In Home Assistant open **HACS**, then the **⋮** menu → **Custom repositories**.
-2. Add `https://github.com/Big-Edge2297/ha-euroleague-tracker` with type **Integration**.
-3. Search for **EuroLeague Tracker**, open it and click **Download**.
-4. Restart Home Assistant.
+1. Go to **Settings → Marketplace** and search for **EuroLeague Tracker**.
+2. Open it and install it.
+3. Set it up as below. Updates need a restart of Home Assistant.
+
+Installed it through HACS before? Nothing to do: when you update to 2026.11, the Marketplace takes over, and the integration stays installed and keeps getting updates.
 
 ### Manual
 
@@ -67,7 +68,7 @@ Or by hand:
 ### Removing
 
 1. Go to **Settings → Devices & services → EuroLeague Tracker**, open each team's three-dot menu and choose **Delete**. This also removes its saved shot zones.
-2. In HACS, open **EuroLeague Tracker** and choose **Remove** (or, for a manual install, delete `config/custom_components/euroleague_tracker/`).
+2. In **Settings → Marketplace**, open **EuroLeague Tracker** and remove it. For a manual install, delete `config/custom_components/euroleague_tracker/` instead.
 3. Restart Home Assistant. Remove the card from your dashboards; the card file goes away with the integration.
 
 ## Setup

@@ -10,7 +10,7 @@ Include what you found, the version, and how to reproduce it if you can. You'll 
 
 ## Supported versions
 
-Only the latest release gets security fixes. Update through HACS to get them.
+Only the latest release gets security fixes. Update through the Marketplace to get them.
 
 ## What the integration does, for reviewers
 
