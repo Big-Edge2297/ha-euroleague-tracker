@@ -364,3 +364,109 @@ def test_end_game_in_the_plays():
     pbp["ForthQuarter"] = [ep]
     assert parser.game_ended_in_plays(pbp, {"ScoreA": "80", "ScoreB": "78"})
     assert not parser.game_ended_in_plays(pbp, {"ScoreA": "80", "ScoreB": "80"})  # overtime follows
+
+
+async def test_a_failing_header_mid_game_doesnt_freeze_the_score(
+    hass: HomeAssistant, aioclient_mock, freezer
+):
+    """11 Dec 2026, Panathinaikos v Olympiacos: the Header stopped answering while the plays went on."""
+    freezer.move_to(LIVE_AT)
+    header = _Header(RemainingPartialTime="05:00")
+    _with_header(aioclient_mock, header)
+    entry = _entry(5)
+    await _setup(hass, entry)
+    assert hass.states.get(GAME).state == "IN"
+
+    class _Broken:
+        async def __call__(self, method, url, data):
+            return AiohttpClientMockResponse(method, url, text="\x1f\x8b not json")
+
+    aioclient_mock.clear_requests()
+    aioclient_mock.get(re.compile(r"/api/Header\?gamecode=140&"), side_effect=_Broken())
+    mock_api(aioclient_mock, live=True)
+    await _seconds(hass, freezer, 15)
+    assert entry.runtime_data.last_update_success
+    attrs = hass.states.get(GAME).attributes
+    assert hass.states.get(GAME).state == "IN"
+    # The plays move the clock and score on (the fixture's last play is Q3 04:21).
+    assert attrs["clock"] == "Q3 04:21"
+
+
+async def test_an_empty_header_mid_game_keeps_the_game_live(hass: HomeAssistant, aioclient_mock, freezer):
+    freezer.move_to(LIVE_AT)
+    header = _Header()
+    _with_header(aioclient_mock, header)
+    await _setup(hass, _entry(5))
+    header.value = {}
+    await _seconds(hass, freezer, 10)
+    assert hass.states.get(GAME).state == "IN"
+
+
+def test_the_quarter_table_follows_the_plays_too():
+    """11 Dec 2026: the plays had 25-29 in Q2 while a stale header still had Q2 at 22-24."""
+    header = {
+        "Quarter": "2",
+        "RemainingPartialTime": "09:18",
+        "ScoreA": "22",
+        "ScoreB": "24",
+        "ScoreQuarter1A": "22",
+        "ScoreQuarter1B": "21",
+        "ScoreQuarter2A": "22",
+        "ScoreQuarter2B": "24",
+        "CodeTeamA": "PAN",
+    }
+    play = {"PLAYTYPE": "2FGM", "MARKERTIME": "08:08", "POINTS_A": 25, "POINTS_B": 29, "NUMBEROFPLAY": 140}
+    pbp = {
+        "FirstQuarter": [],
+        "SecondQuarter": [play],
+        "ThirdQuarter": [],
+        "ForthQuarter": [],
+        "ExtraTime": [],
+    }
+    fresh = parser.freshest_header(header, pbp)
+    assert (fresh["ScoreQuarter2A"], fresh["ScoreQuarter2B"]) == ("25", "29")
+    assert parser._quarters_from_header(fresh, a_side_is_us=False) == {"team": [21, 8], "opponent": [22, 3]}
+
+
+async def test_mid_game_a_failing_update_retries_within_30_seconds(
+    hass: HomeAssistant, aioclient_mock, freezer
+):
+    """11 Dec 2026: the score froze for minutes while failed updates waited longer and longer."""
+    freezer.move_to(LIVE_AT)
+    _with_header(aioclient_mock, _Header())
+    entry = _entry(5)
+    await _setup(hass, entry)
+    coordinator = entry.runtime_data
+    for _ in range(8):
+        coordinator._back_off(parser_error())
+    assert coordinator.update_interval == timedelta(seconds=30)
+
+
+def parser_error():
+    from custom_components.euroleague_tracker.api import EuroLeagueApiError
+
+    return EuroLeagueApiError("HTTP 503")
+
+
+async def test_a_header_failing_right_after_a_restart_uses_the_plays(
+    hass: HomeAssistant, aioclient_mock, freezer
+):
+    """No earlier Header to fall back on: the game state comes from the play-by-play alone."""
+    freezer.move_to(LIVE_AT)
+    aioclient_mock.get(re.compile(r"/api/Header\?gamecode=140&"), status=503)
+    mock_api(aioclient_mock, live=True)
+    entry = _entry(5)
+    await _setup(hass, entry)
+    assert entry.runtime_data.last_update_success
+    state = hass.states.get(GAME)
+    assert state.state == "IN"
+    assert state.attributes["clock"] == "Q3 04:21"  # the fixture's last play
+    assert (state.attributes["team_score"], state.attributes["opponent_score"]) == (63, 58)
+
+
+def test_header_from_pbp():
+    pbp = load("pbp_140_live.json")
+    h = parser.header_from_pbp(pbp)
+    assert h["Live"] is True and h["CodeTeamA"].strip() == "OLY"
+    assert (h["Quarter"], h["RemainingPartialTime"]) == ("3", "04:21")
+    assert parser.header_from_pbp({**pbp, "Live": False}) == {}

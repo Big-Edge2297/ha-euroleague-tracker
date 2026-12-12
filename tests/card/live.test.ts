@@ -153,3 +153,29 @@ test("score flow: 'Now' is the live margin, even when the flow lags behind", asy
   assert.ok(now, "the live fixture has a score flow");
   assert.equal(now!.querySelector(".v")?.textContent?.trim(), "0");
 });
+
+test("stats follow the score's order: playing away, the home team is on the left", async () => {
+  // 11 Dec 2026: Panathinaikos (home) v Olympiacos.
+  const el = await mount({
+    team_abbr: "OLY",
+    opponent_abbr: "PAN",
+    team_homeaway: "away",
+    game_stats: {
+      team: { fg: "2/3", fg3: "0/0", rebounds: 3 },
+      opponent: { fg: "2/4", fg3: "0/2", rebounds: 1 },
+    },
+  });
+  const fg = el.shadowRoot.querySelector('.ms-shot[aria-label^="Field goals"]') as Element;
+  assert.equal(fg.getAttribute("aria-label"), "Field goals: 2/4, 50%; 2/3, 67%");
+  assert.equal(el.shadowRoot.querySelector(".ms-h .dim")?.textContent?.trim(), "PAN · OLY");
+  const reb = el.shadowRoot.querySelector('.ms-row[aria-label^="Total"]') as Element;
+  assert.equal(reb.getAttribute("aria-label"), "Total: 1 – 3");
+  // Our colour stays ours, now on the right.
+  assert.ok(reb.querySelector(".ms-bar span:last-child")!.classList.contains("us"));
+  // Nothing attempted: no percentage and no arc.
+  const three = el.shadowRoot.querySelector('.ms-shot[aria-label^="3 pointers"]') as Element;
+  assert.equal(three.getAttribute("aria-label"), "3 pointers: 0/2, 0%; 0/0");
+  const rings = three.querySelectorAll(".ms-ring");
+  assert.equal(rings[1].querySelector("text")?.textContent, "–");
+  assert.equal(rings[1].querySelector(".arc"), null);
+});

@@ -1771,10 +1771,14 @@ export const styles = css`
   }
   .ms-bar .us {
     background: var(--elt-accent);
-    border-radius: 3px 0 0 3px;
   }
   .ms-bar .them {
     background: var(--elt-other);
+  }
+  .ms-bar span:first-child {
+    border-radius: 3px 0 0 3px;
+  }
+  .ms-bar span:last-child {
     border-radius: 0 3px 3px 0;
   }
   .ms-bar .dim {

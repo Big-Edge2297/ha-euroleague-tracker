@@ -47,6 +47,7 @@ from .const import (
     INTERVAL_POST_GAME,
     INTERVAL_PRE_GAME,
     INTERVAL_ROUND_LIVE,
+    LIVE_BACKOFF_MAX,
     LIVE_FEED_EVERY,
     POSITION_READS,
     READ_TRIES,
@@ -187,6 +188,8 @@ class EuroLeagueCoordinator(DataUpdateCoordinator[TrackerData]):
         # Games over before EuroLeague's feeds say so, and the last change seen at the buzzer.
         self._ended: set[tuple[str, int]] = set()
         self._end_watch: tuple[int, tuple[Any, ...], float] | None = None
+        # The live game's last good Header, for when a read fails mid-game.
+        self._last_header: tuple[tuple[str, int], dict[str, Any]] | None = None
         # The previous header read of the live game, to tell a running clock and a new timeout.
         self._last_read: dict[str, Any] | None = None
         self._timeout: dict[str, Any] | None = None
@@ -236,6 +239,8 @@ class EuroLeagueCoordinator(DataUpdateCoordinator[TrackerData]):
         self._failures += 1
         base = max(self._good_interval or self.update_interval or ERROR_BACKOFF_MIN, ERROR_BACKOFF_MIN)
         wait = min(base * 2 ** (self._failures - 1), ERROR_BACKOFF_MAX)
+        if self.data is not None and self.data.state == STATE_IN:
+            wait = min(wait, LIVE_BACKOFF_MAX)  # mid-game: keep trying every 30 s at most
         if isinstance(err, EuroLeagueRateLimitError) and err.retry_after:
             wait = max(wait, min(timedelta(seconds=err.retry_after), RETRY_AFTER_MAX))
         self.update_interval = wait
@@ -289,7 +294,7 @@ class EuroLeagueCoordinator(DataUpdateCoordinator[TrackerData]):
             code = game["gameCode"]
             start = parser.game_start(game)
             if mode == "check_live":
-                header = await api.header(season_code, code)
+                header = await self._live_header(season_code, code)
                 state = parser.live_state(header, start, now)
                 if state == STATE_IN and (season_code, code) in self._ended:
                     state = STATE_POST  # over, though EuroLeague's feeds haven't said so yet
@@ -712,6 +717,45 @@ class EuroLeagueCoordinator(DataUpdateCoordinator[TrackerData]):
         # An empty answer (no plays yet) counts as read too; the last good payload is kept.
         self._live_feeds[kind] = (now, fresh or value)
         return fresh or value or {}
+
+    async def _live_header(self, season_code: str, code: int) -> dict[str, Any]:
+        """The game's Header, or the last good one when a read fails or comes back empty.
+
+        EuroLeague's Header feed sometimes answers with nothing readable mid-game. The
+        play-by-play still moves the clock and score on (freshest_header), so one bad
+        read mustn't fail the whole update and freeze the card.
+        """
+        try:
+            fresh = await self.api.header(season_code, code)
+        except EuroLeagueAuthError:
+            raise
+        except EuroLeagueApiError as err:
+            if not self._last_header or self._last_header[0] != (season_code, code):
+                # Nothing to fall back on (just restarted): build it from the plays.
+                stand_in = await self._header_from_plays(season_code, code)
+                if not stand_in:
+                    raise
+                _LOGGER.debug("Live header of game %s failed (%s); built one from the plays", code, err)
+                return stand_in
+            _LOGGER.debug("Live header of game %s failed (%s); using the last one and the plays", code, err)
+            fresh = {}
+        if fresh:
+            self._last_header = ((season_code, code), fresh)
+            return fresh
+        last = self._last_header
+        if last and last[0] == (season_code, code) and last[1].get("Live") is True:
+            _LOGGER.debug("Live header of game %s came back empty; using the last one and the plays", code)
+            return dict(last[1])
+        return fresh
+
+    async def _header_from_plays(self, season_code: str, code: int) -> dict[str, Any]:
+        try:
+            pbp = await self.api.play_by_play(season_code, code)
+        except EuroLeagueAuthError:
+            raise
+        except EuroLeagueApiError:
+            return {}
+        return parser.header_from_pbp(pbp)
 
     def _game_over(self, code: int, header: dict[str, Any], pbp: dict[str, Any] | None) -> bool:
         """Whether the game is over, from the plays, before the Header's Live flag catches up.

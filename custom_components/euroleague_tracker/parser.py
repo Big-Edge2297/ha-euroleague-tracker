@@ -1924,6 +1924,16 @@ def comparison_extras(
     return out
 
 
+def header_from_pbp(pbp: dict[str, Any] | None) -> dict[str, Any]:
+    """A stand-in header built from the play-by-play alone (its team codes, live flag,
+    quarter, last play's clock and score), for when the Header feed fails."""
+    if not pbp or pbp.get("Live") is not True:
+        return {}
+    base = {key: pbp.get(key) for key in ("TeamA", "TeamB", "CodeTeamA", "CodeTeamB")}
+    base.update(Live=True, Quarter=str(to_int(pbp.get("ActualQuarter")) or 0), ScoreA="0", ScoreB="0")
+    return freshest_header(base, pbp)
+
+
 def freshest_header(header: dict[str, Any], pbp: dict[str, Any] | None) -> dict[str, Any]:
     """The header, moved on to the play-by-play's latest play when that is newer.
 
@@ -1957,6 +1967,14 @@ def freshest_header(header: dict[str, Any], pbp: dict[str, Any] | None) -> dict[
         ha, hb = to_int(header.get("ScoreA")) or 0, to_int(header.get("ScoreB")) or 0
         if pa + pb > ha + hb:
             fresh["ScoreA"], fresh["ScoreB"] = str(pa), str(pb)
+            # The quarter table reads the header's running score per quarter: move the
+            # quarter in play on with the score, so the table agrees with it.
+            now_q = to_int(fresh.get("Quarter")) or 0
+            for letter, pts in (("A", pa), ("B", pb)):
+                if 1 <= now_q <= 4:
+                    fresh[f"ScoreQuarter{now_q}{letter}"] = str(pts)
+                elif now_q >= 5:
+                    fresh[f"ScoreExtraTime{letter}"] = str(pts)
     return fresh
 
 

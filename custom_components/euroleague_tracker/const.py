@@ -63,6 +63,9 @@ CATCH_UP_MAX: Final = timedelta(minutes=15)
 # (a server's Retry-After is honoured up to RETRY_AFTER_MAX).
 ERROR_BACKOFF_MIN: Final = timedelta(seconds=10)
 ERROR_BACKOFF_MAX: Final = timedelta(minutes=15)
+# During a live game the wait after a failed update grows no further than this,
+# so a few bad reads can't freeze the score for minutes.
+LIVE_BACKOFF_MAX: Final = timedelta(seconds=30)
 RETRY_AFTER_MAX: Final = timedelta(hours=1)
 
 

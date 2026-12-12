@@ -1070,22 +1070,31 @@ export class EuroLeagueTrackerCard extends LitElement {
 
   /** The two teams side by side: shooting with rings, then split bars. Straight from the API. */
   private _renderMatchStats(state: string, a: Attrs) {
-    const t: Attrs | undefined = a.game_stats?.team;
-    const o: Attrs | undefined = a.game_stats?.opponent;
-    if (!t || !o) return nothing;
+    const mine: Attrs | undefined = a.game_stats?.team;
+    const theirs: Attrs | undefined = a.game_stats?.opponent;
+    if (!mine || !theirs) return nothing;
+    // Same order as the score above: the home team on the left.
+    const away = a.team_homeaway === "away";
+    const [t, o] = away ? [theirs, mine] : [mine, theirs];
+    const [lColor, rColor] = away
+      ? ["var(--elt-other)", "var(--elt-accent)"]
+      : ["var(--elt-accent)", "var(--elt-other)"];
+    const [lClass, rClass] = away ? ["them", "us"] : ["us", "them"];
     const frac = (v: unknown): [number, number] | undefined => {
       const m = /^(\d+)\/(\d+)$/.exec(String(v ?? ""));
       return m ? [Number(m[1]), Number(m[2])] : undefined;
     };
-    // Halves round up, as people expect (5/8 is 63%).
-    const pct = ([m, att]: [number, number]) => (att ? Math.floor((100 * m) / att + 0.5) : 0);
-    const ring = (p: number, color: string, lead: boolean) => {
+    // Halves round up, as people expect (5/8 is 63%); nothing attempted has no percentage.
+    const pct = ([m, att]: [number, number]) => (att ? Math.floor((100 * m) / att + 0.5) : undefined);
+    const ring = (p: number | undefined, color: string, lead: boolean) => {
       const c = 2 * Math.PI * 17;
       return svg`<svg class="ms-ring" viewBox="0 0 44 44" aria-hidden="true">
         <circle cx="22" cy="22" r="17" class="track"></circle>
-        <circle cx="22" cy="22" r="17" class="arc" style=${`stroke:${lead ? color : "var(--elt-muted)"}`}
-          stroke-dasharray=${`${((c * p) / 100).toFixed(1)} ${c.toFixed(1)}`} transform="rotate(-90 22 22)"></circle>
-        <text x="22" y="26" text-anchor="middle" class=${lead ? "lead" : ""}>${p}%</text>
+        ${p
+          ? svg`<circle cx="22" cy="22" r="17" class="arc" style=${`stroke:${lead ? color : "var(--elt-muted)"}`}
+              stroke-dasharray=${`${((c * p) / 100).toFixed(1)} ${c.toFixed(1)}`} transform="rotate(-90 22 22)"></circle>`
+          : nothing}
+        <text x="22" y="26" text-anchor="middle" class=${lead ? "lead" : ""}>${p === undefined ? "–" : `${p}%`}</text>
       </svg>`;
     };
     const shots = (
@@ -1101,10 +1110,13 @@ export class EuroLeagueTrackerCard extends LitElement {
     const shootRows = shots.map(([label, l, r]) => {
       const lp = pct(l!);
       const rp = pct(r!);
-      return html`<div class="ms-shot" role="group" aria-label=${`${label}: ${l![0]}/${l![1]}, ${lp}%; ${r![0]}/${r![1]}, ${rp}%`}>
-        <span class=${lp >= rp ? "v lead" : "v"}>${l![0]}/${l![1]}</span>${ring(lp, "var(--elt-accent)", lp >= rp)}
+      const lLead = lp !== undefined && lp >= (rp ?? -1);
+      const rLead = rp !== undefined && rp >= (lp ?? -1);
+      const say = (f: [number, number], p: number | undefined) => `${f[0]}/${f[1]}${p === undefined ? "" : `, ${p}%`}`;
+      return html`<div class="ms-shot" role="group" aria-label=${`${label}: ${say(l!, lp)}; ${say(r!, rp)}`}>
+        <span class=${lLead ? "v lead" : "v"}>${l![0]}/${l![1]}</span>${ring(lp, lColor, lLead)}
         <span class="k">${label}</span>
-        ${ring(rp, "var(--elt-other)", rp >= lp)}<span class=${rp >= lp ? "v r lead" : "v r"}>${r![0]}/${r![1]}</span>
+        ${ring(rp, rColor, rLead)}<span class=${rLead ? "v r lead" : "v r"}>${r![0]}/${r![1]}</span>
       </div>`;
     });
     // [label, key, fewer is better]
@@ -1151,12 +1163,14 @@ export class EuroLeagueTrackerCard extends LitElement {
           ><span class=${rLead ? "r lead" : "r"}>${r}</span>
         </div>
         <div class=${total ? "ms-bar" : "ms-bar empty"}>
-          <span class=${`us${lLead || l === r ? "" : " dim"}`} style=${`flex-grow:${share.toFixed(1)}`}></span
-          ><span class=${`them${rLead || l === r ? "" : " dim"}`} style=${`flex-grow:${(100 - share).toFixed(1)}`}></span>
+          <span class=${`${lClass}${lLead || l === r ? "" : " dim"}`} style=${`flex-grow:${share.toFixed(1)}`}></span
+          ><span class=${`${rClass}${rLead || l === r ? "" : " dim"}`} style=${`flex-grow:${(100 - share).toFixed(1)}`}></span>
         </div>
       </div>`;
     };
-    const codes = `${clubCode(a.team_abbr)} · ${clubCode(a.opponent_abbr)}`;
+    const codes = away
+      ? `${clubCode(a.opponent_abbr)} · ${clubCode(a.team_abbr)}`
+      : `${clubCode(a.team_abbr)} · ${clubCode(a.opponent_abbr)}`;
     return html`<div class="ms">
       ${shootRows.length
         ? html`<div class="sbox">

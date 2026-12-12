@@ -1,5 +1,20 @@
 # Changelog
 
+## v0.13.1 (2026-12-12)
+
+### 🐛 Live game fixes
+- The score no longer freezes when EuroLeague's Header feed stops answering mid-game, as it did during Panathinaikos v Olympiacos. The integration carries on with the last good Header and the play-by-play, or with the play-by-play alone right after a restart.
+- During a live game, the wait after a failed update stays at 30 seconds at most, instead of growing for minutes.
+- The quarter table follows the play-by-play too, so it agrees with the score.
+
+### 🎨 Card
+- The Stats view lists the teams in the same order as the score, home team on the left; your team keeps its colour on either side.
+- Shooting rows with nothing attempted (0/0) show "–" and an empty ring instead of "0%".
+
+### 📝 Notes
+- EuroLeague's stats crew sometimes falls behind the TV for a minute or two. The card can't be faster than their feed: if the latest play in the Plays view matches the score, the delay is EuroLeague's.
+- Refresh your browser or the app after updating, so the new card loads.
+
 ## v0.13.0 (2026-12-05)
 
 ### 📊 Match stats
