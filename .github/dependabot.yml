@@ -22,3 +22,8 @@ updates:
       day: monday
     commit-message:
       prefix: "ci"
+    groups:
+      # init and analyze must be on the same version, so they come in one pull request.
+      codeql:
+        patterns:
+          - "github/codeql-action*"
