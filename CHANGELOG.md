@@ -41,7 +41,7 @@
 
 ### 🔧 Internal
 - Dead card code and unused CSS removed; duplicated helpers merged; a test keeps the club codes in step between the integration and the card.
-- CI tools pinned in `requirements_test.txt` with Dependabot updates; the screenshots workflow renders without write access and pushes from a separate job.
+- ruff and mypy pinned in `requirements_test.txt`, with Dependabot updates; the screenshots workflow renders without write access and pushes from a separate job.
 - The Final screenshot shows every Team stats row, from EuroLeague's real box score.
 
 ### 📝 Notes
