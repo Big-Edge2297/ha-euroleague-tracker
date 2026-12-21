@@ -27,3 +27,14 @@ updates:
       codeql:
         patterns:
           - "github/codeql-action*"
+  - package-ecosystem: pip
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    commit-message:
+      prefix: "chore"
+    groups:
+      # ruff, mypy and the Home Assistant test package (requirements_test.txt), in one pull request.
+      python-tools:
+        patterns: ["*"]

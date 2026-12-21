@@ -16,14 +16,15 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: screenshots
   cancel-in-progress: true
 
 jobs:
-  screenshots:
+  # Builds and renders with no write access at all.
+  render:
     runs-on: ubuntu-latest
     steps:
       # Always start from the newest main (a re-run or a queued run would
@@ -44,8 +45,28 @@ jobs:
       - run: pip install playwright==1.65.2 && python -m playwright install --with-deps chromium
       - run: python scripts/make_demo_states.py
       - run: python scripts/screenshots.py
-      # The checkout keeps no credentials, so npm, pip and the renderer above
-      # ran without the write token. It is set up only now, for the push.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: screenshots
+          path: docs/images/*.png
+          retention-days: 1
+
+  # Only this job can push, and it runs nothing from npm or pip.
+  commit:
+    needs: render
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: main
+          fetch-depth: 0
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: screenshots
+          path: docs/images
       - name: Allow the push
         env:
           GH_TOKEN: ${{ github.token }}

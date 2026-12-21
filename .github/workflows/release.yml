@@ -1,7 +1,8 @@
 name: Release
 
-# Attaches euroleague_tracker.zip to a GitHub release. HACS downloads this file
-# (zip_release in hacs.json), and GitHub counts the downloads of release files,
+# Attaches euroleague_tracker.zip to a GitHub release. The Home Assistant Marketplace
+# (and HACS on older Home Assistant) downloads this file (zip_release in hacs.json),
+# and GitHub counts the downloads of release files,
 # which is what the download badges show.
 on:
   release:
@@ -47,7 +48,7 @@ jobs:
         run: npm ci && npm run build
 
       - name: Zip the integration
-        # HACS unpacks the zip into custom_components/euroleague_tracker, so the files sit at the top of the zip
+        # The Marketplace unpacks the zip into custom_components/euroleague_tracker, so the files sit at the top of the zip
         run: |
           cd custom_components/euroleague_tracker
           zip -r -X ../../euroleague_tracker.zip . -x "__pycache__/*" "*.pyc"
