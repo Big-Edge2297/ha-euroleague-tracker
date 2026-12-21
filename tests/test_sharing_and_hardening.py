@@ -304,3 +304,41 @@ async def test_league_leader_photos_come_through_home_assistant(hass: HomeAssist
     assert rows
     assert all(r["image"] is None or r["image"].startswith("/api/euroleague_tracker/player/") for r in rows)
     assert any(r["image"] for r in rows)
+
+
+async def _headshot_setup(hass, aioclient_mock, freezer, hass_client_no_auth):
+    freezer.move_to("2026-11-27T15:00:00+00:00")
+    mock_api(aioclient_mock)
+    entry = _entry(15)
+    await _setup(hass, entry)
+    player = next(p for p in entry.runtime_data.data.roster["players"] if p["headshot"])
+    source = hass.data[DOMAIN]["headshots"][player["code"]]
+    return player["headshot"], source, await hass_client_no_auth()
+
+
+async def test_a_full_size_headshot_is_served(hass: HomeAssistant, aioclient_mock, freezer, hass_client_no_auth):
+    path, source, client = await _headshot_setup(hass, aioclient_mock, freezer, hass_client_no_auth)
+    big = b"\x89PNG\r\n\x1a\n" + b"1" * (1536 * 1024)  # 1.5 MB, larger than any crest
+    aioclient_mock.get(source, content=big)
+    resp = await client.get(path)
+    assert resp.status == 200
+    assert len(await resp.read()) == len(big)
+
+
+async def test_a_headshot_redirect_on_the_image_hosts_is_followed(
+    hass: HomeAssistant, aioclient_mock, freezer, hass_client_no_auth
+):
+    path, source, client = await _headshot_setup(hass, aioclient_mock, freezer, hass_client_no_auth)
+    moved = "https://media-cdn.cortextech.io/moved/photo.png"
+    aioclient_mock.get(source, status=302, headers={"Location": moved})
+    aioclient_mock.get(moved, content=b"\x89PNG\r\n\x1a\n" + b"1" * 32)
+    assert (await client.get(path)).status == 200
+
+
+async def test_a_headshot_redirect_elsewhere_is_refused_and_logged(
+    hass: HomeAssistant, aioclient_mock, freezer, hass_client_no_auth, caplog
+):
+    path, source, client = await _headshot_setup(hass, aioclient_mock, freezer, hass_client_no_auth)
+    aioclient_mock.get(source, status=302, headers={"Location": "https://tracker.example/pixel.png"})
+    assert (await client.get(path)).status == 404
+    assert "can't be shown: redirect to another host" in caplog.text

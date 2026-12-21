@@ -1,5 +1,15 @@
 # Changelog
 
+## v0.14.1 (2026-12-21)
+
+### 🐛 Fixed
+- Player photos show again. Since v0.14.0 they come through Home Assistant, which turned away photos over 512 KB and ones the image server redirects; full-size photos are now accepted (up to 4 MB) and redirects followed within EuroLeague's image hosts.
+- When a photo or crest still can't be shown, the Home Assistant log says why, once per image.
+- Images kept in memory are capped at 32 MB per view.
+
+### 📝 Notes
+- Refresh your browser or the app after updating.
+
 ## v0.14.0 (2026-12-21)
 
 ### ✨ Added

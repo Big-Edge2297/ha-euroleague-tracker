@@ -27,9 +27,11 @@ from __future__ import annotations
 
 import asyncio
 import base64
+import logging
 import re
 import time
 from typing import Any
+from urllib.parse import urljoin
 
 import aiohttp
 from aiohttp import web
@@ -46,8 +48,14 @@ PLAYER_PATH = f"/api/{DOMAIN}/player"
 CODE = re.compile(r"[A-Z0-9]{2,5}")
 PLAYER_CODE = re.compile(r"[A-Z0-9]{1,12}")
 MAX_CACHED = 200  # images held in memory per view
+MAX_CACHED_BYTES = 32 * 1024 * 1024  # and at most this much of them
+
+_LOGGER = logging.getLogger(__name__)
 ALLOWED_HOSTS = IMAGE_HOSTS
 MAX_BYTES = 512 * 1024
+HEADSHOT_MAX_BYTES = 4 * 1024 * 1024
+# Only the formats sniff() accepts, so a CDN that picks by Accept never sends AVIF or SVG.
+ACCEPT = "image/webp,image/png,image/jpeg,image/gif;q=0.8"
 CACHE_SECONDS = 24 * 3600
 FAIL_SECONDS = 5 * 60
 TIMEOUT = aiohttp.ClientTimeout(total=10)
@@ -129,6 +137,7 @@ class _ImageView(HomeAssistantView):
         # Keys are codes seen in EuroLeague data only, and at most MAX_CACHED of them.
         self._cache: dict[str, tuple[float, str, bytes | None, str]] = {}
         self._locks: dict[str, asyncio.Lock] = {}
+        self._warned: set[str] = set()
 
     def _fresh(self, code: str, source: str) -> tuple[float, str, bytes | None, str] | None:
         cached = self._cache.get(code)
@@ -139,7 +148,11 @@ class _ImageView(HomeAssistantView):
 
     def _keep(self, code: str, entry: tuple[float, str, bytes | None, str]) -> None:
         self._cache.pop(code, None)
-        while len(self._cache) >= MAX_CACHED:
+        size = len(entry[2] or b"")
+        while self._cache and (
+            len(self._cache) >= MAX_CACHED
+            or sum(len(c[2] or b"") for c in self._cache.values()) + size > MAX_CACHED_BYTES
+        ):
             self._cache.pop(next(iter(self._cache)))  # the oldest
         self._cache[code] = entry
 
@@ -170,25 +183,52 @@ class _ImageView(HomeAssistantView):
             },
         )
 
+    max_bytes = MAX_BYTES
+
     def _wrap(self, image: bytes, content_type: str) -> tuple[bytes, str]:
         return image, content_type
 
     async def _fetch(self, source: str) -> tuple[bytes | None, str]:
         session = async_get_clientsession(self.hass)
+        url = source
         try:
-            # No Referer or cookies go with it: EuroLeague only sees Home Assistant asking.
-            async with session.get(source, timeout=TIMEOUT, allow_redirects=False) as resp:
-                if resp.status != 200:
-                    return None, ""
-                body = await read_capped(resp, MAX_BYTES)
-        except (aiohttp.ClientError, TimeoutError, ResponseTooLarge):
-            return None, ""
+            # A redirect is followed only to another URL on the image hosts, twice at most.
+            for _hop in range(3):
+                # No Referer or cookies go with it: EuroLeague only sees Home Assistant asking.
+                async with session.get(
+                    url, timeout=TIMEOUT, allow_redirects=False, headers={"Accept": ACCEPT}
+                ) as resp:
+                    if resp.status in (301, 302, 303, 307, 308):
+                        target = urljoin(url, resp.headers.get("Location", ""))
+                        if not allowed_source(target):
+                            return self._failed(source, f"redirect to another host ({resp.status})")
+                        url = target
+                        continue
+                    if resp.status != 200:
+                        return self._failed(source, f"HTTP {resp.status}")
+                    body = await read_capped(resp, self.max_bytes)
+                    break
+            else:
+                return self._failed(source, "too many redirects")
+        except ResponseTooLarge:
+            return self._failed(source, f"larger than {self.max_bytes // 1024} KB")
+        except (aiohttp.ClientError, TimeoutError) as err:
+            return self._failed(source, repr(err))
         if not body:
-            return None, ""
+            return self._failed(source, "empty answer")
         # Go by the bytes, not the header: CDNs label images inconsistently, and
         # only plain raster images are ever served (never SVG or HTML).
         content_type = sniff(body)
-        return self._wrap(body, content_type) if content_type else (None, "")
+        if not content_type:
+            return self._failed(source, f"not a PNG, JPEG, WebP or GIF (starts {body[:12]!r})")
+        return self._wrap(body, content_type)
+
+    def _failed(self, source: str, why: str) -> tuple[None, str]:
+        """Say once per image why it can't be shown (it's tried again in 5 minutes)."""
+        if source not in self._warned:
+            self._warned.add(source)
+            _LOGGER.warning("Image %s can't be shown: %s", source, why)
+        return None, ""
 
 
 class CrestView(_ImageView):
@@ -210,6 +250,7 @@ class HeadshotView(_ImageView):
     name = f"api:{DOMAIN}:player"
     store = "headshots"
     pattern = PLAYER_CODE
+    max_bytes = HEADSHOT_MAX_BYTES  # full-size photos, larger than crests
 
 
 def crests_from(data: Any) -> dict[str, str | None]:
