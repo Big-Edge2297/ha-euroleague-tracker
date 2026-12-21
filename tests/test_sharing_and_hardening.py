@@ -316,7 +316,9 @@ async def _headshot_setup(hass, aioclient_mock, freezer, hass_client_no_auth):
     return player["headshot"], source, await hass_client_no_auth()
 
 
-async def test_a_full_size_headshot_is_served(hass: HomeAssistant, aioclient_mock, freezer, hass_client_no_auth):
+async def test_a_full_size_headshot_is_served(
+    hass: HomeAssistant, aioclient_mock, freezer, hass_client_no_auth
+):
     path, source, client = await _headshot_setup(hass, aioclient_mock, freezer, hass_client_no_auth)
     big = b"\x89PNG\r\n\x1a\n" + b"1" * (1536 * 1024)  # 1.5 MB, larger than any crest
     aioclient_mock.get(source, content=big)
