@@ -62,6 +62,11 @@ jobs:
       - run: pip install ${{ matrix.install }}
       - name: The frontend package matching that Home Assistant (the card registration needs it)
         run: pip install "$(python scripts/frontend_requirement.py)"
+      # The newest test package doesn't pin the Bluetooth library, and habluetooth 10
+      # breaks its test setup. Install the version that Home Assistant pins.
+      - name: The Bluetooth library version that Home Assistant pins
+        if: matrix.name == 'newest'
+        run: pip install -c "$(python -c 'import homeassistant, pathlib; print(pathlib.Path(homeassistant.__file__).parent / "package_constraints.txt")')" habluetooth
       - run: python -m pytest --timeout=60
 
   card:
