@@ -5,8 +5,7 @@ export const styles = css`
     display: block;
     container-type: inline-size;
   }
-  ha-card,
-  .card {
+  ha-card {
     position: relative;
     overflow: hidden;
     background: var(--elt-bg);
@@ -348,37 +347,6 @@ export const styles = css`
   .players .num {
     color: var(--elt-fg2);
   }
-  .bars {
-    display: grid;
-    grid-template-columns: 44px minmax(0, 1fr) 44px;
-    gap: 6px 10px;
-    font-size: 13px;
-    align-items: center;
-    font-variant-numeric: tabular-nums;
-  }
-  .bars .l {
-    text-align: right;
-  }
-  .bar-label {
-    font-size: 11px;
-    color: var(--elt-fg2);
-    text-align: center;
-    margin-bottom: 2px;
-  }
-  .bar {
-    display: flex;
-    height: 6px;
-    gap: 2px;
-    border-radius: 3px;
-    overflow: hidden;
-  }
-  .bar .us {
-    background: var(--elt-accent);
-  }
-  .bar .them {
-    flex: 1;
-    background: var(--elt-bar-other);
-  }
   .foot {
     font-size: 12px;
     color: var(--elt-fg2);
@@ -507,20 +475,6 @@ export const styles = css`
     font-weight: 700;
     font-variant-numeric: tabular-nums;
   }
-  .ranks {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto auto;
-    gap: 6px 12px;
-    font-size: 14px;
-    align-items: baseline;
-  }
-  .ranks .cat {
-    color: var(--elt-fg2);
-    font-size: 13px;
-  }
-  .ranks .rank {
-    font-weight: 700;
-  }
   .court {
     width: 100%;
     height: auto;
@@ -606,8 +560,7 @@ export const styles = css`
     stroke: var(--elt-divider);
     stroke-dasharray: 3 4;
   }
-  .chart .zero,
-  .chart .track {
+  .chart .zero {
     stroke: var(--elt-muted);
     stroke-width: 1;
   }
@@ -633,12 +586,12 @@ export const styles = css`
     fill: var(--elt-fg2);
     font-size: 11px;
   }
-  .chart .val,
-  .chart .label {
+  .chart .val {
     fill: var(--elt-fg);
     font-size: 11px;
   }
   .chart .label {
+    fill: var(--elt-fg);
     font-size: 12px;
   }
   .chart .win {
@@ -704,28 +657,11 @@ export const styles = css`
     display: block;
     max-width: none;
   }
-  .chart .avg {
-    stroke: var(--elt-muted);
-    stroke-width: 2;
-  }
-  .chart .span {
-    stroke: var(--elt-accent);
-    stroke-width: 4;
-  }
   .chart .dot {
     fill: var(--elt-accent);
   }
-  .chart .ring {
-    fill: var(--elt-bg);
-    stroke: var(--elt-accent);
-    stroke-width: 3;
-  }
   .legend i.round {
     border-radius: 50%;
-  }
-  .legend i.tick {
-    width: 2px;
-    background: var(--elt-muted);
   }
   .head .legend {
     gap: 10px;
@@ -736,22 +672,8 @@ export const styles = css`
     gap: 8px;
     margin-top: 8px;
   }
-  .facts.two {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    margin-top: 0;
-  }
   .tile.small .v {
     font-size: 15px;
-  }
-  .tile .unit {
-    font-size: 13px;
-    font-weight: 400;
-    color: var(--elt-fg2);
-  }
-  .tile .note {
-    font-size: 12px;
-    font-weight: 500;
-    color: var(--elt-fg);
   }
   .leaders {
     display: flex;
@@ -790,14 +712,14 @@ export const styles = css`
     flex-direction: column;
     font-size: 14px;
   }
-  .leader .who b {
-    font-weight: 500;
-  }
   .leader .who span,
   .leader .who b {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+  .leader .who b {
+    font-weight: 500;
   }
   .leader .who span {
     font-size: 12px;
@@ -893,14 +815,30 @@ export const styles = css`
     gap: 8px;
     min-width: 0;
   }
-  /* Away from the team's round, the title takes you back to it (it looks the same). */
-  button.round-title.back {
-    font: inherit;
-    color: inherit;
-    background: none;
+  /* Away from the team's round: a full-width way back to it. */
+  .round-back {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-height: 36px;
     border: 0;
-    padding: 0;
+    border-radius: 8px;
+    background: var(--elt-surface);
+    color: var(--elt-accent);
+    font: inherit;
+    font-size: 13px;
+    font-weight: 700;
     cursor: pointer;
+  }
+  .round-back svg {
+    width: 14px;
+    height: 14px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
   }
   .round-title {
     font-size: 15px;
@@ -978,10 +916,6 @@ export const styles = css`
   .mini-crest.fallback {
     background: var(--elt-divider);
   }
-  .when-s {
-    font-size: 12px;
-    color: var(--elt-fg2);
-  }
   .round-day {
     font-size: 12px;
     color: var(--elt-fg2);
@@ -1026,9 +960,6 @@ export const styles = css`
   .cutline span {
     flex: 1;
     border-top: 1px dashed var(--elt-muted);
-  }
-  .tile .note:empty {
-    display: none;
   }
   .series {
     display: flex;

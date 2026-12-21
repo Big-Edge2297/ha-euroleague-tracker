@@ -1,9 +1,10 @@
 blueprint:
   name: EuroLeague Tracker – game-day reminder
   description: >-
-    On the morning of a game, a notification on your phone with the opponent,
-    the tip-off time and both clubs' place in the table, for example
+    On game day, at a time you pick, a notification on your phone with the
+    opponent, the tip-off time and both clubs' place in the table, for example
     "Olympiacos (1st, 11-3) vs ASVEL (19th, 4-10) at 21:15, Sunel Arena".
+    It also works while the Game sensor still shows the previous result.
   domain: automation
   author: Big-Edge2297
   homeassistant:
@@ -42,27 +43,36 @@ triggers:
     at: !input time
 
 conditions:
-  # The team plays today, later than now.
+  # The team plays today, later than now: the game on the sensor, or, while it
+  # still shows the last result, the next one.
   - condition: template
     value_template: >-
-      {% set t = state_attr(game, 'date') | as_datetime(none) %}
-      {{ states(game) == 'PRE' and t is not none
-         and as_local(t).date() == now().date() and as_local(t) > now() }}
+      {% set a = states[game].attributes if states[game] is not none else {} %}
+      {% set d = a.date if states(game) == 'PRE' else (a.next_game or {}).get('date') %}
+      {% set t = d | as_datetime(none) %}
+      {{ t is not none and as_local(t).date() == now().date() and as_local(t) > now() }}
 
 actions:
   - variables:
       a: "{{ states[game].attributes }}"
-      # "1st, 11-3": each club's place and record, as the standings give them.
+      pre: "{{ states(game) == 'PRE' }}"
+      n: "{{ a.next_game or {} }}"
+      opponent: "{{ a.opponent_name if pre else n.opponent_name }}"
+      home: "{{ (a.team_homeaway if pre else n.homeaway) == 'home' }}"
+      tip: "{{ a.date if pre else n.date }}"
+      venue: "{{ (a.venue if pre else n.venue) or '' }}"
+      # "1st, 11-3": each club's place and record, as the standings give them
+      # (the next game's opponent's isn't on the sensor yet).
       team_place: >-
         {% set p = a.team_position %}{% if p %}{{ p }}{{ 'th' if p % 100 in [11, 12, 13] else {1: 'st', 2: 'nd', 3: 'rd'}.get(p % 10, 'th') }}{% endif %}{{ ', ' if p and a.team_record }}{{ a.team_record or '' }}
       opponent_place: >-
-        {% set p = a.opponent_position %}{% if p %}{{ p }}{{ 'th' if p % 100 in [11, 12, 13] else {1: 'st', 2: 'nd', 3: 'rd'}.get(p % 10, 'th') }}{% endif %}{{ ', ' if p and a.opponent_record }}{{ a.opponent_record or '' }}
+        {% if pre %}{% set p = a.opponent_position %}{% if p %}{{ p }}{{ 'th' if p % 100 in [11, 12, 13] else {1: 'st', 2: 'nd', 3: 'rd'}.get(p % 10, 'th') }}{% endif %}{{ ', ' if p and a.opponent_record }}{{ a.opponent_record or '' }}{% endif %}
   - domain: mobile_app
     type: notify
     device_id: !input phone
-    title: "Game day: {{ a.event_name }}"
+    title: "Game day: {{ (opponent ~ ' @ ' ~ a.team_name) if home else (a.team_name ~ ' @ ' ~ opponent) }}"
     message: >-
       {{ a.team_name }}{{ ' (' ~ team_place ~ ')' if team_place else '' }}
-      {{ 'vs' if a.team_homeaway == 'home' else '@' }}
-      {{ a.opponent_name }}{{ ' (' ~ opponent_place ~ ')' if opponent_place else '' }}
-      at {{ as_timestamp(a.date) | timestamp_custom('%H:%M') }}{{ ', ' ~ (a.venue | title) if a.venue else '' }}
+      {{ 'vs' if home else '@' }}
+      {{ opponent }}{{ ' (' ~ opponent_place ~ ')' if opponent_place else '' }}
+      at {{ as_timestamp(tip) | timestamp_custom('%H:%M') }}{{ ', ' ~ (venue | title) if venue else '' }}

@@ -320,8 +320,8 @@ test("final: without the full box score (older integration), the top performers 
 
 test("final: the Game tab opens on Stats, the two teams side by side", async () => {
   const el = await game("final");
-  assert.deepEqual($$(el, ".seg.game-views button").map(text), ["Stats", "Box score", "Plays", "Flow"]);
-  assert.equal(text($(el, '.seg.game-views button[aria-selected="true"]')), "Stats");
+  assert.deepEqual($$(el, ".seg.game-views button").map(text), ["Team stats", "Box score", "Plays", "Flow"]);
+  assert.equal(text($(el, '.seg.game-views button[aria-selected="true"]')), "Team stats");
   // Shooting: made/attempted and a ring with the percentage (field goals are 2P + 3P).
   const fg = $(el, '.ms-shot[aria-label^="Field goals"]')!;
   assert.match(fg.getAttribute("aria-label")!, /^Field goals: 38\/70, 54%/);
@@ -343,7 +343,7 @@ test("a 0-0 row has an empty bar, and halves round up (5/8 is 63%)", async () =>
     opponent: { fg2: "4/8", blocks: 0, fouls: 3 },
   };
   const el = await mount({}, makeHass("live", { game: g }));
-  assert.match(text($(el, '.ms-shot[aria-label^="2 pointers"]')), /^5\/8 63%/);
+  assert.match(text($(el, '.ms-shot[aria-label^="2-pointers"]')), /^5\/8 63%/);
   assert.ok($(el, '.ms-row[aria-label^="Blocks"] .ms-bar.empty'));
 });
 
@@ -828,11 +828,11 @@ test("round: arrows step through rounds; fixtures show tip-off times", async () 
   }
   assert.match(text($(el, ".head")), /Round 13/);
   assert.equal(prev.disabled, true);
-  // Away from the team's round, the title takes you back to it.
-  ($(el, "button.round-title") as HTMLElement).click();
+  // Away from the team's round, a line under the header takes you back to it.
+  ($(el, "button.round-back") as HTMLElement).click();
   await el.updateComplete;
   assert.match(text($(el, ".head")), /^Round 14 · results/);
-  assert.equal($(el, "button.round-title"), null);
+  assert.equal($(el, "button.round-back"), null);
 });
 
 test("round: the whole season, opening on the integration's current round", async () => {
@@ -1980,13 +1980,15 @@ test("stats · form: each part in a box like the Team tab", async () => {
   assert.equal(text($$(el, ".sbox")[0].querySelector(".sbox-h")), "Form");
 });
 
-test("round: away from the team's round, the title still takes you back but looks the same", async () => {
+test("round: away from the team's round, a full-width line takes you back", async () => {
   const el = await mount({ view: "round" }, makeHass("final"));
+  assert.equal($(el, ".round-back"), null);
   ($$(el, ".nav")[1] as HTMLElement).click();
   await el.updateComplete;
-  const back = $(el, "button.round-title")!;
-  assert.ok(back);
-  assert.equal(back.getAttribute("title"), "Back to round 14");
+  const back = $(el, "button.round-back")!;
+  assert.equal(text(back), "Back to round 14");
+  // The title is plain text, the same on every round.
+  assert.equal($(el, "button.round-title"), null);
 });
 
 test("stats · team: the Value and # headers sit over their columns", async () => {

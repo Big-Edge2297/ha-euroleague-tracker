@@ -22,28 +22,30 @@ Follow your **EuroLeague** or **EuroCup** basketball team in Home Assistant: liv
 ## Features
 
 - **Game sensor**, compatible with [ha-teamtracker](https://github.com/vasqued2/ha-teamtracker): state `PRE`, `IN`, `POST` or `NOT_FOUND`, plus the attributes teamtracker uses. [ha-teamtracker-card](https://github.com/vasqued2/ha-teamtracker-card) works with it unchanged.
-- **Live games**: score, quarter and clock (the card counts the clock down between updates while it runs), a badge for timeouts, coach's challenges and breaks between quarters, quarter-by-quarter scores, then a switch between **Stats** (the two teams side by side: shooting with percentages, rebounds, assists, steals, blocks, turnovers, fouls, timeouts, bench points, biggest run and lead), the **Box score**, the **Plays** with the current scoring run, and the **Flow** (score-flow chart, timeouts left, team fouls this quarter and who is in the bonus). The card pulses when your team scores and throws confetti when they win.
+- **Live games**: score, quarter and clock (the card counts the clock down between updates while it runs), a badge for timeouts, coach's challenges and breaks between quarters, quarter-by-quarter scores, then a switch between **Team stats** (the two teams side by side: shooting with percentages, rebounds, assists, steals, blocks, turnovers, fouls, timeouts, bench points, biggest run and lead), the **Box score**, the **Plays** with the current scoring run, and the **Flow** (score-flow chart, timeouts left, team fouls this quarter and who is in the bonus). The card pulses when your team scores and throws confetti when they win.
 - **Box score**: every player of both clubs, live and after the game: points, rebounds, assists and PIR, with minutes, shooting, steals, turnovers, blocks and fouls under each. Tap one of your players to open his page.
-- **Final result**: the same switch (Stats, Box score, Plays, Flow with the game's shot chart), the coaches and the referees.
+- **Final result**: the same switch (Team stats, Box score, Plays, Flow with the game's shot chart), the coaches and the referees.
 - **Next game**: tip-off in your time zone, a countdown in calendar days ("tomorrow", "in 5 days", then hours and minutes on the day), both teams' league position, last 5, home/away record, last 10, point difference and the last meetings between the two teams.
 - **Standings**: the full table, with your team's position as the sensor state and the playoff and play-in lines. The standings sensor also has the playoff race for automations: how many games clear of (or behind) each line, and when a place is clinched or out of reach.
 - **Play-in, playoffs and Final Four**: proper round names ("Playoffs · Game 3"), the best-of-five series score, seeds, and the Final Four's neutral venue. Once the regular season ends, the Standings view becomes a bracket.
 - **Calendar**: every game of the season in Home Assistant's calendar, with the results added as they come in.
-- **Round scoreboard**: every game of the round, with arrows through the whole season; tap the round's title to come back to your team's round. Your team's round and the one before show the round's top PIR, from each game's box score.
-- **Season stats**: 33 figures in five boxes (Summary, Offence, Rebounds, Defence, Other), each with its rank among all clubs, straight from the EuroLeague's three team tables (traditional, advanced and opponents). A Form tab: streak, last 5 and 10, home and away records, every game's margin (10 at a time, away games outlined) and the team's position after each round. The season's shooting by court zone. A Vs tab that puts your team side by side with any club in the same five boxes, with your head to head.
-- **Roster**: the Players tab lists the whole squad best-first by PIR (top 8, then "Show all"), with number, position, country, height, games, minutes and points, rebounds, assists and PIR per game (tap a column to sort), their league-leader ranks, mid-season signings tagged NEW, and the coaching staff. Tap a player for his page: his season in the same five boxes as the Team tab, each figure ranked among every player in the EuroLeague's player tables.
+- **Round scoreboard**: every game of the round, with arrows through the whole season and a **Back to round …** line to come back to your team's round. Your team's round and the one before show the round's top PIR, from each game's box score.
+- **Season stats**: 33 figures in five boxes (Summary, Offence, Rebounds, Defence, Other), each with its rank among all clubs, straight from EuroLeague's three team tables (traditional, advanced and opponents). A Form tab: streak, last 5 and 10, home and away records, every game's margin (10 at a time, away games outlined) and the team's position after each round. The season's shooting by court zone. A Vs tab that puts your team side by side with any club in the same five boxes, with your head to head.
+- **Roster**: the Players tab lists the whole squad best-first by PIR (top 8, then "Show all"), with number, position, country, height, games, minutes and points, rebounds, assists and PIR per game (tap a column to sort), their league-leader ranks, mid-season signings tagged NEW, and the coaching staff. Tap a player for his page: his season in the same five boxes as the Team tab, each figure ranked among every player in EuroLeague's player tables.
 - **League leaders**: the top five in points, rebounds, assists and PIR, with your players marked (when "Fetch league leaders" is on).
 - **Follow players**: pick players in the options; each gets a sensor with their points in the latest game (live during it) and their season, and an event entity for their baskets and 20- and 30-point games, double- and triple-doubles.
-- **An event for every basket**: *Team scored* and *Opponent scored* fire once per free throw, two- or three-pointer, with the player and the score, ready to flash your lights. A delay option lines them up with a TV stream that runs behind.
+- **An event for every basket**: *Team scored* and *Opponent scored* fire once per free throw, two- or three-pointer, with the player and the score, ready to flash your lights.
 - **Game events** for tip-off, quarter ends, lead changes, scoring runs, close games, overtime, player milestones and the final buzzer.
 - **Entities for everything you'd automate on**: next game (a timestamp), game status, live on/off, both scores, the opponent, plus last result, record, streak, point difference and games behind the playoffs.
 - **Bundled cards**: the full card with four themes (follow Home Assistant, dark, light, team colours) and a visual editor, and a compact one-line card for sections dashboards.
 - **Blueprints** you can import in one click: flash the lights when your team scores, a final-score notification, a tip-off reminder, a game-day reminder with both clubs' places and spoken announcements on a speaker.
 - **Tile card features**: the live score or result, and the next game, as small rows under a Home Assistant tile card.
-- **Adaptive polling**: every 15 minutes between games, every minute before tip-off, every 15 seconds during a game (adjustable). During a game only the score, clock and plays are read at that pace (from both the Header and the play-by-play, taking whichever is further on: the Header can lag a minute); the box score and team comparison every 30 seconds, shots and score flow every minute. A game EuroLeague's feeds keep "live" after the buzzer is shown as final once the plays end it, or after 3 quiet minutes at 0:01 or less. After errors it waits longer between tries, up to 15 minutes, and respects EuroLeague's rate limits.
+- **Adaptive polling**: every 15 minutes between games, every 5 minutes on game day and after a game, every minute in the last hour before tip-off and every 15 seconds during a game (adjustable). During a game the score, clock and plays are read at that pace, the box score and team comparison every 30 seconds, shots and score flow every minute. A game EuroLeague's feeds keep "live" after the buzzer is shown as final once the plays end it, or after 3 quiet minutes at 0:01 or less. After an error it waits longer each time, up to 15 minutes, but never more than 30 seconds during a game or 2 minutes in the hour before tip-off, unless EuroLeague asks it to wait.
 - Follow several teams, in EuroLeague and EuroCup, by adding the integration once per team, and show up to three of them in one card.
 
 ## Installation
+
+Needs Home Assistant 2025.1 or newer. Versions before 2026.11 have no Marketplace: install through HACS or use the [manual install](#manual).
 
 ### Marketplace (recommended)
 
@@ -88,10 +90,10 @@ Open the integration and click **Configure**:
 | Option | Default | What it does |
 |---|---|---|
 | Update interval during live games | 15 s | How often the score and clock refresh while a game is on (5–120 s). Each refresh is two requests; the heavier feeds keep their own 30–60 s pace. |
-| Keep showing the final result for | 24 h | How long the game sensor stays on `POST` before switching to the next game. |
-| Delay live events by | 0 s | Holds baskets, lead changes and other live events back, so lights and notifications match a TV or stream that runs behind the live data. Usually 20–60 s. |
+| Keep showing the final result for | 24 h | How long the game sensor stays on `POST` before switching to the next game (1–96 h). The next game takes over anyway in the last 6 hours before it. |
+| Delay live events by | 0 s | Holds baskets, lead changes and other live events back, so lights and notifications match a TV or stream that runs behind the live data. Usually 20–60 s (0–180 s). |
 | Fetch league leaders | on | League leader rankings (a larger download, refreshed twice a day). |
-| Players to follow | none | Pick players from the roster; each gets a sensor and an event entity (see below). A player who leaves the club keeps their entities, marked `on_roster: false`. Taking a player out of the list removes both entities. |
+| Players to follow | none | Pick players from the roster; each gets a sensor and an event entity (see below). The field appears once the roster has loaded; if it's missing, try again in a few minutes. A player who leaves the club keeps their entities, marked `on_roster: false`, and is listed by name as "(left the club)". Taking a player out of the list removes both entities. |
 
 ## Entities
 
@@ -108,49 +110,22 @@ Each team adds a device. For Olympiacos in the EuroLeague (entity ids start with
 | `sensor.…_next_game` | 4 Dec, 21:15 | A timestamp: use it in time triggers |
 | `sensor.…_team_score`, `sensor.…_opponent_score` | 63, 58 | During and after a game |
 | `sensor.…_opponent` | ASVEL | With the opponent's crest on a light disc as its picture, so dark crests show on any theme |
-| `calendar.…_schedule` | on during a game | Every game of the season; results in the description (installed before v0.4.2: `calendar.…_games`) |
+| `calendar.…_schedule` | on during a game | Every game of the season; results in the description (older installs: `calendar.…_games`) |
 | `sensor.…_standings_position` | 1 | The full table, the playoff race, the round scoreboard and, in the postseason, the bracket |
 | `sensor.…_season_stats` | 90.4 pts/game | Per-game averages, league ranks, attack and defence, form, shot zones, league leader ranks, every club's figures and the roster |
-| `sensor.…_sasha_vezenkov` | 21 pts | One per followed player: points in the latest game (live during it), with `game` (that game's line), `season` (averages), number, position and headshot |
+| `sensor.…_sasha_vezenkov` | 21 pts | One per followed player: points in the latest game (live during it), with `game` (that game's line), `season` (averages), number, position and headshot (served through Home Assistant) |
 | `event.…_sasha_vezenkov_events` | `three_pointer` | One per followed player: `free_throw`, `two_pointer`, `three_pointer`, `20_points`, `30_points`, `double_double`, `triple_double` |
 | `sensor.…_last_result` | W 104-79 vs HTA | |
 | `sensor.…_record` | 11-3 | |
 | `sensor.…_streak` * | W4 | |
 | `sensor.…_point_difference` * | +116 | |
-| `sensor.…_games_behind_playoffs` * | 0 | Games behind 6th; `games_behind_play_in` (10th) as an attribute |
+| `sensor.…_games_behind_playoffs` * | 0 | Games behind the playoff line (6th; 4th in a EuroCup group); `games_behind_play_in` (10th, EuroLeague only) as an attribute |
 
-\* Disabled at first, to keep your entity list short: enable them from the integration's entity list. (Record and Last result are on from v0.4.2 for new installs; on an earlier install, enable them the same way.)
+\* Disabled at first, to keep your entity list short: enable them from the integration's entity list.
 
-<details>
-<summary>All game sensor attributes</summary>
+Entity ids use the club's full name from EuroLeague, sponsor included (`sensor.panathinaikos_aktor_athens_euroleague_game`); the card's editor picks them for you.
 
-**teamtracker-compatible:** `sport`, `league`, `event_name`, `date`, `kickoff_in` ("in 3 hours", "tomorrow", "in 5 days": days are calendar days in your Home Assistant time zone), `venue`, `location`, `team_abbr`, `team_id`, `team_name`, `team_record`, `team_homeaway`, `team_logo`, `team_colors`, `team_score`, `team_winner`, `team_timeouts`, the same `opponent_*` set, `quarter`, `clock`, `last_play`, `last_update`, `api_message`.
-
-**Live clock, timeouts and breaks:** `clock_running` (the clock moved since the last read), `clock_at` (when the clock was read), and `timeout` (`{side, tv, challenge}` while a timeout or a coach's challenge is on: `side` is `team` or `opponent`, empty for a TV timeout; `challenge` is true for a coach's challenge). Reviews the referees start themselves aren't in EuroLeague's feed. `period_break` (`{after}` between periods: `after` is the quarter just ended, 5 for overtime) is set from the play-by-play's End Period play until the next period starts. EuroLeague's feed has no running or timeout flag, so these are worked out from successive reads: a timeout is a team's timeout count going up, or the latest play being one, and it ends when the clock moves again.
-
-**EuroLeague extras:** `competition`, `season`, `round`, `round_name`, `phase`, `game_code`, `team_position`, `opponent_position`, `team_form`, `opponent_form` (last 5, oldest first), `team_fouls`, `opponent_fouls`, `attendance`, `capacity`, `quarter_scores`, `top_players`, `box_score` (every player of both clubs: number, name, starter, minutes or none if he didn't play, points, 2P/3P/FT made and attempted, rebounds, assists, steals, turnovers, blocks, fouls and PIR), `game_stats` (per side: field goals, 2P, 3P and FT made/attempted with percentages, rebounds total, offensive and defensive, assists, steals, blocks, turnovers, fouls, PIR, and during and after a game timeouts used, bench points, biggest run and biggest lead), `play_by_play`, `shots`, `score_flow` (the score after every minute, with the biggest leads), `head_to_head` (the last five meetings with this opponent, from this season and the two before), `phase_code` (`RS`, `PI`, `PO` or `FF`), `series` (the best-of-five score, game number and every game of the series), `team_seed`, `opponent_seed`, `neutral_site`, `coach`, `previous_game`, `next_game`, `team_color`.
-
-**Live details (v0.5.0):** `timeouts_left` and `quarter_fouls` (each `{team, opponent}`; fouls count for the current quarter, and overtime carries on from the 4th), `bonus` (`team`, `opponent`, `both` or empty: the side that shoots free throws from the opponent's 5th foul), `run` (`{side, points}` from 5-0), `coaches` (`{team, opponent}`) and `referees`. Timeouts, fouls, bonus and run are only filled in during a game; `team_fouls` and `opponent_fouls` stay the game totals.
-
-**Season stats sensor:** `per_game`, `league_ranks` (value, rank, league worst, best and average for points, rebounds, assists, steals, turnovers, blocks, PIR, 2P%, 3P%, FT%, free throws attempted, fouls committed and fouls drawn), `attack_defence` (points scored and allowed per game, with ranks and the league average), `form` (every game's margin), `shot_zones` (made and attempted at the rim, in the paint, mid-range, corner threes and above-the-break threes), `team_leader_ranks`, `league_leaders`, `league_table` (every club's figures from the API's traditional, advanced and opponents tables, their colours, and which figures are better lower, for the Stats boxes and the Vs tab), `position_history` (the team's place and record after each round, from that round's table), `head_to_head` (the last five meetings with every club, by club code), `roster` (players with `code`, `name`, `number`, `position`, `country`, `height`, `headshot`, `joined` for mid-season signings, `followed`, season `stats` and `season`, his figures from the API's traditional and advanced player tables as `[value, rank]`; `head_coach`; `assistants`; `pool`, how many players the ranks are out of).
-
-**Standings sensor:** `table`; `scoreboard`: every game of the season by round, with the clubs' crests, `current` (the round the card opens on) and `top_pir` on the team's round and the one before (the round's best PIR line, with how many finished games it covers); `playoff_race`: for the playoff (6th) and play-in (10th) lines, whether the team is inside, how many games clear or behind, the rival on the other side of the line and `clinched` / `eliminated` once it is certain; `bracket`: the play-in, the four playoff series and the Final Four, from the moment they are on the schedule.
-
-The bulky attributes (`play_by_play`, `top_players`, `box_score`, `game_stats`, `quarter_scores`, `shots`, `score_flow`, `head_to_head`, `series`, the standings `table`, `scoreboard`, `playoff_race` and `bracket`, the season stats lists, the league table, the position history, every club's head to head and the roster) are left out of the recorder so they don't fill your database.
-
-</details>
-
-<details>
-<summary>Where the season stats come from</summary>
-
-- **The Stats boxes** show the EuroLeague's own figures from its three team tables (traditional, advanced and opponents), as the API gives them. The card only ranks them among all clubs; the Vs tab ranks both clubs from the same figures. Rank 1 is the best; for points allowed, opponents' shooting, turnovers, turnover ratio, fouls committed and blocks against that means the lowest. A figure a table doesn't have (the EuroCup has fewer) is left out.
-- **Position by round** is the team's place in the EuroLeague's table after each round. Each finished round is read once, ten a minute on the first start; a round the API can't give after three tries is left out.
-- **The round's top PIR** is the best PIR line in each finished game's box score, for your team's round and the one before. Each game is read once.
-- **`attack_defence`** (points scored and allowed per game, kept for scripts) is worked out from every game played this season, so overtime counts.
-- **Clinched and eliminated** are worked out from wins alone, counting every tie against your team, so they never appear too early.
-- **Shot zones** add up the shot locations from each of your team's finished games. Each game is read once, ten at a time a minute apart, and saved, so after the first start the zones are complete within a few minutes and a restart doesn't read them again. While they fill in, the card says how many games are in so far ("10 of 14 games"). They are not read during a live game. A game with no shot data (a forfeit, say) is left out after three tries.
-
-</details>
+Every attribute of the game, standings and stats sensors, and where the season figures come from, is in [docs/attributes.md](docs/attributes.md).
 
 ## The card
 
@@ -161,7 +136,7 @@ type: custom:euroleague-tracker-card
 entity: sensor.olympiacos_piraeus_euroleague_game
 ```
 
-During and after a game, the Game tab keeps the score, clock and quarters at the top and adds a switch under them: **Stats** (opens first), **Box score**, **Plays** and **Flow**. Everything in Stats comes straight from EuroLeague's box score and live comparison feed; percentages are made ÷ attempted and field goals are 2P + 3P. The better side of each row is bold and in full colour (fewer is better for turnovers, fouls and timeouts).
+During and after a game, the Game tab keeps the score, clock and quarters at the top and adds a switch under them: **Team stats** (opens first), **Box score**, **Plays** and **Flow**. Everything in Team stats comes straight from EuroLeague's box score and live comparison feed; percentages are made ÷ attempted and field goals are 2P + 3P. The better side of each row is bold and in full colour (fewer is better for turnovers, fouls and timeouts).
 
 | Option | Default | Description |
 |---|---|---|
@@ -169,8 +144,8 @@ During and after a game, the Game tab keeps the score, clock and quarters at the
 | `second_entity`, `third_entity` | none | Up to two more teams you follow (their game sensors). See [Several teams](#several-teams-in-one-card). |
 | `view` | `tabs` | `tabs` (Game, Standings, Stats, Round), or just one of `game`, `standings`, `stats`, `round`. |
 | `theme` | `auto` | `auto` follows your Home Assistant theme; also `dark`, `light`, `team`. A club colour that would be hard to see on the card (black or dark navy on a dark theme, yellow or white on a light one) is lightened or darkened to stay visible. |
-| `team_color` | club colour | Any hex colour, used for accents and for the `team` theme background. |
-| `play_by_play_rows` | `4` | Plays shown in the Plays view (0 hides the view). |
+| `team_color` | club colour | A hex colour with the `#`, e.g. `#007A33`, used for accents and for the `team` theme background. Anything else is ignored and the club's colour is used. |
+| `play_by_play_rows` | `4` | Plays shown in the Plays view (0 hides Plays). |
 | `standings_rows` | all | Show fewer rows, centred on your team. |
 | `show_shot_chart` | `true` | The game's shot chart, in the Flow view of a finished game. |
 | `show_round_tab` | `true` | The Round tab with the round's scoreboard, with live scores and clocks while games are on. |
@@ -185,7 +160,7 @@ Follow each team first (add the integration once per team), then pick up to two 
 type: custom:euroleague-tracker-card
 entity: sensor.olympiacos_piraeus_euroleague_game
 second_entity: sensor.real_madrid_euroleague_game
-third_entity: sensor.panathinaikos_euroleague_game
+third_entity: sensor.panathinaikos_aktor_athens_euroleague_game
 ```
 
 A chip for each team sits above the tabs, with the live score or the next tip-off. The card always opens on your main team (the chips show if another is live); tap a chip to switch, and the Standings, Stats and Round tabs follow. Three is the most that fits across a phone; with three on a narrow screen, the tip-off time gets its own line in each chip. The compact card takes the same options and shows one row per team, live games first.
@@ -199,7 +174,7 @@ type: custom:euroleague-tracker-compact-card
 entity: sensor.olympiacos_piraeus_euroleague_game
 ```
 
-It takes `entity`, `theme` and `team_color`.
+It takes `entity`, `second_entity`, `third_entity`, `theme` and `team_color`.
 
 ### Tile card features
 
@@ -215,24 +190,33 @@ features:
 
 ### Themes
 
+Four themes: follow Home Assistant (`auto`), `dark`, `light` and `team` colours.
+
+![The card during a live game, with the Game, Standings, Stats and Round tabs](docs/images/tabs-dark.png)
+
+<details>
+<summary>Every view in the three fixed themes</summary>
+
 | | Dark | Light | Team colours |
 |---|---|---|---|
-| Next game | ![](docs/images/next-game-dark.png) | ![](docs/images/next-game-light.png) | ![](docs/images/next-game-team.png) |
-| Live | ![](docs/images/live-dark.png) | ![](docs/images/live-light.png) | ![](docs/images/live-team.png) |
-| Final | ![](docs/images/final-dark.png) | ![](docs/images/final-light.png) | ![](docs/images/final-team.png) |
-| Standings | ![](docs/images/standings-dark.png) | ![](docs/images/standings-light.png) | ![](docs/images/standings-team.png) |
-| Stats · Team | ![](docs/images/stats-dark.png) | ![](docs/images/stats-light.png) | ![](docs/images/stats-team.png) |
-| Stats · Form | ![](docs/images/stats-form-dark.png) | ![](docs/images/stats-form-light.png) | ![](docs/images/stats-form-team.png) |
-| Stats · Players | ![](docs/images/stats-players-dark.png) | ![](docs/images/stats-players-light.png) | ![](docs/images/stats-players-team.png) |
-| Stats · Vs | ![](docs/images/stats-vs-dark.png) | ![](docs/images/stats-vs-light.png) | ![](docs/images/stats-vs-team.png) |
-| Stats · Shots | ![](docs/images/stats-shots-dark.png) | ![](docs/images/stats-shots-light.png) | ![](docs/images/stats-shots-team.png) |
-| Round | ![](docs/images/round-dark.png) | ![](docs/images/round-light.png) | ![](docs/images/round-team.png) |
-| Playoff game | ![](docs/images/playoff-game-dark.png) | ![](docs/images/playoff-game-light.png) | ![](docs/images/playoff-game-team.png) |
-| Final Four | ![](docs/images/final-four-dark.png) | ![](docs/images/final-four-light.png) | ![](docs/images/final-four-team.png) |
-| Bracket | ![](docs/images/bracket-dark.png) | ![](docs/images/bracket-light.png) | ![](docs/images/bracket-team.png) |
-| Compact | ![](docs/images/compact-dark.png) | ![](docs/images/compact-light.png) | ![](docs/images/compact-team.png) |
-| Several teams | ![](docs/images/teams-dark.png) | ![](docs/images/teams-light.png) | ![](docs/images/teams-team.png) |
-| Compact, several teams | ![](docs/images/compact-teams-dark.png) | ![](docs/images/compact-teams-light.png) | ![](docs/images/compact-teams-team.png) |
+| Next game | ![Next game, dark theme](docs/images/next-game-dark.png) | ![Next game, light theme](docs/images/next-game-light.png) | ![Next game, team colours](docs/images/next-game-team.png) |
+| Live | ![Live, dark theme](docs/images/live-dark.png) | ![Live, light theme](docs/images/live-light.png) | ![Live, team colours](docs/images/live-team.png) |
+| Final | ![Final, dark theme](docs/images/final-dark.png) | ![Final, light theme](docs/images/final-light.png) | ![Final, team colours](docs/images/final-team.png) |
+| Standings | ![Standings, dark theme](docs/images/standings-dark.png) | ![Standings, light theme](docs/images/standings-light.png) | ![Standings, team colours](docs/images/standings-team.png) |
+| Stats · Team | ![Stats, dark theme](docs/images/stats-dark.png) | ![Stats, light theme](docs/images/stats-light.png) | ![Stats, team colours](docs/images/stats-team.png) |
+| Stats · Form | ![Stats form, dark theme](docs/images/stats-form-dark.png) | ![Stats form, light theme](docs/images/stats-form-light.png) | ![Stats form, team colours](docs/images/stats-form-team.png) |
+| Stats · Players | ![Stats players, dark theme](docs/images/stats-players-dark.png) | ![Stats players, light theme](docs/images/stats-players-light.png) | ![Stats players, team colours](docs/images/stats-players-team.png) |
+| Stats · Vs | ![Stats vs, dark theme](docs/images/stats-vs-dark.png) | ![Stats vs, light theme](docs/images/stats-vs-light.png) | ![Stats vs, team colours](docs/images/stats-vs-team.png) |
+| Stats · Shots | ![Stats shots, dark theme](docs/images/stats-shots-dark.png) | ![Stats shots, light theme](docs/images/stats-shots-light.png) | ![Stats shots, team colours](docs/images/stats-shots-team.png) |
+| Round | ![Round, dark theme](docs/images/round-dark.png) | ![Round, light theme](docs/images/round-light.png) | ![Round, team colours](docs/images/round-team.png) |
+| Playoff game | ![Playoff game, dark theme](docs/images/playoff-game-dark.png) | ![Playoff game, light theme](docs/images/playoff-game-light.png) | ![Playoff game, team colours](docs/images/playoff-game-team.png) |
+| Final Four | ![Final four, dark theme](docs/images/final-four-dark.png) | ![Final four, light theme](docs/images/final-four-light.png) | ![Final four, team colours](docs/images/final-four-team.png) |
+| Bracket | ![Bracket, dark theme](docs/images/bracket-dark.png) | ![Bracket, light theme](docs/images/bracket-light.png) | ![Bracket, team colours](docs/images/bracket-team.png) |
+| Compact | ![Compact, dark theme](docs/images/compact-dark.png) | ![Compact, light theme](docs/images/compact-light.png) | ![Compact, team colours](docs/images/compact-team.png) |
+| Several teams | ![Teams, dark theme](docs/images/teams-dark.png) | ![Teams, light theme](docs/images/teams-light.png) | ![Teams, team colours](docs/images/teams-team.png) |
+| Compact, several teams | ![Compact teams, dark theme](docs/images/compact-teams-dark.png) | ![Compact teams, light theme](docs/images/compact-teams-light.png) | ![Compact teams, team colours](docs/images/compact-teams-team.png) |
+
+</details>
 
 The playoff screenshots use the real 2025-26 postseason. These screenshots are generated automatically from real EuroLeague data every time the card changes (see [Development](#development)).
 
@@ -252,7 +236,7 @@ Import one, pick your entities and you're done:
 
 ### By hand
 
-The event entities are the easiest trigger: pick *Olympiacos scored* in the automation editor and, if you like, a shot type. Each basket fires on its own, even when several land between two updates. With **Delay live events by** set, they fire that many seconds later, in step with your TV.
+The event entities are the easiest trigger: pick your team's *Team scored* entity (e.g. *Olympiacos Piraeus (EuroLeague) Team scored*) in the automation editor and, if you like, a shot type. Each basket fires on its own, even when several land between two updates.
 
 <details>
 <summary>Flash the lights when your team scores (threes only)</summary>
@@ -289,15 +273,17 @@ alias: EuroLeague final score
 triggers:
   - trigger: state
     entity_id: event.olympiacos_piraeus_euroleague_game_events
-    attribute: event_type
-    to: game_final
+    not_from: unavailable
+conditions:
+  - condition: template
+    value_template: "{{ trigger.to_state.attributes.event_type == 'game_final' }}"
 actions:
+  - variables:
+      a: "{{ trigger.to_state.attributes }}"
   - action: notify.mobile_app_my_phone
     data:
-      title: "{{ 'Win!' if trigger.to_state.attributes.won else 'Loss' }}"
-      message: >
-        {{ trigger.to_state.attributes.team }} {{ trigger.to_state.attributes.team_score }} –
-        {{ trigger.to_state.attributes.opponent_score }} {{ trigger.to_state.attributes.opponent }}
+      title: "{{ 'Win!' if a.won else 'Loss' }}"
+      message: "{{ a.team_name }} {{ a.team_score }} – {{ a.opponent_score }} {{ a.opponent_name }}"
 ```
 
 </details>
@@ -328,16 +314,16 @@ actions:
 |---|---|---|
 | `game_started` | Tip-off | |
 | `quarter_end` | End of each quarter | `quarter` |
-| `lead_change` | The lead changes hands | |
+| `lead_change` | The lead changes hands | `leader` (`team` or `opponent`) |
 | `scoring_run` | A run reaches 8, 10, 12, 15 or 20 unanswered points | `side` (`team` or `opponent`), `points`, `started_at` |
 | `close_game` | Within 5 points in the last two minutes of the 4th quarter or overtime (once per period) | `margin` |
 | `overtime` | Each overtime starts | `overtime` (1, 2, …) |
-| `milestone` | One of your players reaches 20 or 30 points, a double-double or a triple-double | `player`, `kind` (`20_points`, `30_points`, `double_double`, `triple_double`), `points`, `rebounds`, `assists`, `steals`, `blocks` |
+| `milestone` | One of your players reaches 20 or 30 points, a double-double or a triple-double | `player`, `player_code`, `kind` (`20_points`, `30_points`, `double_double`, `triple_double`), `points`, `rebounds`, `assists`, `steals`, `blocks` |
 | `game_final` | The final buzzer, after the last baskets, runs and milestones | `won` |
 
 Every event also has `team`, `opponent`, `team_name`, `opponent_name`, `team_score`, `opponent_score`, `quarter`, `clock` and `game_code`.
 
-Every moment is also sent as an `euroleague_tracker_event` on the event bus, with a `type` of any of the above, `team_scored` or `opponent_scored`, and the same data as the entities (`points`, `shot` and `player` on baskets).
+Every moment is also sent as a `euroleague_tracker_event` on the event bus, with a `type` of any of the above, `team_scored` or `opponent_scored`, the same data as the entities (`points`, `shot`, `player` and `player_code` on baskets) and `entry_id`, which tells your teams apart.
 
 ### Actions
 
@@ -345,7 +331,7 @@ Three actions return the team's data, for scripts and automations. Pick the team
 
 | Action | Returns |
 |---|---|
-| `euroleague_tracker.get_schedule` | The team's games: `which: upcoming` (default), `played` (newest first) or `all`, and an optional `limit`. Each game has `date`, `round`, `label`, `homeaway`, `opponent_abbr`, `opponent_name`, `venue`, `played` and, once played, `team_score`, `opponent_score` and `won`. |
+| `euroleague_tracker.get_schedule` | The team's games: `which: upcoming` (default: games not yet started), `played` (newest first) or `all`, and an optional `limit`. Each game has `date`, `round`, `label`, `homeaway`, `opponent_abbr`, `opponent_name`, `venue`, `played` and, once played, `team_score`, `opponent_score` and `won`. |
 | `euroleague_tracker.get_standings` | `position`, `round`, the full `table` and the `playoff_race`. |
 | `euroleague_tracker.get_game` | The current or next game: `state`, both teams, score, quarter and clock, `top_players` and, during a game, timeouts, fouls, bonus and run. |
 
@@ -360,7 +346,7 @@ actions:
     response_variable: schedule
   - if: "{{ schedule.games | count > 0 }}"
     then:
-      - action: notify.mobile_app_phone
+      - action: notify.mobile_app_my_phone
         data:
           message: >-
             {% set g = schedule.games[0] %}
@@ -379,7 +365,7 @@ It comes from EuroLeague's public API, the same one its website uses. There's no
 EuroLeague leaves overtime points out of the standings (points for, against and difference). The standings sensor shows the official standings values; the stats sensor shows real points scored.
 
 **The logos don't show.**
-They load from EuroLeague's image servers in your browser (the card shows images from those servers only). If a network blocks them, the card shows the team code instead.
+Club crests load from EuroLeague's image servers in your browser (the card shows images from those servers only). If a network blocks them, the card shows the team code instead. Player headshots go through Home Assistant, so your browser never asks EuroLeague for them.
 
 **Why don't I see the integration's icon?**
 Home Assistant shows icons that ship with a custom integration from version 2026.3. On older versions you'll see a placeholder; everything else works.
@@ -406,16 +392,12 @@ entity: sensor.your_game_sensor   # the Game sensor of your team
 
 Keep the card in the code editor afterwards; switching back to the visual editor can clear the entity.
 
-### Known limitations
-
-- The data comes from EuroLeague's unofficial public API, which could change without notice.
-- Live updates follow the API, which runs a few seconds to a minute behind the arena; use **Delay live events by** to line events up with a TV stream that runs behind further.
-- Season shot zones are read game by game after the first start and aren't updated during a live game.
-
 ### Troubleshooting
 
-- **The card says "No game" or the sensors are unavailable:** open the integration's entry; if it says it couldn't connect, EuroLeague's API was unreachable and it retries on its own. Look under **Settings → Repairs** for a notice.
-- **The card doesn't appear in the card picker:** reload the browser (the card file is versioned, so a hard refresh picks up updates).
+- **The card says the data is unavailable, or the sensors are unavailable:** open the integration's entry; if it says it couldn't connect, EuroLeague's API was unreachable and it retries on its own. Look under **Settings → Repairs** for a notice.
+- **The card says "Entity not found":** the entity id in the card's YAML is wrong. Pick the team in the card's visual editor.
+- **The card says "No game found":** EuroLeague has no game for the team this season yet.
+- **The card isn't in the card picker:** set up the integration first (it loads the card), restart Home Assistant after installing or updating, then reload the page.
 - **Something looks wrong:** download the diagnostics from the integration's entry (three-dot menu → **Download diagnostics**) and attach them to an [issue](https://github.com/Big-Edge2297/ha-euroleague-tracker/issues).
 
 ## Development
@@ -423,6 +405,7 @@ Keep the card in the code editor afterwards; switching back to the visual editor
 ```bash
 npm ci
 npm run build        # build the card into custom_components/…/frontend/
+npm run typecheck    # type-check the card
 npm test             # card tests in tests/card (Node's test runner + jsdom)
 pip install -r requirements_test.txt
 pip install "$(python scripts/frontend_requirement.py)"

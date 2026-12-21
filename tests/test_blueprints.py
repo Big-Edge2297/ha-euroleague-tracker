@@ -188,6 +188,28 @@ async def test_game_day_reminder_sends_the_opponent_time_and_both_places(hass: H
     async_fire_time_changed(hass, dt_util.utcnow())
     await hass.async_block_till_done()
     assert len(sent) == 1
+
+    # Game day while the sensor still shows the last result: the next game's details.
+    hass.states.async_set(
+        game,
+        "POST",
+        {
+            **attrs,
+            "date": "2026-12-04T19:15:00+00:00",
+            "next_game": {
+                "date": "2026-12-06T17:00:00+00:00",
+                "homeaway": "away",
+                "opponent_name": "Partizan",
+                "venue": "BELGRADE ARENA",
+            },
+        },
+    )
+    freezer.move_to("2026-12-06T07:00:00+00:00")
+    async_fire_time_changed(hass, dt_util.utcnow())
+    await hass.async_block_till_done()
+    assert len(sent) == 2
+    assert sent[1].data["title"] == "Game day: Olympiacos @ Partizan"
+    assert sent[1].data["message"] == "Olympiacos (1st, 11-3) @ Partizan at 19:00, Belgrade Arena"
     # Switch it off, so its daily time trigger doesn't outlive the test.
     await hass.services.async_call("automation", "turn_off", {"entity_id": "all"}, blocking=True)
 

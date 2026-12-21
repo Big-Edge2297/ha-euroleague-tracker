@@ -1,0 +1,11 @@
+{
+  "isLive": false,
+  "PointsStartersA": 85,
+  "PointsBenchA": 19,
+  "PointsStartersB": 46,
+  "PointsBenchB": 33,
+  "maxA": 9,
+  "maxB": 12,
+  "maxLeadA": 25,
+  "maxLeadB": 6
+}

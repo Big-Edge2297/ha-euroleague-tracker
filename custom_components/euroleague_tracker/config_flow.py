@@ -26,6 +26,7 @@ from .const import (
     CONF_EVENT_DELAY,
     CONF_FETCH_LEADERS,
     CONF_FOLLOWED,
+    CONF_FOLLOWED_NAMES,
     CONF_LIVE_INTERVAL,
     CONF_POST_GAME_HOURS,
     CONF_TEAM_CODE,
@@ -129,16 +130,29 @@ class EuroLeagueTrackerOptionsFlow(OptionsFlow):
             for p in sorted(players, key=lambda p: p["name"])
         ]
         known = {o["value"] for o in options}
+        names = self.config_entry.options.get(CONF_FOLLOWED_NAMES) or {}
         options += [
-            SelectOptionDict(value=c, label=f"{c} (no longer on the roster)")
+            SelectOptionDict(value=c, label=f"{names.get(c) or c} (left the club)")
             for c in current
             if c not in known
         ]
         return options
 
+    def _names(self, followed: list[str]) -> dict[str, str]:
+        """The followed players' names, from the roster or as saved before."""
+        coordinator = getattr(self.config_entry, "runtime_data", None)
+        players = (getattr(getattr(coordinator, "data", None), "roster", None) or {}).get("players", [])
+        names = {**(self.config_entry.options.get(CONF_FOLLOWED_NAMES) or {})}
+        names.update({p["code"]: p["name"] for p in players})
+        return {c: names[c] for c in followed if names.get(c)}
+
     async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         if user_input is not None:
-            return self.async_create_entry(data=user_input)
+            followed = [
+                str(c)
+                for c in user_input.get(CONF_FOLLOWED, self.config_entry.options.get(CONF_FOLLOWED, []))
+            ]
+            return self.async_create_entry(data={**user_input, CONF_FOLLOWED_NAMES: self._names(followed)})
         opts = self.config_entry.options
         schema = vol.Schema(
             {

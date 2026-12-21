@@ -21,8 +21,14 @@ async function mount(attrs: Record<string, unknown>, config: Record<string, unkn
   el.setConfig({ type: "custom:euroleague-tracker-card", entity: IDS.game, view: "game", ...config });
   el.hass = makeHass("live", { game: g });
   document.body.appendChild(el);
-  await el.updateComplete;
+  await settle(el);
   return el;
+}
+
+/** The card and its live clock (which has its own update cycle). */
+async function settle(el: any) {
+  await el.updateComplete;
+  for (const c of el.shadowRoot.querySelectorAll("elt-live-clock")) await c.updateComplete;
 }
 
 const pill = (el: any) => el.shadowRoot.querySelector(".pill.live")?.textContent?.replace(/\s+/g, " ").trim();
@@ -31,7 +37,7 @@ const badge = (el: any) => el.shadowRoot.querySelector(".pill.timeout")?.textCon
 async function seconds(el: any, n: number) {
   for (let i = 0; i < n; i++) {
     mock.timers.tick(1000);
-    await el.updateComplete;
+    await settle(el);
   }
 }
 
@@ -40,6 +46,50 @@ test("a running clock counts down between updates", async () => {
   assert.equal(pill(el), "LIVE · Q3 05:00");
   await seconds(el, 7);
   assert.equal(pill(el), "LIVE · Q3 04:53");
+});
+
+test("the count goes from when the reading arrived, whatever the phone's clock says", async () => {
+  // Home Assistant's clock 40 s behind the phone's, then 60 s ahead of it.
+  for (const skew of [-40_000, 60_000]) {
+    const el = await mount({ clock: "Q3 05:00", clock_running: true, clock_at: new Date(NOW + skew).toISOString() });
+    assert.equal(pill(el), "LIVE · Q3 05:00");
+    await seconds(el, 10);
+    assert.equal(pill(el), "LIVE · Q3 04:50");
+    el.remove();
+  }
+});
+
+test("only the clock is redrawn each second, not the card", async () => {
+  const el = await mount({ clock: "Q3 05:00", clock_running: true, clock_at: new Date(NOW).toISOString() });
+  let renders = 0;
+  const original = el.render.bind(el);
+  el.render = () => (renders++, original());
+  await seconds(el, 10);
+  assert.equal(pill(el), "LIVE · Q3 04:50");
+  assert.equal(renders, 0);
+});
+
+test("back on the page after a view switch, the clock counts on", async () => {
+  const el = await mount({ clock: "Q3 05:00", clock_running: true, clock_at: new Date(NOW).toISOString() });
+  el.remove();
+  mock.timers.tick(5000);
+  document.body.appendChild(el);
+  await settle(el);
+  assert.equal(pill(el), "LIVE · Q3 04:55");
+  await seconds(el, 2);
+  assert.equal(pill(el), "LIVE · Q3 04:53");
+});
+
+test("a new reading restarts the count", async () => {
+  const el = await mount({ clock: "Q3 05:00", clock_running: true, clock_at: new Date(NOW).toISOString() });
+  await seconds(el, 6);
+  const g = gameState("live");
+  Object.assign(g.attributes, { clock: "Q3 04:52", clock_running: true, clock_at: new Date(NOW + 6000).toISOString() });
+  el.hass = makeHass("live", { game: g });
+  await settle(el);
+  assert.equal(pill(el), "LIVE · Q3 04:52");
+  await seconds(el, 2);
+  assert.equal(pill(el), "LIVE · Q3 04:50");
 });
 
 test("it stops counting after 30 seconds without fresh data", async () => {
@@ -173,8 +223,8 @@ test("stats follow the score's order: playing away, the home team is on the left
   // Our colour stays ours, now on the right.
   assert.ok(reb.querySelector(".ms-bar span:last-child")!.classList.contains("us"));
   // Nothing attempted: no percentage and no arc.
-  const three = el.shadowRoot.querySelector('.ms-shot[aria-label^="3 pointers"]') as Element;
-  assert.equal(three.getAttribute("aria-label"), "3 pointers: 0/2, 0%; 0/0");
+  const three = el.shadowRoot.querySelector('.ms-shot[aria-label^="3-pointers"]') as Element;
+  assert.equal(three.getAttribute("aria-label"), "3-pointers: 0/2, 0%; 0/0");
   const rings = three.querySelectorAll(".ms-ring");
   assert.equal(rings[1].querySelector("text")?.textContent, "–");
   assert.equal(rings[1].querySelector(".arc"), null);

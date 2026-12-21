@@ -197,7 +197,8 @@ const IMAGE_HOSTS = ["media-cdn.incrowdsports.com", "media-cdn.cortextech.io"];
  */
 export function safeImage(url: unknown): string | undefined {
   if (typeof url !== "string") return undefined;
-  if (/^\/api\/euroleague_tracker\/crest\/[A-Z0-9]{2,5}$/.test(url)) return url;
+  // Crests and headshots served by the integration through Home Assistant.
+  if (/^\/api\/euroleague_tracker\/(crest\/[A-Z0-9]{2,5}|player\/[A-Z0-9]{1,12})$/.test(url)) return url;
   try {
     const u = new URL(url);
     return u.protocol === "https:" && IMAGE_HOSTS.includes(u.hostname) ? url : undefined;

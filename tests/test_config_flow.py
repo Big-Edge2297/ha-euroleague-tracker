@@ -86,3 +86,42 @@ async def test_options_flow(hass: HomeAssistant, aioclient_mock, freezer):
     await hass.async_block_till_done()
     assert entry.options[CONF_LIVE_INTERVAL] == 10
     assert entry.runtime_data.fetch_leaders is False
+
+
+async def test_a_followed_player_who_left_keeps_his_name(hass: HomeAssistant, aioclient_mock, freezer):
+    from custom_components.euroleague_tracker.const import CONF_FOLLOWED, CONF_FOLLOWED_NAMES
+
+    freezer.move_to("2026-11-27T15:00:00+00:00")
+    mock_api(aioclient_mock)
+    entry = MockConfigEntry(
+        domain=DOMAIN, unique_id="E_OLY", data={CONF_COMPETITION: "E", CONF_TEAM_CODE: "OLY"}
+    )
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    vezenkov = next(p for p in entry.runtime_data.data.roster["players"] if p["name"] == "Sasha Vezenkov")
+
+    # Picking him saves his name with his code.
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"],
+        {
+            CONF_LIVE_INTERVAL: 15,
+            CONF_POST_GAME_HOURS: 24,
+            CONF_FETCH_LEADERS: True,
+            CONF_FOLLOWED: [vezenkov["code"]],
+        },
+    )
+    await hass.async_block_till_done()
+    assert entry.options[CONF_FOLLOWED_NAMES] == {vezenkov["code"]: "Sasha Vezenkov"}
+
+    # After he has left, the options still show him by name.
+    hass.config_entries.async_update_entry(
+        entry,
+        options={**entry.options, CONF_FOLLOWED: ["999999"], CONF_FOLLOWED_NAMES: {"999999": "Old Hand"}},
+    )
+    await hass.async_block_till_done()
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    field = next(k for k in result["data_schema"].schema if k == CONF_FOLLOWED)
+    labels = [o["label"] for o in result["data_schema"].schema[field].config["options"]]
+    assert "Old Hand (left the club)" in labels

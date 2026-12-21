@@ -21,6 +21,8 @@ CONF_FETCH_LEADERS: Final = "fetch_leaders"
 CONF_POST_GAME_HOURS: Final = "post_game_hours"
 CONF_EVENT_DELAY: Final = "event_delay"
 CONF_FOLLOWED: Final = "followed_players"
+# Their names when picked, so one who leaves the club is still shown by name.
+CONF_FOLLOWED_NAMES: Final = "followed_names"
 
 COMPETITIONS: Final = {"E": "EuroLeague", "U": "EuroCup"}
 
@@ -44,6 +46,12 @@ CACHE_STANDINGS: Final = timedelta(minutes=30)
 CACHE_TEAM_STATS: Final = timedelta(hours=2)
 CACHE_LEADERS: Final = timedelta(hours=12)
 CACHE_ROSTER: Final = timedelta(hours=6)
+CACHE_PAST_GAMES: Final = timedelta(hours=1)
+CACHE_FINAL_BOX: Final = timedelta(hours=6)
+CACHE_ROUND_HEADER: Final = timedelta(seconds=50)
+# A competition's shared client outlives its last entry by this long, so an options
+# reload or a re-add finds its cache still there.
+SHARED_API_LINGER: Final = timedelta(minutes=5)
 
 # Season shot zones: finished games' shots fetched per update (once each).
 ZONE_FETCHES_PER_UPDATE: Final = 10
@@ -66,6 +74,8 @@ ERROR_BACKOFF_MAX: Final = timedelta(minutes=15)
 # During a live game the wait after a failed update grows no further than this,
 # so a few bad reads can't freeze the score for minutes.
 LIVE_BACKOFF_MAX: Final = timedelta(seconds=30)
+# ...and at most this long in the hour before tip-off, so the start isn't missed.
+PRE_BACKOFF_MAX: Final = timedelta(minutes=2)
 RETRY_AFTER_MAX: Final = timedelta(hours=1)
 
 
@@ -79,6 +89,10 @@ H2H_PAST_SEASONS: Final = 2
 
 # Minimum spacing between calls to the rate-limited live host.
 LIVE_MIN_SPACING: Final = 0.25  # seconds
+# After a 429 from the live host without a Retry-After, wait this long (seconds).
+LIVE_HOLD_DEFAULT: Final = 30.0
+# ...and at most this long, whatever it asks: a live game mustn't freeze for an hour.
+LIVE_HOLD_MAX: Final = 300.0
 # During a game the score and clock are read on every update, from both the
 # Header and the play-by-play (the Header can lag the plays by up to a minute);
 # the heavier feeds only this often (seconds), so a short live interval stays light.

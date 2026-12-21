@@ -241,6 +241,11 @@ final = game_state(
     shots=load("points_140.json"),
 )
 
+# Bench points, biggest run and lead from the game's Comparison feed (read after the game).
+for side, extra in parser.comparison_extras(
+    load("comparison_140_final.json"), load("header_140_final.json"), TEAM
+).items():
+    final["attributes"]["game_stats"].setdefault(side, {}).update(extra)
 final["attributes"]["score_flow"] = parser.parse_evolution(evolution, True)
 final["attributes"]["head_to_head"] = None
 final["attributes"].update(

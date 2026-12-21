@@ -14,8 +14,8 @@ import { kickoffIn } from "./format";
 
 type Attrs = Record<string, any>;
 
-const DOMAIN = "euroleague_tracker";
-const ATTRIBUTION_PREFIX = "Data provided by the EuroLeague API";
+export const DOMAIN = "euroleague_tracker";
+export const ATTRIBUTION_PREFIX = "Data provided by the EuroLeague API";
 
 /** A Game sensor of this integration (by the entity registry, or by its attributes). */
 export function isGameSensor(hass: any, entityId: string | undefined): boolean {
@@ -77,18 +77,30 @@ export function nextLine(
         }
       : (a.next_game ?? {});
   if (!g.opponent_abbr || !g.date) return null;
-  const when = new Intl.DateTimeFormat(lang, {
-    weekday: "short",
-    hour: "numeric",
-    minute: "2-digit",
-    timeZone: tz,
-    hour12:
-      timeFormat === "12" ? true : timeFormat === "24" ? false : undefined,
-  }).format(new Date(g.date));
+  const when = formatter(lang, tz, timeFormat).format(new Date(g.date));
   return {
     main: `${g.homeaway === "away" ? "@" : "vs"} ${clubCode(g.opponent_abbr)} · ${when}`,
     sub: kickoffIn(g.date, now, tz),
   };
+}
+
+const formatters = new Map<string, Intl.DateTimeFormat>();
+
+/** "Thu 19:45": one formatter per language, time zone and clock style, built once. */
+function formatter(lang: string | undefined, tz: string | undefined, timeFormat: string | undefined): Intl.DateTimeFormat {
+  const key = `${lang}|${tz ?? ""}|${timeFormat ?? ""}`;
+  let f = formatters.get(key);
+  if (!f) {
+    f = new Intl.DateTimeFormat(lang, {
+      weekday: "short",
+      hour: "numeric",
+      minute: "2-digit",
+      timeZone: tz,
+      hour12: timeFormat === "12" ? true : timeFormat === "24" ? false : undefined,
+    });
+    formatters.set(key, f);
+  }
+  return f;
 }
 
 abstract class FeatureBase extends LitElement {
@@ -115,6 +127,20 @@ abstract class FeatureBase extends LitElement {
     a: Attrs,
   ): { main: string; sub: string } | null;
 
+  /** Home Assistant sets hass on every change anywhere: redraw only for this entity's. */
+  protected shouldUpdate(changed: Map<PropertyKey, unknown>): boolean {
+    if (changed.size !== 1 || !changed.has("hass")) return true;
+    const id = entityOf(this);
+    const old = changed.get("hass") as any;
+    return (
+      !old ||
+      !id ||
+      old.states?.[id] !== this.hass?.states?.[id] ||
+      old.locale !== this.hass?.locale ||
+      old.config !== this.hass?.config
+    );
+  }
+
   protected render() {
     const id = entityOf(this);
     const st = id ? this.hass?.states?.[id] : undefined;
@@ -124,7 +150,7 @@ abstract class FeatureBase extends LitElement {
     const live =
       st.state === "IN" &&
       this.localName === "euroleague-tracker-score-feature";
-    return html`<div class="row" role="status">
+    return html`<div class="row">
       ${live ? html`<span class="dot" aria-hidden="true"></span>` : nothing}
       <span class="main">${line.main}</span>
       ${line.sub ? html`<span class="sub">${line.sub}</span>` : nothing}

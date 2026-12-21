@@ -50,6 +50,7 @@ from .const import (
     LIVE_BACKOFF_MAX,
     LIVE_FEED_EVERY,
     POSITION_READS,
+    PRE_BACKOFF_MAX,
     READ_TRIES,
     RETRY_AFTER_MAX,
     ROUND_LIVE_EVERY,
@@ -62,7 +63,7 @@ from .const import (
     ZONE_FETCHES_PER_UPDATE,
     zone_store_key,
 )
-from .crest import crests_from, remember_crests
+from .crest import crests_from, remember_crests, remember_headshots
 
 _T = TypeVar("_T")
 # Box score, play-by-play, shots and score flow of one game.
@@ -196,6 +197,12 @@ class EuroLeagueCoordinator(DataUpdateCoordinator[TrackerData]):
         # Other games of the round while they're on: (season, game) -> (monotonic time, header).
         self._round_headers: dict[tuple[str, int], tuple[float, dict[str, Any]]] = {}
         self._round_live_on = False
+        self._tipoff = False  # this update is the game's tip-off (see _just_tipped_off)
+        self._current_round: tuple[str, int] | None = None  # the standings round now being played
+        self._clock_at: str | None = None
+        # Season-level results kept while their inputs (cached API answers) stay the same.
+        self._memo: dict[str, tuple[tuple[Any, ...], Any]] = {}
+        self._past_combined: tuple[tuple[str, ...], list[dict[str, Any]]] = ((), [])
 
     # ------------------------------------------------------------- options
 
@@ -241,9 +248,18 @@ class EuroLeagueCoordinator(DataUpdateCoordinator[TrackerData]):
         wait = min(base * 2 ** (self._failures - 1), ERROR_BACKOFF_MAX)
         if self.data is not None and self.data.state == STATE_IN:
             wait = min(wait, LIVE_BACKOFF_MAX)  # mid-game: keep trying every 30 s at most
+        elif self._near_tipoff():
+            wait = min(wait, PRE_BACKOFF_MAX)  # don't miss the start
         if isinstance(err, EuroLeagueRateLimitError) and err.retry_after:
             wait = max(wait, min(timedelta(seconds=err.retry_after), RETRY_AFTER_MAX))
         self.update_interval = wait
+
+    def _near_tipoff(self) -> bool:
+        """The shown game starts within the hour, or has started (by the schedule)."""
+        if self.data is None or self.data.state != STATE_PRE:
+            return False
+        start = parser.parse_dt(self.data.game.get("date"))
+        return start is not None and start - datetime.now(UTC) <= timedelta(hours=1)
 
     def _raise_failed(self, err: EuroLeagueApiError) -> None:
         if isinstance(err, EuroLeagueAuthError):
@@ -282,7 +298,13 @@ class EuroLeagueCoordinator(DataUpdateCoordinator[TrackerData]):
 
         all_games = await api.games(season_code)
         # "If necessary" playoff games of a decided series never happen.
-        mine = parser.drop_unneeded(parser.team_games(all_games, self.team_code), self.team_code, self.format)
+        mine = self._memo_get(
+            "mine",
+            (all_games,),
+            lambda: parser.drop_unneeded(
+                parser.team_games(all_games, self.team_code), self.team_code, self.format
+            ),
+        )
         game, mode = parser.select_game(mine, now, self.post_game_hours)
 
         header = box = pbp = shots = evo = None
@@ -294,7 +316,7 @@ class EuroLeagueCoordinator(DataUpdateCoordinator[TrackerData]):
             code = game["gameCode"]
             start = parser.game_start(game)
             if mode == "check_live":
-                header = await self._live_header(season_code, code)
+                header = await self._live_header(season_code, code, started=start is None or now >= start)
                 state = parser.live_state(header, start, now)
                 if state == STATE_IN and (season_code, code) in self._ended:
                     state = STATE_POST  # over, though EuroLeague's feeds haven't said so yet
@@ -309,11 +331,14 @@ class EuroLeagueCoordinator(DataUpdateCoordinator[TrackerData]):
                 )
                 if state == STATE_POST and header is None:
                     header = await self._safe(api.header(season_code, code)) or {}
-                if state == STATE_IN and header:
+                if header and mode == "check_live":
+                    # Also when the game was marked over before the Header says so: its
+                    # score lags the plays, and the final score mustn't go backwards.
                     header = parser.freshest_header(header, pbp)
-                    if self._game_over(code, header, pbp):
-                        self._ended.add((season_code, code))
+                if state == STATE_IN and header and self._game_over(code, header, pbp):
+                    self._ended.add((season_code, code))
 
+            self._tipoff = self._just_tipped_off(code, state, pbp, header)
             following = self._following(code, state)
             baskets = self._new_baskets(code, state, pbp)
             new_seqs = {b["seq"] for b in baskets}
@@ -396,17 +421,21 @@ class EuroLeagueCoordinator(DataUpdateCoordinator[TrackerData]):
                 game_attrs.update(clock_running=None, clock_at=None, timeout=None, period_break=None)
             home = game_attrs.get("team_homeaway") == "home"
             game_attrs["score_flow"] = parser.parse_evolution(evo, home) if evo else None
-            past = await self._past_meetings(season)
-            game_attrs["head_to_head"] = parser.head_to_head(
-                past + played, self.team_code, game_attrs.get("opponent_abbr") or ""
-            )
+        past = await self._past_meetings(season)
+        h2h = self._memo_get(
+            "h2h", (past, mine), lambda: parser.head_to_head_all(past + played, self.team_code)
+        )
+        if game is not None:
+            game_attrs["head_to_head"] = h2h.get(game_attrs.get("opponent_abbr") or "")
 
-        team_stats = parser.parse_team_stats(
-            await self._safe(api.team_stats(season_code, self.team_code)) or {}
+        stats_payload = await self._safe(api.team_stats(season_code, self.team_code)) or {}
+        team_stats = self._memo_get(
+            "team_stats", (stats_payload,), lambda: parser.parse_team_stats(stats_payload)
         )
         leaders: dict[str, Any] = {}
         if self.fetch_leaders:
-            leaders = parser.parse_leaders(await self._safe(api.leaders(season_code)) or {}, self.team_code)
+            leaders_payload = await self._safe(api.leaders(season_code)) or {}
+            leaders = self._memo_get("leaders", (leaders_payload,), lambda: self._leaders(leaders_payload))
 
         if state == STATE_PRE and game is not None:
             next_start = parser.game_start(game)
@@ -430,9 +459,16 @@ class EuroLeagueCoordinator(DataUpdateCoordinator[TrackerData]):
 
         centre = (game or {}).get("round") or standings_round
         # The whole season, so the Round tab can go back to round 1 and on to the last.
-        scoreboard = parser.round_scoreboard(all_games, current=centre) if all_games else {}
+        # Built once per games list; each update gets its own copy to add live scores to.
+        scoreboard = _copy_board(
+            self._memo_get(
+                "scoreboard",
+                (all_games, centre),
+                lambda: parser.round_scoreboard(all_games, current=centre) if all_games else {},
+            )
+        )
         if scoreboard and centre:
-            await self._round_tops(season_code, scoreboard, centre)
+            await self._round_tops(season_code, scoreboard, centre, fetch=state != STATE_IN)
             await self._round_live(
                 season_code, scoreboard, centre, now, game["gameCode"] if game and state == STATE_IN else None
             )
@@ -443,14 +479,19 @@ class EuroLeagueCoordinator(DataUpdateCoordinator[TrackerData]):
         # In a competition played in groups, the race and the lines are within the team's group.
         group = next((r.get("group") for r in standings_rows if r["code"] == self.team_code), None)
         group_rows = [r for r in standings_rows if r.get("group") == group] if group else standings_rows
-        roster = parser.parse_roster(
-            await self._safe(api.roster(season_code, self.team_code)) or [],
-            await self._safe(api.player_traditional(season_code)) or {},
-            self.team_code,
-            parser.game_start(mine[0]) if mine else None,
-            player_advanced=await self._safe(api.player_advanced(season_code)) or {},
+        people = await self._safe(api.roster(season_code, self.team_code)) or []
+        player_trad = await self._safe(api.player_traditional(season_code)) or {}
+        player_adv = await self._safe(api.player_advanced(season_code)) or {}
+        roster = self._memo_get(
+            "roster",
+            (people, player_trad, player_adv, mine),
+            lambda: self._roster(people, player_trad, player_adv, mine),
         )
         await self._update_player_lines(season_code, roster, game, state, box, played)
+        old_game = self.data.game if self.data is not None else None
+        if old_game and old_game.get("last_update") and _same_apart_from_time(old_game, game_attrs):
+            # Nothing new: keep the time too, so the sensor isn't written again for nothing.
+            game_attrs["last_update"] = old_game["last_update"]
         data = TrackerData(
             state=state,
             game=game_attrs,
@@ -468,20 +509,44 @@ class EuroLeagueCoordinator(DataUpdateCoordinator[TrackerData]):
             games_behind_play_in=parser.games_behind(group_rows, self.team_code, self.format.play_in_spots)
             if self.format.play_in_spots
             else None,
-            league_ranks=parser.parse_league_ranks(traditional, self.team_code),
-            attack_defence=parser.attack_defence(all_games, self.team_code),
-            league_table=parser.league_table(traditional, advanced, opponents),
+            league_ranks=self._memo_get(
+                "ranks", (traditional,), lambda: parser.parse_league_ranks(traditional, self.team_code)
+            ),
+            attack_defence=self._memo_get(
+                "attack", (all_games,), lambda: parser.attack_defence(all_games, self.team_code)
+            ),
+            league_table=self._memo_get(
+                "league",
+                (traditional, advanced, opponents),
+                lambda: parser.league_table(traditional, advanced, opponents),
+            ),
             roster=roster,
-            form=parser.season_form(played, self.team_code),
-            position_history=await self._position_history(season_code, standings_round, standings_rows),
+            form=self._memo_get("form", (mine,), lambda: parser.season_form(played, self.team_code)),
+            position_history=await self._position_history(
+                season_code, standings_round, standings_rows, fetch=state != STATE_IN
+            ),
             # Every club's meetings with the team, for the Vs tab (the next opponent's is on the game too).
-            head_to_head=parser.head_to_head_all(await self._past_meetings(season) + played, self.team_code),
+            head_to_head=h2h,
             shot_zones=await self._season_zones(season_code, played, fetch=state != STATE_IN),
             scoreboard=scoreboard,
-            playoff_race=parser.playoff_race(group_rows, all_games, self.team_code, self.format),
-            bracket=parser.parse_bracket(all_games, standings_rows, self.format),
-            calendar=parser.calendar_events(mine, self.team_code, comp_name, self.format),
-            schedule=parser.schedule(mine, self.team_code, self.format),
+            playoff_race=self._memo_get(
+                "race",
+                (standings_rows, all_games),
+                lambda: parser.playoff_race(group_rows, all_games, self.team_code, self.format),
+            ),
+            bracket=self._memo_get(
+                "bracket",
+                (all_games, standings_rows),
+                lambda: parser.parse_bracket(all_games, standings_rows, self.format),
+            ),
+            calendar=self._memo_get(
+                "calendar",
+                (mine,),
+                lambda: parser.calendar_events(mine, self.team_code, comp_name, self.format),
+            ),
+            schedule=self._memo_get(
+                "schedule", (mine,), lambda: parser.schedule(mine, self.team_code, self.format)
+            ),
         )
         self._fire_events(self.data, data)
         for basket in baskets:
@@ -520,6 +585,49 @@ class EuroLeagueCoordinator(DataUpdateCoordinator[TrackerData]):
             self.update_interval = max(self.update_interval, self._throttle)
         return data
 
+    def _memo_get(self, name: str, inputs: tuple[Any, ...], build: Callable[[], _T]) -> _T:
+        """build(), kept while the inputs are the very same objects.
+
+        The API client hands back the same cached answer until it expires, so
+        season-level data is worked out again only when one of its inputs changed.
+        The inputs are held with the result, so their ids can't be reused meanwhile.
+        """
+        hit = self._memo.get(name)
+        if (
+            hit is not None
+            and len(hit[0]) == len(inputs)
+            and all(a is b for a, b in zip(hit[0], inputs, strict=True))
+        ):
+            return hit[1]  # type: ignore[no-any-return]
+        value = build()
+        self._memo[name] = (inputs, value)
+        return value
+
+    def _leaders(self, payload: dict[str, Any]) -> dict[str, Any]:
+        """League leaders, their photos served through Home Assistant like the roster's."""
+        parsed = parser.parse_leaders(payload, self.team_code)
+        return {
+            "league": {
+                cat: remember_headshots(self.hass, rows, "image") for cat, rows in parsed["league"].items()
+            },
+            "team": remember_headshots(self.hass, parsed["team"], "image"),
+        }
+
+    def _roster(
+        self, people: Any, player_trad: Any, player_adv: Any, mine: list[dict[str, Any]]
+    ) -> dict[str, Any]:
+        roster = parser.parse_roster(
+            people,
+            player_trad,
+            self.team_code,
+            parser.game_start(mine[0]) if mine else None,
+            player_advanced=player_adv,
+        )
+        if roster.get("players"):
+            # Headshots go through Home Assistant, so the browser never asks EuroLeague.
+            roster["players"] = remember_headshots(self.hass, roster["players"])
+        return roster
+
     def _progress(self) -> int:
         """How many catch-up reads are settled, to tell whether an update got anywhere."""
         return len(self._zones) + len(self._positions) + len(self._game_best) + len(self._zones_given_up)
@@ -550,6 +658,8 @@ class EuroLeagueCoordinator(DataUpdateCoordinator[TrackerData]):
             self._lines_tried.clear()
             self._periods_seen.clear()
             self._past_games.clear()
+            self._past_combined = ((), [])
+            self._memo.clear()
         if len(self._zones) != zones_before:
             self._save_zones()
         self._season = season_code
@@ -560,14 +670,17 @@ class EuroLeagueCoordinator(DataUpdateCoordinator[TrackerData]):
         if rnd is None:
             return [], None
         payload = await self._safe(self.api.standings(season_code, rnd)) or {}
-        rows = parser.parse_standings(payload, self.format)
+        rows = self._memo_get("standings", (payload,), lambda: parser.parse_standings(payload, self.format))
         if not rows and rnd > 1:  # round just started and has no table yet
             payload = await self._safe(self.api.standings(season_code, rnd - 1)) or {}
-            rows, rnd = parser.parse_standings(payload, self.format), rnd - 1
+            rows = self._memo_get(
+                "standings_prev", (payload,), lambda: parser.parse_standings(payload, self.format)
+            )
+            rnd -= 1
         return rows, rnd
 
     async def _position_history(
-        self, season_code: str, upto: int | None, current_rows: list[dict[str, Any]]
+        self, season_code: str, upto: int | None, current_rows: list[dict[str, Any]], *, fetch: bool = True
     ) -> list[dict[str, Any]]:
         """Where the team stood after each round so far, as the API's standings for that round say.
 
@@ -578,9 +691,10 @@ class EuroLeagueCoordinator(DataUpdateCoordinator[TrackerData]):
         if not upto:
             return []
         place = parser.team_place(current_rows, self.team_code)
+        self._current_round = (season_code, upto)
         if place:
             self._positions[(season_code, upto)] = place
-        reads = 0
+        reads = 0 if fetch else POSITION_READS  # no catch-up reads while the game is live
         for rnd in range(1, upto):
             if (season_code, rnd) in self._positions or reads >= POSITION_READS:
                 continue
@@ -597,21 +711,27 @@ class EuroLeagueCoordinator(DataUpdateCoordinator[TrackerData]):
             place = parser.team_place(parser.parse_standings(payload, self.format), self.team_code)
             # Before the team's first game it has no row: remember that too, so it isn't read again.
             self._positions[(season_code, rnd)] = place or {}
-        self._positions_pending = any((season_code, r) not in self._positions for r in range(1, upto))
+            if place:
+                self._save_zones()
+        self._positions_pending = fetch and any(
+            (season_code, r) not in self._positions for r in range(1, upto)
+        )
         return [
             {"round": rnd, **place}
             for rnd in range(1, upto + 1)
             if (place := self._positions.get((season_code, rnd)))
         ]
 
-    async def _round_tops(self, season_code: str, board: dict[str, Any], centre: int) -> None:
+    async def _round_tops(
+        self, season_code: str, board: dict[str, Any], centre: int, *, fetch: bool = True
+    ) -> None:
         """The best PIR of the team's round and the one before, from each finished game's box score.
 
         Every finished game is read once (at most BOX_READS per update) and only
         its best line is kept. Each round in the scoreboard that has any of them
         gets "top_pir", with how many of its finished games it covers.
         """
-        reads = 0
+        reads = 0 if fetch else BOX_READS  # no catch-up reads while the game is live
         wanted = {centre - 1, centre}
         for rnd in board.get("rounds") or []:
             if rnd["round"] not in wanted:
@@ -623,13 +743,15 @@ class EuroLeagueCoordinator(DataUpdateCoordinator[TrackerData]):
                 if reads >= BOX_READS:
                     continue
                 reads += 1
-                box = await self._safe(self.api.boxscore(season_code, key[1]))
+                box = await self._safe(self.api.final_boxscore(season_code, key[1]))
                 tries = self._box_tries.get(key, 0) + 1
                 self._box_tries[key] = tries
                 # No box score yet (just finished, or a feed hiccup): try again, three times at most.
                 if box or tries >= READ_TRIES:
                     self._game_best[key] = parser.best_line(box) or {}
-        self._tops_pending = any(
+                    if self._game_best[key]:
+                        self._save_zones()
+        self._tops_pending = fetch and any(
             g.get("played") and (season_code, g.get("game_code")) not in self._game_best
             for rnd in board.get("rounds") or []
             if rnd["round"] in wanted
@@ -718,35 +840,50 @@ class EuroLeagueCoordinator(DataUpdateCoordinator[TrackerData]):
         self._live_feeds[kind] = (now, fresh or value)
         return fresh or value or {}
 
-    async def _live_header(self, season_code: str, code: int) -> dict[str, Any]:
-        """The game's Header, or the last good one when a read fails or comes back empty.
+    async def _live_header(self, season_code: str, code: int, *, started: bool = True) -> dict[str, Any]:
+        """The game's Header, or the best stand-in when a read fails or comes back empty.
 
         EuroLeague's Header feed sometimes answers with nothing readable mid-game. The
         play-by-play still moves the clock and score on (freshest_header), so one bad
-        read mustn't fail the whole update and freeze the card.
+        read mustn't fail the whole update and freeze the card. The stand-in is the
+        last good Header of this game (live or final), else one built from the plays.
+        After a 429 the live host isn't asked again (the plays are on the same host).
         """
+        last = (
+            self._last_header[1]
+            if self._last_header and self._last_header[0] == (season_code, code)
+            else None
+        )
         try:
             fresh = await self.api.header(season_code, code)
         except EuroLeagueAuthError:
             raise
+        except EuroLeagueRateLimitError:
+            if last:
+                _LOGGER.debug("Live header of game %s rate limited; using the last one", code)
+                return dict(last)
+            raise
         except EuroLeagueApiError as err:
-            if not self._last_header or self._last_header[0] != (season_code, code):
-                # Nothing to fall back on (just restarted): build it from the plays.
-                stand_in = await self._header_from_plays(season_code, code)
-                if not stand_in:
-                    raise
-                _LOGGER.debug("Live header of game %s failed (%s); built one from the plays", code, err)
-                return stand_in
-            _LOGGER.debug("Live header of game %s failed (%s); using the last one and the plays", code, err)
-            fresh = {}
+            if last:
+                _LOGGER.debug(
+                    "Live header of game %s failed (%s); using the last one and the plays", code, err
+                )
+                return dict(last)
+            # Nothing to fall back on (just restarted): build it from the plays.
+            stand_in = await self._header_from_plays(season_code, code) if started else {}
+            if not stand_in:
+                raise
+            _LOGGER.debug("Live header of game %s failed (%s); built one from the plays", code, err)
+            return stand_in
         if fresh:
             self._last_header = ((season_code, code), fresh)
             return fresh
-        last = self._last_header
-        if last and last[0] == (season_code, code) and last[1].get("Live") is True:
+        if last:
             _LOGGER.debug("Live header of game %s came back empty; using the last one and the plays", code)
-            return dict(last[1])
-        return fresh
+            return dict(last)
+        # Empty, and nothing before it (just restarted): the plays, if the game is on.
+        # Before the scheduled tip-off an empty Header is normal: don't ask twice.
+        return await self._header_from_plays(season_code, code) if started else {}
 
     async def _header_from_plays(self, season_code: str, code: int) -> dict[str, Any]:
         try:
@@ -825,11 +962,12 @@ class EuroLeagueCoordinator(DataUpdateCoordinator[TrackerData]):
         timeout = (
             {k: self._timeout.get(k, False) for k in ("side", "tv", "challenge")} if self._timeout else None
         )
-        return {
-            "clock_running": running and timeout is None,
-            "clock_at": dt_util.utcnow().isoformat(timespec="seconds"),
-            "timeout": timeout,
-        }
+        running = running and timeout is None
+        if running or self._clock_at is None:
+            # When the clock was read running; left alone while it's stopped, so a
+            # stopped clock doesn't rewrite the sensor on every update.
+            self._clock_at = dt_util.utcnow().isoformat(timespec="seconds")
+        return {"clock_running": running, "clock_at": self._clock_at, "timeout": timeout}
 
     async def _round_live(
         self, season_code: str, scoreboard: dict[str, Any], centre: int, now: datetime, mine: int | None
@@ -856,7 +994,8 @@ class EuroLeagueCoordinator(DataUpdateCoordinator[TrackerData]):
             final = header is not None and parser.live_state(header, start, now) == STATE_POST
             if not final and (at is None or mono - at >= ROUND_LIVE_EVERY):
                 try:
-                    fresh = await self.api.header(season_code, code)
+                    # Shared by every followed team: one read per game and minute.
+                    fresh = await self.api.round_header(season_code, code)
                 except EuroLeagueAuthError:
                     raise
                 except EuroLeagueApiError as err:
@@ -929,22 +1068,42 @@ class EuroLeagueCoordinator(DataUpdateCoordinator[TrackerData]):
         if not isinstance(stored, dict) or stored.get("team") != self.team_code:
             return
         seasons = stored.get("zones")
-        if not isinstance(seasons, dict):
-            return
-        for season, games in seasons.items():
+        for season, games in (seasons if isinstance(seasons, dict) else {}).items():
             if not isinstance(season, str) or not isinstance(games, dict):
                 continue
             for code, counts in games.items():
-                if isinstance(code, str) and code.isdigit() and (clean := parser.valid_zone_counts(counts)):
+                if _digits(code) and (clean := parser.valid_zone_counts(counts)):
                     self._zones[(season, int(code))] = clean
+        # Finished rounds' places and finished games' best lines never change either.
+        for name, target in (("positions", self._positions), ("best", self._game_best)):
+            saved = stored.get(name)
+            for season, items in (saved if isinstance(saved, dict) else {}).items():
+                if not isinstance(season, str) or not isinstance(items, dict):
+                    continue
+                for key, value in items.items():
+                    if _digits(key) and (clean := _flat(value)):
+                        target[(season, int(key))] = clean
 
     @callback
     def _save_zones(self) -> None:
         def data() -> dict[str, Any]:
-            zones: dict[str, dict[str, Any]] = {}
-            for (season, code), counts in self._zones.items():
-                zones.setdefault(season, {})[str(code)] = counts
-            return {"team": self.team_code, "zones": zones}
+            def by_season(
+                items: dict[tuple[str, int], Any], skip: tuple[str, int] | None = None
+            ) -> dict[str, dict[str, Any]]:
+                out: dict[str, dict[str, Any]] = {}
+                for (season, key), value in items.items():
+                    # A read given up on isn't kept (it's tried again after a restart), nor the
+                    # round still being played (its table can change until it ends).
+                    if value and (season, key) != skip:
+                        out.setdefault(season, {})[str(key)] = value
+                return out
+
+            return {
+                "team": self.team_code,
+                "zones": by_season(self._zones),
+                "positions": by_season(self._positions, self._current_round),
+                "best": by_season(self._game_best),
+            }
 
         self._zone_store.async_delay_save(data, 10)
 
@@ -953,7 +1112,7 @@ class EuroLeagueCoordinator(DataUpdateCoordinator[TrackerData]):
         seasons = await self._safe(self.api.seasons()) or []
         year = season.get("year") or 0
         earlier = sorted((s for s in seasons if (s.get("year") or 0) < year), key=lambda s: s.get("year", 0))
-        out: list[dict[str, Any]] = []
+        got: list[str] = []
         for past in earlier[-H2H_PAST_SEASONS:]:
             code = past.get("code")
             if not isinstance(code, str):
@@ -965,8 +1124,11 @@ class EuroLeagueCoordinator(DataUpdateCoordinator[TrackerData]):
                 self._past_games[code] = [
                     g for g in parser.team_games(games, self.team_code) if g.get("played")
                 ]
-            out.extend(self._past_games[code])
-        return out
+            got.append(code)
+        # The same list object while nothing changes, so what is built from it is kept.
+        if self._past_combined[0] != tuple(got):
+            self._past_combined = (tuple(got), [g for c in got for g in self._past_games[c]])
+        return self._past_combined[1]
 
     async def _safe(self, coro: Awaitable[_T]) -> _T | None:
         """Optional data: log and carry on instead of failing the whole update."""
@@ -1005,17 +1167,18 @@ class EuroLeagueCoordinator(DataUpdateCoordinator[TrackerData]):
         old events. If the previous update showed this game before tip-off, the
         baskets since then are real news and do fire.
         """
-        if state not in (STATE_IN, STATE_POST) or not pbp:
+        if state not in (STATE_IN, STATE_POST):
+            return []
+        if not pbp:
+            if state == STATE_IN and self._tipoff and self._scoring_game != code:
+                # The plays couldn't be read at tip-off: follow from the start, so the
+                # first baskets still fire once they can be.
+                self._scoring_game, self._last_seq = code, 0
             return []
         plays = parser.scoring_plays(pbp, self.team_code)
         if self._scoring_game == code:
             new = [p for p in plays if p["seq"] > self._last_seq]
-        elif (
-            state == STATE_IN
-            and self.data is not None
-            and self.data.state == STATE_PRE
-            and self.data.game.get("game_code") == code
-        ):
+        elif self._tipoff:
             new = plays
         else:
             new = []
@@ -1025,18 +1188,28 @@ class EuroLeagueCoordinator(DataUpdateCoordinator[TrackerData]):
         self._scoring_game = code if state == STATE_IN else None
         return new
 
-    def _following(self, code: int, state: str) -> bool:
-        """Whether this game's live events are news (not a first look mid-game)."""
-        if state not in (STATE_IN, STATE_POST):
-            return False
-        if self._scoring_game == code:
-            return True
+    def _just_tipped_off(
+        self, code: int, state: str, pbp: dict[str, Any] | None, header: dict[str, Any] | None
+    ) -> bool:
+        """The previous update showed this game before tip-off, and it has only just begun.
+
+        Only then are its plays so far news. If the "before tip-off" was a bad read in
+        the middle of the game (after a restart, say), the plays are well past the
+        first quarter and are only recorded, so nobody gets a burst of old events.
+        """
         return (
             state == STATE_IN
             and self.data is not None
             and self.data.state == STATE_PRE
             and self.data.game.get("game_code") == code
+            and _early(parser.pbp_rows(pbp), header)
         )
+
+    def _following(self, code: int, state: str) -> bool:
+        """Whether this game's live events are news (not a first look mid-game)."""
+        if state not in (STATE_IN, STATE_POST):
+            return False
+        return self._scoring_game == code or self._tipoff
 
     def _new_milestones(
         self, code: int, state: str, box: dict[str, Any] | None, following: bool
@@ -1084,7 +1257,7 @@ class EuroLeagueCoordinator(DataUpdateCoordinator[TrackerData]):
             code = last.get("gameCode")
             if code is not None and code not in self._lines_tried:
                 self._lines_tried.add(code)
-                box = await self._safe(self.api.boxscore(season_code, code))
+                box = await self._safe(self.api.final_boxscore(season_code, code))
                 source = last if box else None
         if source is None:
             return
@@ -1141,7 +1314,7 @@ class EuroLeagueCoordinator(DataUpdateCoordinator[TrackerData]):
                 self._schedule(self._send_event, "game_started", n, {})
             return
 
-        if old.state == STATE_PRE and new.state == STATE_IN:
+        if old.state == STATE_PRE and new.state == STATE_IN and self._tipoff:
             self._schedule(self._send_event, "game_started", n, {})
         if new.state != STATE_IN or old.state != STATE_IN:
             return
@@ -1207,6 +1380,7 @@ class EuroLeagueCoordinator(DataUpdateCoordinator[TrackerData]):
             "points": basket["points"],
             "shot": basket["type"],
             "player": basket["player"],
+            "player_code": basket.get("player_code"),
         }
         self.hass.bus.async_fire(EVENT_NAME, {"type": kind, **data})
         async_dispatcher_send(
@@ -1219,6 +1393,46 @@ class EuroLeagueCoordinator(DataUpdateCoordinator[TrackerData]):
             async_dispatcher_send(
                 self.hass, signal_player(self.config_entry.entry_id), followed, basket["type"], data
             )
+
+
+def _early(rows: list[tuple[int, dict[str, Any]]], header: dict[str, Any] | None) -> bool:
+    """The game is in its first minutes: plays only in Q1, or with no plays to go by,
+    a Header in Q1 with a low score (not a bad read in the middle of the game)."""
+    if rows:
+        return all(q == 1 for q, _ in rows)
+    h = header or {}
+    quarter = parser.to_int(h.get("Quarter")) or 0
+    score = (parser.to_int(h.get("ScoreA")) or 0) + (parser.to_int(h.get("ScoreB")) or 0)
+    return quarter <= 1 and score <= 12
+
+
+def _same_apart_from_time(old: dict[str, Any], new: dict[str, Any]) -> bool:
+    return old.keys() == new.keys() and all(old[k] == new[k] for k in new if k != "last_update")
+
+
+def _digits(value: Any) -> bool:
+    return isinstance(value, str) and value.isascii() and value.isdigit() and len(value) < 8
+
+
+def _flat(value: Any) -> dict[str, Any] | None:
+    """A saved place or best line: a small dict of plain values, else None."""
+    if not isinstance(value, dict) or not value or len(value) > 20:
+        return None
+    if not all(
+        isinstance(k, str) and (v is None or isinstance(v, str | int | float)) for k, v in value.items()
+    ):
+        return None
+    return dict(value)
+
+
+def _copy_board(board: dict[str, Any]) -> dict[str, Any]:
+    """A copy of the scoreboard whose rounds and games can take this update's live scores."""
+    if not board:
+        return {}
+    return {
+        **board,
+        "rounds": [{**r, "games": [dict(g) for g in r["games"]]} for r in board.get("rounds", [])],
+    }
 
 
 def _streak_with_final(earlier: list[dict[str, Any]], team_code: str, won: bool | None) -> str | None:

@@ -21,6 +21,7 @@ Thanks for helping! Bug reports, feature ideas and pull requests are all welcome
 ```bash
 npm ci
 npm run build
+npm run typecheck
 npm test
 python -m venv .venv && . .venv/bin/activate
 pip install -r requirements_test.txt

@@ -30,13 +30,16 @@
         "data": {
           "live_interval": "Update interval during live games",
           "post_game_hours": "Keep showing the final result for",
-          "fetch_leaders": "Fetch league leaders (larger download, refreshed twice a day)",
+          "fetch_leaders": "Fetch league leaders",
           "event_delay": "Delay live events by",
           "followed_players": "Players to follow"
         },
         "data_description": {
-          "event_delay": "Baskets, lead changes and other live events wait this long before firing, so lights and notifications match a TV or stream that runs behind the live data. Usually 20–60 s; 0 fires them straight away.",
-          "followed_players": "Each player you pick gets a sensor with their points in the latest game (live during it) and their season averages, and an event entity for their baskets and milestones."
+          "live_interval": "How often the score and clock are read while your team is playing (5–120 s). The heavier feeds are read every 30–60 s whatever this is.",
+          "post_game_hours": "How long after a game the card and sensors keep showing its result (1–96 h). The next game takes over anyway in the last 6 hours before it.",
+          "event_delay": "Baskets, lead changes and other live events wait this long before firing, so lights and notifications match a TV or stream that runs behind the live data. Usually 20–60 s (0–180 s); 0 fires them straight away.",
+          "fetch_leaders": "The league's top players in each category, for the card's Stats tab. A larger download, refreshed twice a day.",
+          "followed_players": "Each player you pick gets a sensor with their points in the latest game (live during it) and their season averages, and an event entity for their baskets and milestones. Appears once the roster has loaded; if it's missing, try again in a few minutes."
         }
       }
     }

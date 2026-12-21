@@ -12,6 +12,7 @@ from homeassistant.components.event import EventEntity
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
 
+from .const import CONF_FOLLOWED_NAMES
 from .coordinator import (
     EuroLeagueConfigEntry,
     EuroLeagueCoordinator,
@@ -118,7 +119,8 @@ class PlayerEvent(_Base):
         self._code = code
         self._attr_translation_key = "player_events"
         players = (coordinator.data.roster or {}).get("players", []) if coordinator.data else []
-        name = next((p["name"] for p in players if p["code"] == code), code)
+        saved = coordinator.config_entry.options.get(CONF_FOLLOWED_NAMES) or {}
+        name = next((p["name"] for p in players if p["code"] == code), saved.get(code, code))
         self._attr_translation_placeholders = {"player": name}
 
     async def async_added_to_hass(self) -> None:

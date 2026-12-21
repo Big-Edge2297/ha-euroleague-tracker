@@ -10,7 +10,15 @@ from homeassistant.components.sensor import SensorDeviceClass, SensorEntity, Sen
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
-from .const import COMPETITIONS, STATE_IN, STATE_NOT_FOUND, STATE_POST, STATE_PRE, TEAM_COLORS
+from .const import (
+    COMPETITIONS,
+    CONF_FOLLOWED_NAMES,
+    STATE_IN,
+    STATE_NOT_FOUND,
+    STATE_POST,
+    STATE_PRE,
+    TEAM_COLORS,
+)
 from .coordinator import EuroLeagueConfigEntry, EuroLeagueCoordinator, TrackerData
 from .crest import crest_url
 from .entity import EuroLeagueEntityMixin
@@ -87,6 +95,25 @@ class GameSensor(_Base):
             "clock_running",
             "timeout",
             "period_break",
+            # Change on every play, or never change: no use in the history database.
+            "last_play",
+            "run",
+            "bonus",
+            "quarter_fouls",
+            "timeouts_left",
+            "referees",
+            "coach",
+            "coaches",
+            "kickoff_in",
+            "team_logo",
+            "opponent_logo",
+            "team_colors",
+            "opponent_colors",
+            "team_long_name",
+            "opponent_long_name",
+            "event_name",
+            "location",
+            "venue",
         }
     )
 
@@ -351,7 +378,8 @@ class PlayerSensor(_Base):
         # One translated name for every followed player, with theirs filled in.
         self._attr_translation_key = "player"
         player = followed_player(coordinator, code)
-        self._attr_translation_placeholders = {"player": player["name"] if player else code}
+        saved = coordinator.config_entry.options.get(CONF_FOLLOWED_NAMES) or {}
+        self._attr_translation_placeholders = {"player": player["name"] if player else saved.get(code, code)}
 
     @property
     def native_value(self) -> int | None:

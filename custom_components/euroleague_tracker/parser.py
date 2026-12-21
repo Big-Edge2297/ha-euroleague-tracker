@@ -75,6 +75,10 @@ PBP_SCORING = {"2FGM", "3FGM", "FTM"}
 # --------------------------------------------------------------------- utils
 
 
+# "04:21", or the game sensor's "Q4 04:21" / "OT1 01:30".
+CLOCK_RE = re.compile(r"([0-9]{1,2}):([0-9]{2})\s*$")
+
+
 def short_name(club: dict[str, Any] | None) -> str:
     """The club's everyday name: 'LDLC ASVEL' -> 'ASVEL' (sponsor words dropped)."""
     club = club or {}
@@ -681,6 +685,7 @@ def _leader_row(row: dict[str, Any]) -> dict[str, Any]:
     avg = row.get("average")
     return {
         "rank": to_int(row.get("rank")),
+        "code": player_code(details.get("code")),
         "name": pretty_name(details.get("name")),
         "team": clean_code((details.get("team") or {}).get("code")),
         "value": round(avg, 1) if isinstance(avg, (int, float)) else None,
@@ -822,8 +827,6 @@ def build_game_attributes(
     )
 
     if state == STATE_PRE:
-        if prev_game:
-            attrs["last_play"] = None
         return attrs
 
     # Scores: live header first (freshest), then the schedule.
@@ -1761,7 +1764,9 @@ def schedule(games: list[dict[str, Any]], team_code: str, fmt: Format = FORMATS[
         s = summarize_game(g, team_code)
         s.pop("opponent_logo", None)
         s["label"] = (
-            game_label(g, games) or g.get("roundName") or (f"Round {g['round']}" if g.get("round") else None)
+            game_label(g, games, fmt)
+            or g.get("roundName")
+            or (f"Round {g['round']}" if g.get("round") else None)
         )
         s["venue"] = titlecase_venue(s.get("venue"))
         s["played"] = bool(g.get("played"))
@@ -1830,12 +1835,7 @@ CLOSE_CLOCK = 120  # seconds left in the 4th quarter or overtime
 
 def clock_seconds(clock: str | None) -> int | None:
     """Seconds left from '04:21', 'Q4 04:21' or 'OT 01:30'."""
-    return _clock_seconds(clock)
-
-
-def _clock_seconds(clock: str | None) -> int | None:
-    # "04:21", or the game sensor's "Q4 04:21" / "OT1 01:30".
-    m = re.search(r"(\d{1,2}):(\d{2})\s*$", clock or "")
+    m = CLOCK_RE.search(clock or "")
     return int(m.group(1)) * 60 + int(m.group(2)) if m else None
 
 
@@ -1846,7 +1846,7 @@ def _row_clock(quarter: int, row: dict[str, Any]) -> int | None:
         return 300 if quarter >= 5 else 600
     if ptype in ("EP", "EG"):
         return 0
-    return _clock_seconds(row.get("MARKERTIME"))
+    return clock_seconds(row.get("MARKERTIME"))
 
 
 def pbp_rows(pbp: dict[str, Any] | None) -> list[tuple[int, dict[str, Any]]]:
@@ -1854,24 +1854,74 @@ def pbp_rows(pbp: dict[str, Any] | None) -> list[tuple[int, dict[str, Any]]]:
     return list(_pbp_rows(pbp)) if pbp else []
 
 
+def numbered_periods(rows: list[tuple[int, dict[str, Any]]]) -> list[tuple[int, dict[str, Any]]]:
+    """The rows with each overtime numbered 5, 6… by its "Begin Period" play.
+
+    The feed puts every overtime in one list (period 5); the Header counts them on.
+    """
+    out: list[tuple[int, dict[str, Any]]] = []
+    ot = 4
+    for q, r in rows:
+        if q == 5:
+            if (r.get("PLAYTYPE") or "").strip() == "BP" or ot == 4:
+                ot += 1
+            out.append((ot, r))
+        else:
+            out.append((q, r))
+    return out
+
+
+def _last_play_index(rows: list[tuple[int, dict[str, Any]]]) -> int | None:
+    """Index of the latest play that isn't a substitution."""
+    for i in range(len(rows) - 1, -1, -1):
+        if (rows[i][1].get("PLAYTYPE") or "").strip() not in ("IN", "OUT"):
+            return i
+    return None
+
+
+def _score_at(rows: list[tuple[int, dict[str, Any]]], index: int) -> tuple[int, int] | None:
+    """The running score at the play with this index (the last scored row up to it)."""
+    for i in range(index, -1, -1):
+        r = rows[i][1]
+        a, b = to_int(r.get("POINTS_A")), to_int(r.get("POINTS_B"))
+        if a is not None and b is not None:
+            return a, b
+    return None
+
+
+def _level_at_end(
+    rows: list[tuple[int, dict[str, Any]]], index: int, header: dict[str, Any] | None
+) -> bool | None:
+    """Whether the score was level at this End Period play (its own score, else the header's)."""
+    score = _score_at(rows, index)
+    if score is None:
+        a, b = to_int((header or {}).get("ScoreA")), to_int((header or {}).get("ScoreB"))
+        if a is None or b is None:
+            return None
+        score = (a, b)
+    return score[0] == score[1]
+
+
 def game_ended_in_plays(pbp: dict[str, Any] | None, header: dict[str, Any] | None) -> bool:
     """The play-by-play shows the game over: End Game, or the end of the 4th quarter
-    or an overtime with the score not level."""
-    rows = pbp_rows(pbp)
-    last = next(
-        ((q, r) for q, r in reversed(rows) if (r.get("PLAYTYPE") or "").strip() not in ("IN", "OUT")),
-        None,
-    )
-    if last is None:
+    or an overtime with the score not level at that moment.
+
+    The score is the one at the End Period play, not the Header's: when the plays
+    lag, the Header may already be into overtime with someone scored.
+    """
+    rows = numbered_periods(pbp_rows(pbp))
+    i = _last_play_index(rows)
+    if i is None:
         return False
-    q, row = last
+    q, row = rows[i]
     ptype = (row.get("PLAYTYPE") or "").strip()
     if ptype == "EG":
         return True
-    if ptype == "EP" and q >= 4:
-        a, b = to_int((header or {}).get("ScoreA")), to_int((header or {}).get("ScoreB"))
-        return a is not None and b is not None and a != b
-    return False
+    if ptype != "EP" or q < 4:
+        return False
+    if (to_int((header or {}).get("Quarter")) or 0) > q:
+        return False  # the Header is already in the next period
+    return _level_at_end(rows, i, header) is False
 
 
 def period_break(pbp: dict[str, Any] | None, header: dict[str, Any] | None) -> dict[str, Any] | None:
@@ -1881,18 +1931,13 @@ def period_break(pbp: dict[str, Any] | None, header: dict[str, Any] | None) -> d
     overtime it's only a break when the score is level (overtime follows);
     otherwise the game is over.
     """
-    rows = list(_pbp_rows(pbp)) if pbp else []
-    last = next(
-        ((q, r) for q, r in reversed(rows) if (r.get("PLAYTYPE") or "").strip() not in ("IN", "OUT")),
-        None,
-    )
-    if last is None or (last[1].get("PLAYTYPE") or "").strip() != "EP":
+    rows = pbp_rows(pbp)
+    i = _last_play_index(rows)
+    if i is None or (rows[i][1].get("PLAYTYPE") or "").strip() != "EP":
         return None
-    q = last[0]
-    if q >= 4:
-        a, b = to_int((header or {}).get("ScoreA")), to_int((header or {}).get("ScoreB"))
-        if a is None or a != b:
-            return None
+    q = rows[i][0]
+    if q >= 4 and _level_at_end(rows, i, header) is not True:
+        return None
     return {"after": q}
 
 
@@ -1926,11 +1971,22 @@ def comparison_extras(
 
 def header_from_pbp(pbp: dict[str, Any] | None) -> dict[str, Any]:
     """A stand-in header built from the play-by-play alone (its team codes, live flag,
-    quarter, last play's clock and score), for when the Header feed fails."""
+    quarter, last play's clock, score and quarter scores), for when the Header feed fails."""
     if not pbp or pbp.get("Live") is not True:
         return {}
     base = {key: pbp.get(key) for key in ("TeamA", "TeamB", "CodeTeamA", "CodeTeamB")}
     base.update(Live=True, Quarter=str(to_int(pbp.get("ActualQuarter")) or 0), ScoreA="0", ScoreB="0")
+    # The Header's quarter scores are running totals at the end of each quarter.
+    running = (0, 0)
+    ends: dict[int, tuple[int, int]] = {}
+    for q, r in _pbp_rows(pbp):
+        a, b = to_int(r.get("POINTS_A")), to_int(r.get("POINTS_B"))
+        if a is not None and b is not None:
+            running = (a, b)
+        ends[min(q, 5)] = running
+    for q, (a, b) in ends.items():
+        key = f"ScoreQuarter{q}" if q <= 4 else "ScoreExtraTime"
+        base[f"{key}A"], base[f"{key}B"] = str(a), str(b)
     return freshest_header(base, pbp)
 
 
@@ -1941,18 +1997,17 @@ def freshest_header(header: dict[str, Any], pbp: dict[str, Any] | None) -> dict[
     clock sits still, then jumps), so the clock, quarter and score are taken from
     whichever of the two is further into the game. A copy is returned.
     """
-    rows = list(_pbp_rows(pbp)) if pbp else []
+    rows = numbered_periods(pbp_rows(pbp))
     if not rows:
         return header
     hq = to_int(header.get("Quarter")) or 0
-    hclock = _clock_seconds(header.get("RemainingPartialTime"))
-    q, last = rows[-1]
+    hclock = clock_seconds(header.get("RemainingPartialTime"))
+    q, last = rows[-1]  # overtimes numbered 5, 6… as the Header does
     pclock = _row_clock(q, last)
-    same = q == hq or (q == 5 and hq >= 5)
-    ahead = pclock is not None and (q > hq if not same else hclock is None or pclock < hclock)
+    ahead = pclock is not None and (q > hq or (q == hq and (hclock is None or pclock < hclock)))
     fresh = dict(header)
     if ahead and pclock is not None:
-        fresh["Quarter"] = str(max(q, hq) if q >= 5 else q)
+        fresh["Quarter"] = str(q)
         fresh["RemainingPartialTime"] = f"{pclock // 60:02d}:{pclock % 60:02d}"
     scored = next(
         (
@@ -1989,22 +2044,18 @@ def timeout_now(
     """
     if not pbp or not header:
         return None
-    rows = list(_pbp_rows(pbp))
-    last = next(
-        ((q, r) for q, r in reversed(rows) if (r.get("PLAYTYPE") or "").strip() not in ("IN", "OUT")),
-        None,
-    )
-    if last is None:
+    rows = numbered_periods(pbp_rows(pbp))
+    i = _last_play_index(rows)
+    if i is None:
         return None
-    q, row = last
+    q, row = rows[i]
     ptype = (row.get("PLAYTYPE") or "").strip()
     if ptype not in ("TOUT", "TOUT_TV", "CCH"):
         return None
-    hq = to_int(header.get("Quarter")) or 0
-    if not (q == hq or (q == 5 and hq >= 5)):
+    if q != (to_int(header.get("Quarter")) or 0):
         return None
-    clock = _clock_seconds(header.get("RemainingPartialTime"))
-    if clock is None or clock != _clock_seconds(row.get("MARKERTIME")):
+    clock = clock_seconds(header.get("RemainingPartialTime"))
+    if clock is None or clock != clock_seconds(row.get("MARKERTIME")):
         return None
     if ptype == "TOUT_TV":
         return {"side": None, "tv": True, "challenge": False}
@@ -2052,7 +2103,7 @@ def game_situation(
         out["coaches"] = {a: pretty_name(header.get("CoachA")), b: pretty_name(header.get("CoachB"))}
     if not pbp:
         return out
-    rows = list(_pbp_rows(pbp))
+    rows = pbp_rows(pbp)
     if not rows:
         return out
     codes = {
@@ -2061,16 +2112,7 @@ def game_situation(
     }
     side_of = {codes["A"]: a, codes["B"]: b}
 
-    # Overtimes share one list ("ExtraTime"); number them 5, 6… by their "Begin Period" rows.
-    period_rows: list[tuple[int, dict[str, Any]]] = []
-    ot = 4
-    for q, r in rows:
-        if q == 5:
-            if (r.get("PLAYTYPE") or "").strip() == "BP" or ot == 4:
-                ot += 1
-            period_rows.append((ot, r))
-        else:
-            period_rows.append((q, r))
+    period_rows = numbered_periods(rows)
     current = period_rows[-1][0]
     allowed, periods = _timeout_allowance(current)
     used = {"team": 0, "opponent": 0}
@@ -2148,7 +2190,7 @@ def is_close(
     quarter: int | None, clock: str | None, team_score: int | None, opponent_score: int | None
 ) -> bool:
     """Within 5 points with 2 minutes or less left in the 4th quarter or overtime."""
-    left = _clock_seconds(clock)
+    left = clock_seconds(clock)
     if quarter is None or quarter < 4 or left is None or team_score is None or opponent_score is None:
         return False
     return left <= CLOSE_CLOCK and abs(team_score - opponent_score) <= CLOSE_MARGIN
@@ -2157,15 +2199,22 @@ def is_close(
 MILESTONES = (("30_points", 30), ("20_points", 20))
 
 
-CODE_RE_ROSTER = re.compile(r"^[A-Z0-9]{1,12}$")
+CODE_RE_ROSTER = re.compile(r"[A-Z0-9]{1,12}")
 
 
 def image_allowed(url: Any) -> bool:
-    """Only https images from the EuroLeague image hosts."""
-    if not isinstance(url, str):
+    """Only plain https URLs on the EuroLeague image hosts.
+
+    Python and browsers read odd URLs differently (a backslash ends the host for a
+    browser, not for urlsplit), so anything but a bare host is refused.
+    """
+    if not isinstance(url, str) or not url.isascii() or any(c in url for c in "\\ \t\r\n@"):
         return False
-    parts = urlsplit(url)
-    return parts.scheme == "https" and parts.hostname in IMAGE_HOSTS
+    try:
+        parts = urlsplit(url)
+    except ValueError:
+        return False
+    return parts.scheme == "https" and parts.netloc.lower() in IMAGE_HOSTS
 
 
 def shown_code(code: Any) -> str:
@@ -2181,9 +2230,9 @@ def safe_image(url: Any) -> str | None:
 def player_code(raw: Any) -> str | None:
     """'P003469   ' (play-by-play, box score) -> '003469' (the roster's code)."""
     code = clean_code(raw)
-    if code.startswith("P") and code[1:].isdigit():
+    if code.startswith("P") and code[1:].isascii() and code[1:].isdigit():
         code = code[1:]
-    return code if CODE_RE_ROSTER.match(code) else None
+    return code if CODE_RE_ROSTER.fullmatch(code) else None
 
 
 def player_lines(box: dict[str, Any] | None, team_code: str) -> list[dict[str, Any]]:
@@ -2428,7 +2477,7 @@ def parse_roster(
         if kind != PLAYER_TYPE:
             continue
         code = clean_code(person.get("code"))
-        if not CODE_RE_ROSTER.match(code):
+        if not CODE_RE_ROSTER.fullmatch(code):
             continue
         start = parse_dt(entry.get("startDate"))
         joined = start.date().isoformat() if start and first_game and start > first_game else None

@@ -15,11 +15,9 @@ import {
   titleCase,
 } from "./format";
 import { styles } from "./styles";
-import "./tile-features";
+import { ATTRIBUTION_PREFIX, DOMAIN, isGameSensor } from "./tile-features";
+import "./live-clock";
 import { clubCode } from "./clubs";
-
-/** How long the card counts the live clock down without fresh data (seconds). */
-const LIVE_EXTRAPOLATE = 30;
 import { clubAccent, safeColor, safeImage, themeVars, type ThemeName } from "./theme";
 
 // The integration loads the card as ".../euroleague-tracker-card.js?v=<version>".
@@ -30,8 +28,6 @@ const CARD_VERSION = (() => {
     return "dev";
   }
 })();
-const ATTRIBUTION_PREFIX = "Data provided by the EuroLeague API";
-const DOMAIN = "euroleague_tracker";
 
 /** What a card gets when an option isn't set; the editor shows the same. */
 const CARD_DEFAULTS = {
@@ -45,19 +41,20 @@ const CARD_DEFAULTS = {
 
 /** The integration's game sensors: one per followed team. */
 export function gameSensors(hass: any): any[] {
-  return Object.values(hass?.states ?? {}).filter((st: any) => {
-    const id: string = st?.entity_id ?? "";
-    if (!id.startsWith("sensor.")) return false;
-    const reg = hass.entities?.[id];
-    if (reg?.platform) {
-      return reg.platform === DOMAIN && reg.translation_key === "game";
-    }
-    const a = st.attributes ?? {};
-    return (
-      String(a.attribution ?? "").startsWith(ATTRIBUTION_PREFIX) &&
-      "game_code" in a
-    );
-  });
+  return Object.values(hass?.states ?? {}).filter((st: any) => isGameSensor(hass, st?.entity_id));
+}
+
+const formats = new Map<string, Intl.DateTimeFormat>();
+
+/** A date formatter, built once per language and options (building one is slow). */
+export function dateFormat(lang: string, options: Intl.DateTimeFormatOptions): Intl.DateTimeFormat {
+  const key = `${lang}|${JSON.stringify(options)}`;
+  let f = formats.get(key);
+  if (!f) {
+    f = new Intl.DateTimeFormat(lang, options);
+    formats.set(key, f);
+  }
+  return f;
 }
 
 /** "EUROLEAGUE" or "EUROCUP": which competition a game sensor's team plays in. */
@@ -72,7 +69,7 @@ const POSTSEASON = ["PI", "PO", "FF"];
 interface CardConfig {
   type: string;
   entity: string;
-  /** Up to two more followed teams: the card shows a chip for each and opens on the live one. */
+  /** Up to two more followed teams: the card shows a chip for each and opens on the main team. */
   second_entity?: string;
   third_entity?: string;
   standings_entity?: string;
@@ -95,8 +92,8 @@ const LABELS: Record<string, string> = {
   third_entity: "Third team (optional)",
   view: "What to show",
   theme: "Theme",
-  team_color: "Team colour (hex, optional)",
-  play_by_play_rows: "Play-by-play rows",
+  team_color: "Team colour (e.g. #007A33)",
+  play_by_play_rows: "Plays shown (0 hides Plays)",
   standings_rows: "Standings rows",
   standings_entity: "Standings sensor (optional, found automatically)",
   stats_entity: "Stats sensor (optional, found automatically)",
@@ -255,6 +252,13 @@ const ROSTER_COLUMNS: [RosterSort, string][] = [
   ["assists", "AST"],
   ["pir", "PIR"],
 ];
+/** The roster columns in words, for screen readers. */
+const ROSTER_WORDS: Record<RosterSort, string> = {
+  points: "points",
+  rebounds: "rebounds",
+  assists: "assists",
+  pir: "PIR",
+};
 
 /** How many games the season form chart shows before it scrolls. */
 const FORM_VISIBLE = 10;
@@ -316,10 +320,11 @@ export class EuroLeagueTrackerCard extends LitElement {
   private _vsCode: string | null = null;
   private _vsOpen = false;
   private _tick?: number;
-  private _clockTimer?: number;
+  /** Sibling sensors found by _findSibling, per team and kind, for one entity registry. */
+  private _siblings = new Map<string, { reg: unknown; id: string | undefined }>();
   private _rosterSort: RosterSort = "pir";
   private _rosterAll = false;
-  /** The team picked from the chips; null = the card picks (live first, then the next to play). */
+  /** The team picked from the chips; null = the main team. */
   private _team: string | null = null;
   /** Whose players the box score shows. */
   private _boxSide: "team" | "opponent" = "team";
@@ -544,6 +549,7 @@ export class EuroLeagueTrackerCard extends LitElement {
 
   protected updated(changed: PropertyValues): void {
     super.updated?.(changed);
+    this._scheduleTick();
     if (
       changed.has("_statsTab") ||
       changed.has("_tab") ||
@@ -559,7 +565,6 @@ export class EuroLeagueTrackerCard extends LitElement {
   disconnectedCallback(): void {
     super.disconnectedCallback();
     clearTimeout(this._tick);
-    clearTimeout(this._clockTimer);
     clearTimeout(this._pulseTimer);
     clearTimeout(this._confettiTimer);
   }
@@ -598,32 +603,42 @@ export class EuroLeagueTrackerCard extends LitElement {
     return out;
   }
 
-  /** The team on screen: the one picked, else the live one, else the next to play, else the main one. */
+  /** The team on screen: the one picked, else the main one. */
   protected get _entity(): string {
     const teams = this._teams();
-    if (this._team && teams.includes(this._team)) return this._team;
-    return this._defaultTeam(teams);
+    // Otherwise always the main team: the chips show which other team is live or plays next.
+    return this._team && teams.includes(this._team) ? this._team : this._config.entity;
   }
 
-  /** Always the main team: the chips show which other team is live or plays next. */
-  private _defaultTeam(_teams: string[]): string {
-    return this._config.entity;
-  }
-
-  private _findSibling(suffix: string, marker: string): string | undefined {
-    const base = this._entity.replace(/_game$/, "");
-    const guess = `${base}${suffix}`;
+  /**
+   * The team's Standings or Stats sensor: by its default id, else by the entity
+   * registry (same device, same kind), else by its attributes. Looked up once
+   * per team and registry, not on every state change in Home Assistant.
+   */
+  private _findSibling(suffix: string, key: string, marker: string): string | undefined {
+    const entity = this._entity;
+    const guess = `${entity.replace(/_game$/, "")}${suffix}`;
     if (this._state(guess)) return guess;
-    const team = this._state(this._entity)?.attributes?.team_abbr;
-    return Object.keys(this.hass?.states ?? {}).find((id) => {
-      const a = this.hass.states[id].attributes ?? {};
-      return (
-        id.startsWith("sensor.") &&
-        marker in a &&
-        a.team_abbr === team &&
-        a.competition !== undefined
-      );
-    });
+    const reg = this.hass?.entities;
+    const memo = `${entity}|${key}`;
+    const hit = this._siblings.get(memo);
+    if (hit && hit.reg === reg && (hit.id === undefined || this._state(hit.id))) return hit.id;
+    let id: string | undefined;
+    const device = reg?.[entity]?.device_id;
+    if (device) {
+      id = Object.values(reg as Record<string, any>).find(
+        (e: any) => e.device_id === device && e.platform === DOMAIN && e.translation_key === key,
+      )?.entity_id;
+    }
+    if (!id && !reg) {
+      const team = this._state(entity)?.attributes?.team_abbr;
+      id = Object.keys(this.hass?.states ?? {}).find((sid) => {
+        const a = this.hass.states[sid].attributes ?? {};
+        return sid.startsWith("sensor.") && marker in a && a.team_abbr === team && a.competition !== undefined;
+      });
+    }
+    this._siblings.set(memo, { reg, id });
+    return id;
   }
 
   private _standingsId() {
@@ -632,7 +647,7 @@ export class EuroLeagueTrackerCard extends LitElement {
       this._entity === this._config.entity
         ? this._config.standings_entity
         : undefined;
-    return own || this._findSibling("_standings_position", "table");
+    return own || this._findSibling("_standings_position", "standings", "table");
   }
 
   private _statsId() {
@@ -640,12 +655,17 @@ export class EuroLeagueTrackerCard extends LitElement {
       this._entity === this._config.entity
         ? this._config.stats_entity
         : undefined;
-    return own || this._findSibling("_season_stats", "per_game");
+    return own || this._findSibling("_season_stats", "stats", "per_game");
   }
 
+  /** The colour set on the card if it's a valid one, else the club's own. */
   private _teamColor(a: Attrs): string {
-    const c = this._config.team_color || a.team_color || a.team_colors?.[0];
-    return safeColor(c) ?? "#C62828";
+    return (
+      safeColor(this._config.team_color) ??
+      safeColor(a.team_color) ??
+      safeColor(a.team_colors?.[0]) ??
+      "#C62828"
+    );
   }
 
   private _locale() {
@@ -665,44 +685,36 @@ export class EuroLeagueTrackerCard extends LitElement {
   /** Worked out here, so it moves on between the integration's refreshes. */
   private _kickoffIn(a: Attrs): string {
     if (!a.date) return a.kickoff_in ?? "";
-    const now = new Date();
-    // Within the last hour the minutes count down, so look again in a minute.
-    const left = Date.parse(a.date) - now.getTime();
-    clearTimeout(this._tick);
-    if (left > 0 && left < 3_600_000 && this.isConnected) {
-      this._tick = window.setTimeout(() => this.requestUpdate(), 60_000);
-    }
-    return kickoffIn(a.date, now, this._locale().tz) || (a.kickoff_in ?? "");
+    return kickoffIn(a.date, new Date(), this._locale().tz) || (a.kickoff_in ?? "");
   }
 
   /**
-   * The live clock, counted down here between the integration's updates while
-   * it is running. The feed has no "clock running" flag: the integration sets
-   * clock_running when the clock moved since its last read, and it is off
-   * during a timeout. The count stops after LIVE_EXTRAPOLATE seconds without
-   * fresh data, so a stopped clock never runs on for long.
+   * Within the last hour before any of the card's games the minutes count
+   * down, so look again in a minute. One timer for the whole card, set after
+   * rendering (not while), so the teams of a multi-team card can't cancel
+   * each other's.
    */
-  private _liveClock(a: Attrs): string | undefined {
-    const shown: string | undefined = a.clock ?? undefined;
-    if (!shown || !a.clock_running || a.timeout || a.period_break || !a.clock_at) return shown;
-    const m = /^(.*?)(\d{1,2}):(\d{2})$/.exec(shown);
-    const elapsed = Math.floor((Date.now() - Date.parse(a.clock_at)) / 1000);
-    if (!m || !(elapsed > 0)) {
-      this._scheduleClock(elapsed <= 0);
-      return shown;
-    }
-    const counted = Math.min(elapsed, LIVE_EXTRAPOLATE);
-    const left = Math.max(0, Number(m[2]) * 60 + Number(m[3]) - counted);
-    this._scheduleClock(left > 0 && elapsed < LIVE_EXTRAPOLATE);
-    const mm = String(Math.floor(left / 60)).padStart(m[2].length, "0");
-    return `${m[1]}${mm}:${String(left % 60).padStart(2, "0")}`;
+  private _scheduleTick(): void {
+    clearTimeout(this._tick);
+    if (!this.isConnected || !this.hass) return;
+    const now = Date.now();
+    const soon = this._teams().some((id) => {
+      const st = this._state(id);
+      const left = st?.state === "PRE" && st.attributes?.date ? Date.parse(st.attributes.date) - now : NaN;
+      return left > 0 && left < 3_600_000;
+    });
+    if (soon) this._tick = window.setTimeout(() => this.requestUpdate(), 60_000);
   }
 
-  private _scheduleClock(again: boolean): void {
-    clearTimeout(this._clockTimer);
-    if (again && this.isConnected) {
-      this._clockTimer = window.setTimeout(() => this.requestUpdate(), 1000);
-    }
+  /** The live clock, counting down on its own between updates (see live-clock.ts). */
+  private _clockEl(a: Attrs, prefix = "", fallback = "") {
+    return html`<elt-live-clock
+      .clock=${a.clock ?? null}
+      .running=${!!a.clock_running && !a.timeout && !a.period_break}
+      .readAt=${a.clock_at ?? null}
+      .prefix=${prefix}
+      .fallback=${fallback}
+    ></elt-live-clock>`;
   }
 
   /** "End of Q1", "Halftime", "End of Q3", "Before overtime", or nothing. */
@@ -733,22 +745,12 @@ export class EuroLeagueTrackerCard extends LitElement {
 
   private _fmtDay(iso: string): string {
     const { lang, tz } = this._locale();
-    return new Intl.DateTimeFormat(lang, {
-      weekday: "short",
-      day: "numeric",
-      month: "short",
-      timeZone: tz,
-    }).format(new Date(iso));
+    return dateFormat(lang, { weekday: "short", day: "numeric", month: "short", timeZone: tz }).format(new Date(iso));
   }
 
   private _fmtTime(iso: string): string {
     const { lang, tz, hour12 } = this._locale();
-    return new Intl.DateTimeFormat(lang, {
-      hour: "numeric",
-      minute: "2-digit",
-      timeZone: tz,
-      hour12,
-    }).format(new Date(iso));
+    return dateFormat(lang, { hour: "numeric", minute: "2-digit", timeZone: tz, hour12 }).format(new Date(iso));
   }
 
   private _crest(
@@ -775,10 +777,25 @@ export class EuroLeagueTrackerCard extends LitElement {
     /></span>`;
   }
 
-  private _form(form: string[] | undefined, small = false) {
+  /** What a compact row shows, in words, for screen readers. */
+  private _compactSummary(state: string, a: Attrs): string {
+    const us = a.team_name ?? clubCode(a.team_abbr) ?? "Game";
+    const them = a.opponent_name ?? clubCode(a.opponent_abbr);
+    if (state === "IN" || state === "POST") {
+      const when = state === "IN" ? this._timeoutLabel(a) ?? a.clock ?? "live" : a.clock ?? "Final";
+      return `${us} ${a.team_score ?? 0}, ${them} ${a.opponent_score ?? 0}, ${when}`;
+    }
+    if (state === "PRE" && them) {
+      return `${us} ${a.team_homeaway === "away" ? "at" : "vs"} ${them}, ${this._kickoffIn(a)}`;
+    }
+    return us;
+  }
+
+  private _form(form: string[] | undefined, small = false, role = "img") {
     if (!form?.length) return nothing;
     return html`<span
       class="form"
+      role=${role}
       aria-label=${`Last ${form.length}, oldest first: ${form.join(" ")}`}
     >
       ${form.map((r) => html`<span class="chip ${r} ${small ? "small" : ""}">${r}</span>`)}
@@ -820,7 +837,7 @@ export class EuroLeagueTrackerCard extends LitElement {
             class="compact-row"
             tabindex="0"
             role="button"
-            aria-label=${`${st.attributes?.team_name ?? "Game"}: more details`}
+            aria-label=${`${this._compactSummary(st.state, st.attributes ?? {})}. More details`}
             @click=${open}
             @keydown=${(e: KeyboardEvent) => (e.key === "Enter" || e.key === " ") && open()}
           >
@@ -836,7 +853,7 @@ export class EuroLeagueTrackerCard extends LitElement {
         @click=${this._moreInfo}
         tabindex="0"
         role="button"
-        aria-label=${`${a.team_name ?? "Game"}: more details`}
+        aria-label=${`${this._compactSummary(game.state, a)}. More details`}
         @keydown=${(e: KeyboardEvent) => (e.key === "Enter" || e.key === " ") && this._moreInfo()}
         >${this._renderCompact(game.state, a)}</ha-card
       >`;
@@ -885,7 +902,7 @@ export class EuroLeagueTrackerCard extends LitElement {
       }
       if (st?.state === "PRE" && a.date) {
         const { lang, tz } = this._locale();
-        const day = new Intl.DateTimeFormat(lang, {
+        const day = dateFormat(lang, {
           weekday: "short",
           timeZone: tz,
         }).format(new Date(a.date));
@@ -957,7 +974,7 @@ export class EuroLeagueTrackerCard extends LitElement {
       ["stats", "Stats"],
     ];
     if (this._config.show_round_tab !== false) tabs.push(["round", "Round"]);
-    return html`<div class="tabs" role="tablist">
+    return html`<div class="tabs" role="tablist" aria-label="Card sections">
       ${tabs.map(
         ([key, label]) =>
           html`<button
@@ -974,6 +991,11 @@ export class EuroLeagueTrackerCard extends LitElement {
   // ---------------------------------------------------------------- game
 
   private _renderGame(state: string, a: Attrs) {
+    if (state === "unavailable" || state === "unknown") {
+      return html`<div class="empty-state">
+        EuroLeague data is unavailable right now. It comes back on its own.
+      </div>`;
+    }
     if (state === "NOT_FOUND" || !a.team_abbr) {
       return html`<div class="empty-state">
         ${a.api_message ?? "No game found for this team."}
@@ -985,9 +1007,8 @@ export class EuroLeagueTrackerCard extends LitElement {
     if (state === "IN") {
       // One pill: during a break it names the break instead of showing 00:00.
       const gap = this._breakLabel(a);
-      const clock = this._liveClock(a);
       pill = html`<span class="pill live"
-        ><span class="dot"></span>${gap ?? `LIVE${clock ? ` · ${clock}` : ""}`}</span
+        ><span class="dot"></span>${gap ?? this._clockEl(a, "LIVE · ", "LIVE")}</span
       >`;
     } else if (state === "POST") {
       const won = a.team_winner === true;
@@ -1034,7 +1055,7 @@ export class EuroLeagueTrackerCard extends LitElement {
     const hasPlays = (this._config.play_by_play_rows ?? 4) > 0 && !!a.play_by_play?.length;
     const views = (
       [
-        ["stats", "Stats", hasStats],
+        ["stats", "Team stats", hasStats],
         ["box", "Box score", hasBox],
         ["plays", "Plays", hasPlays],
         ["flow", "Flow", true],
@@ -1100,8 +1121,8 @@ export class EuroLeagueTrackerCard extends LitElement {
     const shots = (
       [
         ["Field goals", "fg"],
-        ["2 pointers", "fg2"],
-        ["3 pointers", "fg3"],
+        ["2-pointers", "fg2"],
+        ["3-pointers", "fg3"],
         ["Free throws", "ft"],
       ] as const
     )
@@ -1446,7 +1467,7 @@ export class EuroLeagueTrackerCard extends LitElement {
       <div class="sbox-h row">
         <span class="t">Box score</span><span class="r dim">S = started</span>
       </div>
-      <div class="seg" role="tablist">
+      <div class="seg" role="tablist" aria-label="Team">
         ${(["team", "opponent"] as const).map(
           (k) =>
             html`<button
@@ -1500,42 +1521,6 @@ export class EuroLeagueTrackerCard extends LitElement {
           : nothing
       }
       ${state === "IN" ? html`<div class="foot">Updates with the live score.</div>` : nothing}
-    </div>`;
-  }
-
-  private _renderBars(a: Attrs) {
-    const t = a.game_stats?.team;
-    const o = a.game_stats?.opponent;
-    if (!t || !o) return nothing;
-    // [label, ours, theirs, tooltip, decimals]
-    const rows: [string, any, any, string, number][] = [
-      ["2P%", t.fg2_pct, o.fg2_pct, `${t.fg2} vs ${o.fg2}`, 1],
-      ["3P%", t.fg3_pct, o.fg3_pct, `${t.fg3} vs ${o.fg3}`, 1],
-      ["FT%", t.ft_pct, o.ft_pct, `${t.ft} vs ${o.ft}`, 1],
-      ["Rebounds", t.rebounds, o.rebounds, "", 0],
-      ["Assists", t.assists, o.assists, "", 0],
-      ["Turnovers", t.turnovers, o.turnovers, "", 0],
-    ];
-    const valid = rows.filter(
-      ([, x, y]) => typeof x === "number" && typeof y === "number",
-    );
-    if (!valid.length) return nothing;
-    return html`<div>
-      <div class="section-title">${clubCode(a.team_abbr)} vs ${clubCode(a.opponent_abbr)}</div>
-      <div class="bars">
-        ${valid.map(([label, x, y, title, digits]) => {
-          const share = x + y > 0 ? (100 * x) / (x + y) : 50;
-          return html`<span class="l">${x.toFixed(digits)}</span>
-            <div title=${title}>
-              <div class="bar-label">${label}</div>
-              <div class="bar">
-                <span class="us" style=${`width:${share.toFixed(1)}%`}></span
-                ><span class="them"></span>
-              </div>
-            </div>
-            <span>${y.toFixed(digits)}</span>`;
-        })}
-      </div>
     </div>`;
   }
 
@@ -1622,7 +1607,7 @@ export class EuroLeagueTrackerCard extends LitElement {
         sub = a.last_play ?? round;
         // Compact: a break, timeout or challenge takes the clock's place.
         pill = html`<span class="pill live"
-          ><span class="dot"></span>${this._timeoutLabel(a) ?? this._liveClock(a) ?? "LIVE"}</span
+          ><span class="dot"></span>${this._timeoutLabel(a) ?? this._clockEl(a, "", "LIVE")}</span
         >`;
       } else {
         const won = a.team_winner === true;
@@ -1951,7 +1936,7 @@ export class EuroLeagueTrackerCard extends LitElement {
   /** A round's games under a heading per day ("Thursday 3 Dec"), in the user's time zone. */
   private _roundDays(games: Attrs[]): [string, Attrs[]][] {
     const { lang, tz } = this._locale();
-    const fmt = new Intl.DateTimeFormat(lang, {
+    const fmt = dateFormat(lang, {
       weekday: "long",
       day: "numeric",
       month: "short",
@@ -1972,7 +1957,7 @@ export class EuroLeagueTrackerCard extends LitElement {
     if (!dates.length) return "";
     const sorted = [...dates].sort();
     const { lang, tz } = this._locale();
-    const fmt = new Intl.DateTimeFormat(lang, {
+    const fmt = dateFormat(lang, {
       day: "numeric",
       month: "short",
       timeZone: tz,
@@ -1987,7 +1972,7 @@ export class EuroLeagueTrackerCard extends LitElement {
 
   private _fmtShort(iso: string): string {
     const { lang, tz } = this._locale();
-    return new Intl.DateTimeFormat(lang, {
+    return dateFormat(lang, {
       day: "numeric",
       month: "short",
       timeZone: tz,
@@ -2098,21 +2083,23 @@ export class EuroLeagueTrackerCard extends LitElement {
     return html`
       <div class="standings" role="table">
         <div class="srow header" role="row">
-          <span>#</span><span>Team</span><span class="num">W-L</span
-          ><span class="num">+/−</span><span class="num">Last 5</span>
+          <span role="columnheader">#</span><span role="columnheader">Team</span
+          ><span class="num" role="columnheader">W-L</span
+          ><span class="num" role="columnheader" aria-label="Point difference">+/−</span
+          ><span class="num" role="columnheader">Last 5</span>
         </div>
         ${rows.map(
           (r, i) =>
             html`<div class="srow ${r.code === me ? "me" : ""}" role="row">
-                <span class="pos ${r.zone ?? ""}">${r.position}</span>
-                <span class="tn"
+                <span class="pos ${r.zone ?? ""}" role="cell">${r.position}</span>
+                <span class="tn" role="cell"
                   >${r.crest && !this._broken.has(r.crest) ? this._crest(r.crest, r.code, "") : nothing}<span
                     >${r.name}</span
                   ></span
                 >
-                <span class="num">${r.wins}-${r.losses}</span>
-                <span class="num">${signed(r.point_diff)}</span>
-                ${this._form(r.last5, true)}
+                <span class="num" role="cell">${r.wins}-${r.losses}</span>
+                <span class="num" role="cell">${signed(r.point_diff)}</span>
+                ${r.last5?.length ? this._form(r.last5, true, "cell") : html`<span role="cell"></span>`}
               </div>
               ${cut(r, i)}`,
         )}
@@ -2176,7 +2163,7 @@ export class EuroLeagueTrackerCard extends LitElement {
 
   private _fmtDate(iso: string): string {
     const { lang, tz } = this._locale();
-    return new Intl.DateTimeFormat(lang, {
+    return dateFormat(lang, {
       day: "numeric",
       month: "short",
       year: "numeric",
@@ -2390,7 +2377,7 @@ export class EuroLeagueTrackerCard extends LitElement {
       const nr = boxRank(table, opp, key);
       return html`<div
         class="vsrow"
-        role="row"
+        role="group"
         aria-label=${`${label}: ${clubCode(me)} ${boxValue(key, l)}${nl ? `, ${nl}${ordinalSuffix(nl)}` : ""}; ${clubCode(opp)} ${boxValue(key, r)}${nr ? `, ${nr}${ordinalSuffix(nr)}` : ""}`}
       >
         <span class="vv ${lBetter ? "b" : ""}">${boxValue(key, l)}</span
@@ -2403,7 +2390,7 @@ export class EuroLeagueTrackerCard extends LitElement {
     const boxes = STAT_BOXES.map(([title, rows]) => {
       const lines = rows.map(([k, label]) => row(k, label)).filter(Boolean);
       return lines.length
-        ? html`<div class="sbox" role="table" aria-label=${title}>
+        ? html`<div class="sbox" role="group" aria-label=${title}>
             <div class="sbox-h vs3">
               <span>${clubCode(me)}</span><span class="t">${title}</span
               ><span class="r">${clubCode(opp)}</span>
@@ -2515,7 +2502,7 @@ export class EuroLeagueTrackerCard extends LitElement {
             ).length;
             return html`<div
               class="sbox-r"
-              role="row"
+              role="group"
               aria-label=${`${label} ${boxValue(k, mine[k])}${n ? `, ${n}${ordinalSuffix(n)} of ${teams}` : ""}`}
             >
               <span class="k">${label}</span
@@ -2524,7 +2511,7 @@ export class EuroLeagueTrackerCard extends LitElement {
             </div>`;
           });
         return lines.length
-          ? html`<div class="sbox" role="table" aria-label=${title}>
+          ? html`<div class="sbox" role="group" aria-label=${title}>
               <div class="sbox-h">
                 <span class="t">${title}</span><span class="c v">Value</span
                 ><span class="c n">#</span>
@@ -2580,7 +2567,7 @@ export class EuroLeagueTrackerCard extends LitElement {
           const [v, n] = season[k] as [number, number];
           return html`<div
             class="sbox-r"
-            role="row"
+            role="group"
             aria-label=${`${label} ${boxValue(k, v)}, ${n}${ordinalSuffix(n)}${pool ? ` of ${pool}` : ""}`}
           >
             <span class="k">${label}</span><span class="v">${boxValue(k, v)}</span
@@ -2588,7 +2575,7 @@ export class EuroLeagueTrackerCard extends LitElement {
           </div>`;
         });
       return lines.length
-        ? html`<div class="sbox" role="table" aria-label=${title}>
+        ? html`<div class="sbox" role="group" aria-label=${title}>
             <div class="sbox-h">
               <span class="t">${title}</span><span class="c v">Value</span
               ><span class="c n">#</span>
@@ -2625,7 +2612,7 @@ export class EuroLeagueTrackerCard extends LitElement {
       <div class="foot">
         ${
           any
-            ? `Every figure from the EuroLeague's player tables, ranked among the ${pool ?? "league's"} players they list. Ranks 1–3 in the team colour.`
+            ? `Every figure from EuroLeague's player tables, ranked among the ${pool ?? "league's"} players they list. Ranks 1–3 in the team colour.`
             : "His season figures aren't available yet."
         }
       </div>`;
@@ -2636,13 +2623,13 @@ export class EuroLeagueTrackerCard extends LitElement {
     return html`${LEADER_BOXES.map(([k, title]) => {
       const rows: Attrs[] = (leaders[k] ?? []).slice(0, 5);
       return rows.length
-        ? html`<div class="sbox" role="table" aria-label=${title}>
+        ? html`<div class="sbox" role="group" aria-label=${title}>
             <div class="sbox-h row">
               <span class="t">${title}</span><span class="r dim">per game</span>
             </div>
             ${rows.map(
               (r) =>
-                html`<div class="lrow ${r.team === me ? "me" : ""}" role="row">
+                html`<div class="lrow ${r.team === me ? "me" : ""}">
                   <span class="lr">${r.rank}</span
                   ><span class="lteam">${clubCode(r.team)}</span
                   ><span class="lname">${r.name}</span
@@ -2652,7 +2639,7 @@ export class EuroLeagueTrackerCard extends LitElement {
           </div>`
         : nothing;
     })}
-    <div class="foot">The EuroLeague's league leaders table.</div>`;
+    <div class="foot">EuroLeague's league leaders table.</div>`;
   }
 
   /** The squad, best first, with each player's league-leader ranks under the name. */
@@ -2699,7 +2686,9 @@ export class EuroLeagueTrackerCard extends LitElement {
         class="rrow tap"
         role="button"
         tabindex="0"
-        aria-label=${`${p.name}: open his page`}
+        aria-label=${`${p.name}, ${ROSTER_COLUMNS.filter(([k]) => typeof st[k] === "number")
+          .map(([k]) => `${Number(st[k]).toFixed(1)} ${ROSTER_WORDS[k]}`)
+          .join(", ")}. Open his page`}
         @click=${open}
         @keydown=${(e: KeyboardEvent) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), open())}
       >
@@ -2748,7 +2737,7 @@ export class EuroLeagueTrackerCard extends LitElement {
               html`<button
                 class=${k === key ? "on" : ""}
                 aria-pressed=${k === key ? "true" : "false"}
-                aria-label=${`Sort by ${label}`}
+                aria-label=${`Sort by ${ROSTER_WORDS[k]}`}
                 @click=${() => (this._rosterSort = k)}
               >
                 ${label}${k === key ? " ▾" : ""}
@@ -3033,7 +3022,7 @@ export class EuroLeagueTrackerCard extends LitElement {
         </text>
       </svg>
       <div class="foot" style="margin-top:4px">
-        From the EuroLeague's table after each round${
+        From EuroLeague's table after each round${
           playoffs ? "; dashed: the playoff and play-in lines" : ""
         }. Best: ${best}${ordinalSuffix(best)}.
       </div>
@@ -3235,24 +3224,19 @@ export class EuroLeagueTrackerCard extends LitElement {
     return html`
       <div class="head">
         <div class="round-nav">
-          ${arrow(-1)}${
-            current === fallback
-              ? html`<span class="round-title"
-                  >Round ${current.round} · ${status}</span
-                >`
-              : html`<button
-                  class="round-title back"
-                  title="Back to round ${fallback.round}"
-                  @click=${() => (this._round = null)}
-                >
-                  Round ${current.round} · ${status}
-                </button>`
-          }${arrow(1)}
+          ${arrow(-1)}<span class="round-title">Round ${current.round} · ${status}</span>${arrow(1)}
         </div>
         <span class="pill"
           >${this._fmtRange(current.games.map((g: Attrs) => g.date).filter(Boolean))}</span
         >
       </div>
+      ${current === fallback
+        ? nothing
+        : html`<button class="round-back" @click=${() => (this._round = null)}>
+            <svg viewBox="0 0 16 16" aria-hidden="true">
+              <path d="M6 4 L2 8 L6 12 M2 8 H11 A3 3 0 0 1 14 11 V13"></path></svg
+            >Back to round ${fallback.round}
+          </button>`}
       ${this._roundDays(current.games).map(
         ([day, games]) =>
           html`${day ? html`<div class="round-day">${day}</div>` : nothing}
@@ -3282,7 +3266,7 @@ export class EuroLeagueTrackerCard extends LitElement {
                 const t = g.played
                   ? nothing
                   : liveMine
-                    ? html`<span class="t live">${this._liveClock(a) ?? "Live"}</span>`
+                    ? html`<span class="t live">${this._clockEl(a, "", "Live")}</span>`
                     : live
                       ? live.final
                         ? html`<span class="t">${live.clock ?? "Final"}</span>`
@@ -3517,7 +3501,7 @@ if (
     type: "euroleague-tracker-card",
     name: "EuroLeague Tracker",
     description:
-      "Live score, next game, standings and stats for your EuroLeague team.",
+      "Live score, next game, standings and stats for your EuroLeague or EuroCup team.",
     preview: true,
     documentationURL: "https://github.com/Big-Edge2297/ha-euroleague-tracker",
   });

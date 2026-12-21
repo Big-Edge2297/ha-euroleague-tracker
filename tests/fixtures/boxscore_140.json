@@ -676,6 +676,7 @@
     }
    ],
    "totr": {
+    "Minutes": "200:00",
     "Points": 79,
     "FieldGoalsMade2": 14,
     "FieldGoalsAttempted2": 23,
@@ -683,11 +684,17 @@
     "FieldGoalsAttempted3": 30,
     "FreeThrowsMade": 15,
     "FreeThrowsAttempted": 19,
+    "OffensiveRebounds": 4,
+    "DefensiveRebounds": 20,
     "TotalRebounds": 24,
     "Assistances": 17,
     "Steals": 5,
     "Turnovers": 20,
-    "FoulsCommited": 20
+    "BlocksFavour": 4,
+    "BlocksAgainst": 0,
+    "FoulsCommited": 20,
+    "FoulsReceived": 17,
+    "Valuation": 75
    }
   }
  ]

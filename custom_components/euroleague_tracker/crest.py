@@ -1,4 +1,13 @@
-"""Club crests on a light disc, so dark crests stay visible on any theme.
+"""Club crests on a light disc, and player headshots, served through Home Assistant.
+
+Crests: Home Assistant shows an entity's picture as it is, and several clubs'
+crests are black or dark grey; this view serves each crest inside a small SVG
+with a white circle behind it.
+
+Headshots: served as they are, so the browser only ever talks to Home Assistant
+and EuroLeague's image host never sees your dashboard's address.
+
+The rest of this note is about crests; headshots work the same way.
 
 Home Assistant shows an entity's picture as it is, and several clubs' crests
 are black or dark grey (ASVEL, Partizan, Virtus, Beşiktaş, Paris). This view
@@ -21,7 +30,6 @@ import base64
 import re
 import time
 from typing import Any
-from urllib.parse import urlsplit
 
 import aiohttp
 from aiohttp import web
@@ -31,9 +39,13 @@ from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
 from .api import ResponseTooLarge, read_capped
 from .const import DOMAIN, IMAGE_HOSTS
+from .parser import image_allowed
 
 CREST_PATH = f"/api/{DOMAIN}/crest"
-CODE = re.compile(r"^[A-Z0-9]{2,5}$")
+PLAYER_PATH = f"/api/{DOMAIN}/player"
+CODE = re.compile(r"[A-Z0-9]{2,5}")
+PLAYER_CODE = re.compile(r"[A-Z0-9]{1,12}")
+MAX_CACHED = 200  # images held in memory per view
 ALLOWED_HOSTS = IMAGE_HOSTS
 MAX_BYTES = 512 * 1024
 CACHE_SECONDS = 24 * 3600
@@ -43,15 +55,33 @@ TIMEOUT = aiohttp.ClientTimeout(total=10)
 
 def crest_url(code: str | None) -> str | None:
     """The entity picture for a club, or None for a code we can't serve."""
-    return f"{CREST_PATH}/{code}" if code and CODE.match(code) else None
+    return f"{CREST_PATH}/{code}" if code and CODE.fullmatch(code) else None
 
 
 def allowed_source(url: str | None) -> bool:
-    """Only https images from the EuroLeague image hosts."""
-    if not url:
-        return False
-    parts = urlsplit(url)
-    return parts.scheme == "https" and parts.hostname in ALLOWED_HOSTS
+    """Only plain https images from the EuroLeague image hosts (see parser.image_allowed)."""
+    return image_allowed(url)
+
+
+def headshot_url(code: str | None) -> str | None:
+    """A player's picture through Home Assistant, or None for a code we can't serve."""
+    return f"{PLAYER_PATH}/{code}" if code and PLAYER_CODE.fullmatch(code) else None
+
+
+@callback
+def remember_headshots(
+    hass: HomeAssistant, players: list[dict[str, Any]], key: str = "headshot"
+) -> list[dict[str, Any]]:
+    """Note each player's picture (under key) and give the players back pointing at this view."""
+    known: dict[str, str] = hass.data.setdefault(DOMAIN, {}).setdefault("headshots", {})
+    out = []
+    for p in players:
+        code, url = p.get("code"), p.get(key)
+        local = headshot_url(code) if allowed_source(url) else None
+        if local and isinstance(code, str) and isinstance(url, str):
+            known[code] = url
+        out.append({**p, key: local})
+    return out
 
 
 @callback
@@ -59,7 +89,7 @@ def remember_crests(hass: HomeAssistant, crests: dict[str, str | None]) -> None:
     """Note the crest URL of each club seen in the API data."""
     known: dict[str, str] = hass.data.setdefault(DOMAIN, {}).setdefault("crests", {})
     for code, url in crests.items():
-        if code and CODE.match(code) and allowed_source(url):
+        if code and CODE.fullmatch(code) and allowed_source(url):
             known[code] = url  # type: ignore[assignment]
 
 
@@ -86,45 +116,53 @@ def disc_svg(image: bytes, content_type: str) -> str:
     )
 
 
-class CrestView(HomeAssistantView):
-    """GET /api/euroleague_tracker/crest/{code}"""
+class _ImageView(HomeAssistantView):
+    """GET <url>/{code}: an image the integration has seen in EuroLeague data, fetched once."""
 
-    url = CREST_PATH + "/{code}"
-    name = f"api:{DOMAIN}:crest"
     requires_auth = False
+    store: str
+    pattern: re.Pattern[str]
 
     def __init__(self, hass: HomeAssistant) -> None:
         self.hass = hass
-        # code -> (when, source, svg or None for a failed fetch). Keys are known club codes only.
-        self._cache: dict[str, tuple[float, str, str | None]] = {}
+        # code -> (when, source, body or None for a failed fetch, content type).
+        # Keys are codes seen in EuroLeague data only, and at most MAX_CACHED of them.
+        self._cache: dict[str, tuple[float, str, bytes | None, str]] = {}
         self._locks: dict[str, asyncio.Lock] = {}
 
-    def _fresh(self, code: str, source: str) -> tuple[float, str, str | None] | None:
+    def _fresh(self, code: str, source: str) -> tuple[float, str, bytes | None, str] | None:
         cached = self._cache.get(code)
         if cached is None or cached[1] != source:
             return None
         ttl = CACHE_SECONDS if cached[2] is not None else FAIL_SECONDS
         return cached if time.monotonic() - cached[0] <= ttl else None
 
+    def _keep(self, code: str, entry: tuple[float, str, bytes | None, str]) -> None:
+        self._cache.pop(code, None)
+        while len(self._cache) >= MAX_CACHED:
+            self._cache.pop(next(iter(self._cache)))  # the oldest
+        self._cache[code] = entry
+
     async def get(self, request: web.Request, code: str) -> web.Response:
-        if not CODE.match(code):
+        if not self.pattern.fullmatch(code):
             return web.Response(status=404)
-        source = (self.hass.data.get(DOMAIN) or {}).get("crests", {}).get(code)
+        source = (self.hass.data.get(DOMAIN) or {}).get(self.store, {}).get(code)
         if not allowed_source(source):
             return web.Response(status=404)
         cached = self._fresh(code, source)
         if cached is None:
-            # One fetch per club at a time; requests that arrive meanwhile share its result.
+            # One fetch per image at a time; requests that arrive meanwhile share its result.
             async with self._locks.setdefault(code, asyncio.Lock()):
                 cached = self._fresh(code, source)
                 if cached is None:
-                    cached = (time.monotonic(), source, await self._fetch(source))
-                    self._cache[code] = cached
+                    body, content_type = await self._fetch(source)
+                    cached = (time.monotonic(), source, body, content_type)
+                    self._keep(code, cached)
         if cached[2] is None:
             return web.Response(status=404)
         return web.Response(
-            text=cached[2],
-            content_type="image/svg+xml",
+            body=cached[2],
+            content_type=cached[3],
             headers={
                 "Cache-Control": f"public, max-age={CACHE_SECONDS}",
                 "X-Content-Type-Options": "nosniff",
@@ -132,21 +170,46 @@ class CrestView(HomeAssistantView):
             },
         )
 
-    async def _fetch(self, source: str) -> str | None:
+    def _wrap(self, image: bytes, content_type: str) -> tuple[bytes, str]:
+        return image, content_type
+
+    async def _fetch(self, source: str) -> tuple[bytes | None, str]:
         session = async_get_clientsession(self.hass)
         try:
+            # No Referer or cookies go with it: EuroLeague only sees Home Assistant asking.
             async with session.get(source, timeout=TIMEOUT, allow_redirects=False) as resp:
                 if resp.status != 200:
-                    return None
+                    return None, ""
                 body = await read_capped(resp, MAX_BYTES)
         except (aiohttp.ClientError, TimeoutError, ResponseTooLarge):
-            return None
+            return None, ""
         if not body:
-            return None
+            return None, ""
         # Go by the bytes, not the header: CDNs label images inconsistently, and
-        # only plain raster images are ever embedded (never SVG or HTML).
+        # only plain raster images are ever served (never SVG or HTML).
         content_type = sniff(body)
-        return disc_svg(body, content_type) if content_type else None
+        return self._wrap(body, content_type) if content_type else (None, "")
+
+
+class CrestView(_ImageView):
+    """GET /api/euroleague_tracker/crest/{code}: the crest on a white disc."""
+
+    url = CREST_PATH + "/{code}"
+    name = f"api:{DOMAIN}:crest"
+    store = "crests"
+    pattern = CODE
+
+    def _wrap(self, image: bytes, content_type: str) -> tuple[bytes, str]:
+        return disc_svg(image, content_type).encode(), "image/svg+xml"
+
+
+class HeadshotView(_ImageView):
+    """GET /api/euroleague_tracker/player/{code}: the player's headshot as it is."""
+
+    url = PLAYER_PATH + "/{code}"
+    name = f"api:{DOMAIN}:player"
+    store = "headshots"
+    pattern = PLAYER_CODE
 
 
 def crests_from(data: Any) -> dict[str, str | None]:

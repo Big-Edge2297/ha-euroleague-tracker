@@ -1,5 +1,52 @@
 # Changelog
 
+## v0.14.0 (2026-12-21)
+
+### ✨ Added
+- **Back to round …**: away from your team's round, a full-width line under the Round tab's header takes you back.
+- Player headshots (roster, player pages, league leaders and followed-player sensors) come through Home Assistant, so your browser never asks EuroLeague for them.
+- A followed player who leaves the club is still listed by name in the options, as "(left the club)".
+- Basket events carry `player_code`, as the README said they did.
+- `docs/attributes.md` lists every sensor attribute; the README links to it.
+
+### 🔄 Changed
+- The Game tab's view is called **Team stats**, so it isn't confused with the Stats tab.
+- When the integration can't reach EuroLeague, the card says the data is unavailable instead of "No game found".
+- The final-score blueprint sends club names ("Olympiacos 104 – 79 Hapoel TLV"). The game-day reminder also works while the sensor still shows the last result. The score-lights blueprint says plainly which entity to pick.
+- An invalid `team_color` (e.g. "green") falls back to the club's colour instead of red.
+- Screen readers: compact rows and roster rows read out the score and stats, the standings are a proper table, tab bars have names, and tile features no longer announce every score change.
+- Options show their ranges and what each one does.
+
+### 🐛 Fixed
+- At the final buzzer the score could go backwards and the `game_final` event could name the wrong winner when EuroLeague's Header lagged the plays.
+- Overtime could be taken for the end of the game when the plays lagged the Header.
+- After a restart mid-game, an empty Header no longer shows the game as not started, and no burst of old baskets and `game_started` fires.
+- A finished game no longer flips back to "upcoming" when one Header read fails.
+- A "too many requests" answer from the live server now pauses every live request for as long as it asks (30 s if it doesn't say, 5 minutes at most).
+- The live clock counts right when the phone's clock differs from Home Assistant's, and keeps counting after a view switch.
+- The second overtime no longer shows the first overtime's clock.
+- The first baskets are announced even when the first play-by-play read after tip-off fails.
+- With the Header down after a restart, the quarter table no longer puts the whole score in Q1.
+- EuroCup playoff labels in `get_schedule` and the calendar.
+- Before tip-off the error backoff stays at 2 minutes at most, so the start isn't missed.
+- The game-day reminder no longer skips a game when "Keep showing the final result" is over 24 hours.
+- Stricter checks on image URLs, codes and malformed API answers; one bad value no longer fails the whole update.
+
+### ⚡ Performance
+- All followed teams share one connection to EuroLeague: with three teams, setup makes 72 requests instead of 137, and an options change no longer downloads everything again.
+- The game sensor isn't rewritten when nothing changed, and the attributes that change on every play (or never) are left out of the recorder.
+- Season data is worked out again only when it changes: about half the processing per live update.
+- Finished rounds' places and best lines are kept across restarts; catch-up reads wait until the game is over.
+- The card's live clock redraws only itself each second; tile features redraw only for their own entity; faster JSON parsing.
+
+### 🔧 Internal
+- Dead card code and unused CSS removed; duplicated helpers merged; a test keeps the club codes in step between the integration and the card.
+- CI tools pinned in `requirements_test.txt` with Dependabot updates; the screenshots workflow renders without write access and pushes from a separate job.
+- The Final screenshot shows every Team stats row, from EuroLeague's real box score.
+
+### 📝 Notes
+- Refresh your browser or the app after updating, so the new card loads.
+
 ## v0.13.1 (2026-12-12)
 
 ### 🐛 Live game fixes

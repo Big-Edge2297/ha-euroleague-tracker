@@ -1,2 +1,5 @@
-pytest-homeassistant-custom-component
-ruff
+# Pinned so CI is the same from run to run; Dependabot proposes updates.
+# The oldest Home Assistant job installs its own older versions (see tests.yml).
+mypy==2.4.1
+pytest-homeassistant-custom-component==0.13.375
+ruff==0.16.9

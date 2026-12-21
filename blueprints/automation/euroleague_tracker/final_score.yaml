@@ -2,7 +2,7 @@ blueprint:
   name: EuroLeague Tracker – final score notification
   description: >-
     Send a notification to your phone with the result when your team's game
-    ends, for example "Win! Olympiacos 104 – 79 HTA".
+    ends, for example "Win! Olympiacos 104 – 79 Hapoel TLV".
   domain: automation
   author: Big-Edge2297
   homeassistant:
@@ -57,4 +57,4 @@ actions:
     type: notify
     device_id: !input phone
     title: "{{ win_title if a.won else loss_title }}"
-    message: "{{ a.team }} {{ a.team_score }} – {{ a.opponent_score }} {{ a.opponent }}"
+    message: "{{ a.team_name or a.team }} {{ a.team_score }} – {{ a.opponent_score }} {{ a.opponent_name or a.opponent }}"

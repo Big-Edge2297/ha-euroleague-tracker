@@ -102,7 +102,8 @@ async def test_a_followed_player_has_their_latest_game_and_season(hass, aioclien
     assert state.state == "21"
     assert state.attributes["unit_of_measurement"] == "pts"
     assert state.attributes["friendly_name"] == "Olympiacos Piraeus (EuroLeague) Sasha Vezenkov"
-    assert state.attributes["entity_picture"].startswith("https://media-cdn.cortextech.io/")
+    # Through Home Assistant, so EuroLeague's image host never sees the dashboard.
+    assert state.attributes["entity_picture"] == "/api/euroleague_tracker/player/003469"
     game = state.attributes["game"]
     assert (game["opponent_abbr"], game["game_code"], game["minutes"], game["live"]) == (
         "HTA",

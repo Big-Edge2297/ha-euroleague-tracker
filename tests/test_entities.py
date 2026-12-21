@@ -233,7 +233,9 @@ async def test_baskets_between_pre_game_and_first_live_check_fire(
     bus = async_capture_events(hass, EVENT_NAME)
 
     aioclient_mock.clear_requests()
-    mock_api(aioclient_mock, live=True)  # now live, with two baskets in the feed
+    tip = _live_pbp()
+    tip["FirstQuarter"], tip["ThirdQuarter"] = tip["ThirdQuarter"], []  # the plays as at tip-off
+    mock_api(aioclient_mock, live=True, feeds={"PlayByPlay": tip})  # now live, with two baskets
     await _tick(hass, freezer, 61)
 
     kinds = [e.data["type"] for e in bus]

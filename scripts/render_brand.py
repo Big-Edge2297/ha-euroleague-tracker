@@ -4,7 +4,7 @@
 
 Writes:
 - custom_components/euroleague_tracker/brand/{icon,logo,dark_logo}[@2x].png
-  (shown by Home Assistant 2026.3+ and in HACS)
+  (shown by Home Assistant 2026.3+ and in the Marketplace)
 - docs/images/banner.png (top of the README)
 
 Needs Playwright for Python and the Inter font; set CHROME_PATH to use an
