@@ -1,6 +1,6 @@
 # ruff and mypy are pinned so CI is the same from run to run; Dependabot proposes updates.
 # The Home Assistant test package is left unpinned: it pins Home Assistant itself, and the
 # newest one always matches the newest Home Assistant (the oldest job installs its own).
-mypy==2.4.1
+mypy==2.5.0
 pytest-homeassistant-custom-component
-ruff==0.16.9
+ruff==0.17.8
