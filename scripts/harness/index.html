@@ -99,7 +99,7 @@
         const tag = view === "compact" ? "euroleague-tracker-compact-card" : "euroleague-tracker-card";
         const card = document.createElement(tag);
         const teams = extra.teams ? { second_entity: MAD, third_entity: PAN } : {};
-        card.setConfig({ type: `custom:${tag}`, entity: ids.game, view, theme, play_by_play_rows: 4, ...teams });
+        card.setConfig({ type: `custom:${tag}`, entity: ids.game, view, theme, play_by_play_rows: 12, ...teams });
         card.hass = extra.teams ? withTeams(hassFor(key, extra.standings)) : hassFor(key, extra.standings);
         if (extra.statsTab) card._statsTab = extra.statsTab;
         if (view === "compact") card.style.cssText = "display:block;margin-bottom:8px";

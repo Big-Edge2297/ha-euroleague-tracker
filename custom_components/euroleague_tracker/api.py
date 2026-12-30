@@ -194,9 +194,16 @@ class EuroLeagueApi:
         for key in [k for k in self._cache if k.startswith(prefix)]:
             del self._cache[key]
 
-    async def _get_live(self, endpoint: str, season_code: str, game_code: int) -> Any:
-        """Call live.euroleague.net, spacing requests and honouring its rate limit."""
-        params = {"gamecode": game_path(game_code), "seasoncode": season_path(season_code)}
+    async def _get_live(self, endpoint: str, season_code: str, game_code: int, *, fresh: bool = False) -> Any:
+        """Call live.euroleague.net, spacing requests and honouring its rate limit.
+
+        The host's caches hand out copies that can be half a minute old or more, each
+        feed's its own (that is why the Header and the plays seemed to disagree).
+        fresh adds a changing parameter, so the answer is the feed as it is now.
+        """
+        params: dict[str, Any] = {"gamecode": game_path(game_code), "seasoncode": season_path(season_code)}
+        if fresh:
+            params["_"] = time.time_ns() // 1_000_000
         gate = self.gate
         async with gate.lock:
             held = gate.hold_until - time.monotonic()
@@ -370,13 +377,13 @@ class EuroLeagueApi:
         return await self._live_cached("Header", season_code, game_code, CACHE_ROUND_HEADER)
 
     async def header(self, season_code: str, game_code: int) -> dict[str, Any]:
-        return await self._get_live("Header", season_code, game_code) or {}
+        return await self._get_live("Header", season_code, game_code, fresh=True) or {}
 
     async def boxscore(self, season_code: str, game_code: int) -> dict[str, Any]:
         return await self._get_live("Boxscore", season_code, game_code) or {}
 
     async def play_by_play(self, season_code: str, game_code: int) -> dict[str, Any]:
-        return await self._get_live("PlayByPlay", season_code, game_code) or {}
+        return await self._get_live("PlayByPlay", season_code, game_code, fresh=True) or {}
 
     async def shots(self, season_code: str, game_code: int) -> dict[str, Any]:
         """Shot locations ("Points" feed), made and missed field goals."""

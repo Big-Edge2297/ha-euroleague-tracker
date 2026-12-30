@@ -145,7 +145,7 @@ async def test_basket_events_carry_the_player_code(hass: HomeAssistant, aioclien
     pbp["ThirdQuarter"].append(last)
     aioclient_mock.clear_requests()
     mock_api(aioclient_mock, live=True, feeds={"PlayByPlay": pbp})
-    await _seconds(hass, freezer, 5)
+    await _seconds(hass, freezer, 15)
     scored = [e.data for e in events if e.data["type"] in ("team_scored", "opponent_scored")]
     assert scored
     assert all(e["player_code"] == parser.player_code(last.get("PLAYER_ID")) for e in scored)

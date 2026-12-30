@@ -93,10 +93,10 @@ LIVE_MIN_SPACING: Final = 0.25  # seconds
 LIVE_HOLD_DEFAULT: Final = 30.0
 # ...and at most this long, whatever it asks: a live game mustn't freeze for an hour.
 LIVE_HOLD_MAX: Final = 300.0
-# During a game the score and clock are read on every update, from both the
-# Header and the play-by-play (the Header can lag the plays by up to a minute);
-# the heavier feeds only this often (seconds), so a short live interval stays light.
-LIVE_FEED_EVERY: Final = {"box": 30, "pbp": 0, "shots": 60, "evo": 60, "cmp": 30}
+# During a game the Header (score and clock) is read on every update, past the live
+# host's caches. The play-by-play is read as soon as the Header shows something new,
+# and otherwise this often (seconds), like the heavier feeds, so requests stay few.
+LIVE_FEED_EVERY: Final = {"box": 30, "pbp": 15, "shots": 60, "evo": 60, "cmp": 30}
 # Other games of the round: their live score is read this often while they're on.
 ROUND_LIVE_EVERY: Final = 60  # seconds
 INTERVAL_ROUND_LIVE: Final = timedelta(minutes=1)

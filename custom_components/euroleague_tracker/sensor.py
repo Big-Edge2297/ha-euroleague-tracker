@@ -80,6 +80,7 @@ class GameSensor(_Base):
     _unrecorded_attributes = frozenset(
         {
             "play_by_play",
+            "plays",
             "top_players",
             "box_score",
             "game_stats",

@@ -84,6 +84,7 @@
    "box_score": null,
    "game_stats": null,
    "play_by_play": null,
+   "plays": null,
    "shots": null,
    "coach": null,
    "previous_game": {
@@ -312,6 +313,82 @@
      "scoring": true,
      "text": "Evan Fournier: Free Throw In (13 pt)",
      "score": "61-58"
+    }
+   ],
+   "plays": [
+    {
+     "n": 306,
+     "q": 3,
+     "clock": "04:21",
+     "home": true,
+     "who": "Sasha Vezenkov",
+     "kind": "fg2",
+     "with": null,
+     "total": 11,
+     "score": [
+      63,
+      58
+     ]
+    },
+    {
+     "n": 305,
+     "q": 3,
+     "clock": "04:30",
+     "home": true,
+     "who": "Evan Fournier",
+     "kind": "dreb",
+     "with": null,
+     "total": null,
+     "score": null
+    },
+    {
+     "n": 304,
+     "q": 3,
+     "clock": "04:32",
+     "home": false,
+     "who": "Elijah Bryant",
+     "kind": "miss3",
+     "with": null,
+     "total": null,
+     "score": null
+    },
+    {
+     "n": 303,
+     "q": 3,
+     "clock": "04:45",
+     "home": null,
+     "who": null,
+     "kind": "tv_timeout",
+     "with": null,
+     "total": null,
+     "score": null
+    },
+    {
+     "n": 302,
+     "q": 3,
+     "clock": "04:45",
+     "home": true,
+     "who": "Sasha Vezenkov",
+     "kind": "foul",
+     "with": "Vasilije Micic",
+     "total": null,
+     "score": null
+    },
+    {
+     "n": 300,
+     "q": 3,
+     "clock": "05:00",
+     "home": true,
+     "who": "Evan Fournier",
+     "kind": "ft",
+     "with": null,
+     "total": 13,
+     "score": [
+      61,
+      58
+     ],
+     "made": 1,
+     "of": 1
     }
    ],
    "shots": null,
@@ -1394,6 +1471,72 @@
      "scoring": true,
      "text": "Sasha Vezenkov: Two Pointer (11 pt)",
      "score": "63-58"
+    }
+   ],
+   "plays": [
+    {
+     "n": 505,
+     "q": 4,
+     "clock": "00:00",
+     "home": false,
+     "who": "Ish Wainright",
+     "kind": "miss3",
+     "with": null,
+     "total": null,
+     "score": null
+    },
+    {
+     "n": 504,
+     "q": 4,
+     "clock": "00:02",
+     "home": true,
+     "who": "Cory Joseph",
+     "kind": "fg2",
+     "with": null,
+     "total": 27,
+     "score": [
+      104,
+      79
+     ]
+    },
+    {
+     "n": 502,
+     "q": 4,
+     "clock": "00:39",
+     "home": true,
+     "who": "Evan Fournier",
+     "kind": "fg3",
+     "with": "Tyson Ward",
+     "total": 23,
+     "score": [
+      102,
+      79
+     ]
+    },
+    {
+     "n": 501,
+     "q": 4,
+     "clock": "00:50",
+     "home": false,
+     "who": "Jacob Toppin",
+     "kind": "turnover",
+     "with": null,
+     "total": null,
+     "score": null
+    },
+    {
+     "n": 500,
+     "q": 4,
+     "clock": "00:52",
+     "home": true,
+     "who": "Evan Fournier",
+     "kind": "fg2",
+     "with": null,
+     "total": 20,
+     "score": [
+      99,
+      79
+     ]
     }
    ],
    "shots": {
@@ -4952,6 +5095,7 @@
    "box_score": null,
    "game_stats": null,
    "play_by_play": null,
+   "plays": null,
    "shots": null,
    "coach": null,
    "previous_game": {
@@ -5100,6 +5244,7 @@
    "box_score": null,
    "game_stats": null,
    "play_by_play": null,
+   "plays": null,
    "shots": null,
    "coach": null,
    "previous_game": {

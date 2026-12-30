@@ -2,7 +2,7 @@ blueprint:
   name: EuroLeague Tracker – flash the lights when your team scores
   description: >-
     Flash lights in a colour you pick when your team scores. Pick which baskets
-    count: free throws, twos, threes or any mix. Set **Delay live events by**
+    count: free throws, twos, threes or any mix. Set **Match my TV**
     in the integration's options to line the flash up with your TV.
   domain: automation
   author: Big-Edge2297

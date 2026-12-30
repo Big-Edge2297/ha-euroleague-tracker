@@ -230,25 +230,6 @@ test("live: score, clock and the quarter in play", async () => {
   );
 });
 
-test("live: play-by-play, newest first, with the score on scoring plays", async () => {
-  const el = await game("live");
-  const plays = $$(el, ".play").map(text);
-  assert.equal(plays.length, 4);
-  assert.equal(plays[0], "04:21 Sasha Vezenkov: Two Pointer (11 pt) 63-58");
-  assert.equal(plays[1], "04:30 Evan Fournier: Def Rebound");
-  assert.ok($(el, ".play.scoring"), "scoring plays are marked");
-});
-
-test("live: play_by_play_rows sets how many plays show, 0 hides them", async () => {
-  assert.equal(
-    $$(await game("live", { play_by_play_rows: 2 }), ".play").length,
-    2,
-  );
-  const none = await game("live", { play_by_play_rows: 0 });
-  assert.equal($$(none, ".play").length, 0);
-  assert.doesNotMatch(cardText(none), /Play-by-play/);
-});
-
 test("live: the venue line shows attendance", async () => {
   assert.match(cardText(await game("live")), /Sunel Arena · 6,337 fans/);
 });
@@ -281,23 +262,27 @@ test("final: the full box score, starters first, two lines a player", async () =
   const box = $(el, '.sbox[aria-label="Box score"]')!;
   assert.ok(box);
   const lines = [...box.querySelectorAll(".bs-line:not(.total)")];
-  // 10 played; starters (S) first by PIR, then the bench by PIR.
+  // 10 played; starters first by PIR, then the bench by PIR.
   assert.equal(lines.length, 10);
   assert.equal(
     text(lines[0]),
-    "#34 Cory Joseph S 27 1 3 31 37:49 · 2P 5/7 · 3P 5/6 · FT 2/2 · 2 stl · 2 to · 0 blk · 2 pf",
+    "34 Cory Joseph 27 1 3 31 37:49 · 2P 5/7 · 3P 5/6 · FT 2/2 · 2 stl · 2 to · 2 pf",
   );
   assert.deepEqual(
     lines.map((l) => text(l.querySelector(".bs-name"))).slice(0, 6),
     [
-      "#34 Cory Joseph S",
-      "#94 Evan Fournier S",
-      "#14 Sasha Vezenkov S",
-      "#88 Tyrique Jones S",
-      "#3 Tyson Ward S",
-      "#45 Donta Hall",
+      "Cory Joseph",
+      "Evan Fournier",
+      "Sasha Vezenkov",
+      "Tyrique Jones",
+      "Tyson Ward",
+      "Donta Hall",
     ],
   );
+  assert.deepEqual([...box.querySelectorAll(".bs-row.h .bs-group")].map(text), ["Starters", "Bench"]);
+  assert.equal(box.querySelectorAll(".bs-no.started").length, 5);
+  // The best of a column stands out: Joseph's points and PIR.
+  assert.deepEqual([...lines[0].querySelectorAll(".top")].map(text).slice(0, 1), ["27"]);
   assert.match(text(box.querySelector(".bs-line.total")), /^Team 104 36 23 121 2P 26\/40 · 3P 12\/30 · FT 16\/22/);
   assert.match(text(box), /Did not play: Nikolaos Plotas, Bryant Dunston/);
   // With tabs, your players open their page; the other club's are plain.

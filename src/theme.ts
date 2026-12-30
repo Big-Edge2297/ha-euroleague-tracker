@@ -207,6 +207,51 @@ export function safeImage(url: unknown): string | undefined {
   }
 }
 
+/** How a club is coloured on the card: text and lines, filled shapes, and the text on those. */
+export interface ClubTones {
+  text: string;
+  fill: string;
+  on: string;
+}
+
+/**
+ * A club's tones. Text goes to 4.5:1 on the card; a filled shape only needs to
+ * stand out from it (2:1), so a deep navy stays navy. On the team theme the card
+ * is your club's colour: there your club is the accent and the other side the
+ * theme's "other", as in the rest of the card.
+ */
+export function clubTones(theme: ThemeName, color: unknown, own: boolean, darkMode?: boolean): ClubTones {
+  const c = safeColor(color);
+  const text = clubAccent(theme, c, darkMode);
+  if (!c || !text) {
+    return own
+      ? { text: "var(--elt-accent)", fill: "var(--elt-accent)", on: "var(--elt-accent-fg)" }
+      : { text: "var(--elt-fg)", fill: "var(--elt-other)", on: "var(--elt-fg)" };
+  }
+  const dark = theme === "dark" || (theme === "auto" && darkMode !== false);
+  const bg = dark ? DARK_CARD : LIGHT_CARD;
+  const fill = vivid(c, bg, 2);
+  return { text: vivid(c, bg, 4.5), fill, on: readableOn(fill) };
+}
+
+/** The colour, stronger until it stands out this much: its own hue first (navy to blue), white only after that. */
+function vivid(color: string, bgLuminance: number, target: number): string {
+  const enough = (c: string) => contrast(luminance(c), bgLuminance) >= target;
+  if (enough(color)) return color;
+  if (bgLuminance >= 0.5) {
+    let c = color;
+    for (let step = 1; step <= 20 && !enough(c); step++) c = mix(color, "#000000", step * 0.05);
+    return c;
+  }
+  const rgb = hexToRgb(color) ?? [128, 128, 128];
+  const most = Math.max(...rgb, 1);
+  const bright = `#${rgb.map((v) => Math.round((v * 255) / most).toString(16).padStart(2, "0")).join("")}`;
+  let c = color;
+  for (let step = 1; step <= 20 && !enough(c); step++) c = mix(color, bright, step * 0.05);
+  for (let step = 1; step <= 20 && !enough(c); step++) c = mix(bright, "#FFFFFF", step * 0.05);
+  return c;
+}
+
 /**
  * Another club's colour for highlights on the card, kept visible like the
  * accent. On the team theme the card is the main club's colour, so other

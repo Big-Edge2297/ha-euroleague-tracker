@@ -18,7 +18,7 @@ import { styles } from "./styles";
 import { ATTRIBUTION_PREFIX, DOMAIN, isGameSensor } from "./tile-features";
 import "./live-clock";
 import { clubCode } from "./clubs";
-import { clubAccent, safeColor, safeImage, themeVars, type ThemeName } from "./theme";
+import { clubAccent, clubTones, safeColor, safeImage, themeVars, type ThemeName } from "./theme";
 
 // The integration loads the card as ".../euroleague-tracker-card.js?v=<version>".
 const CARD_VERSION = (() => {
@@ -33,7 +33,7 @@ const CARD_VERSION = (() => {
 const CARD_DEFAULTS = {
   view: "tabs",
   theme: "auto",
-  play_by_play_rows: 4,
+  play_by_play_rows: 12,
   show_shot_chart: true,
   show_round_tab: true,
   animations: true,
@@ -300,6 +300,10 @@ export class EuroLeagueTrackerCard extends LitElement {
     _team: { state: true },
     _boxSide: { state: true },
     _gameView: { state: true },
+    _playsQuarter: { state: true },
+    _playsAll: { state: true },
+    _playsBaskets: { state: true },
+    _playsFull: { state: true },
     _player: { state: true },
     _playersView: { state: true },
   };
@@ -329,6 +333,13 @@ export class EuroLeagueTrackerCard extends LitElement {
   /** Whose players the box score shows. */
   private _boxSide: "team" | "opponent" = "team";
   private _gameView: "stats" | "box" | "plays" | "flow" = "stats";
+  /** The Plays view: the quarter picked (null = the latest), and whether it shows all of it. */
+  private _playsQuarter: number | null = null;
+  private _playsAll = false;
+  private _playsBaskets = false;
+  /** A whole quarter, as the integration last sent it, and what was asked for. */
+  private _playsFull?: { of: string; plays?: Attrs[]; failed?: boolean };
+  private _playsAsked = "";
   /** The player whose page is open in the Players tab (his code); null = the roster. */
   private _player: string | null = null;
   private _playersView: "roster" | "leaders" = "roster";
@@ -466,7 +477,7 @@ export class EuroLeagueTrackerCard extends LitElement {
           schema: [
             {
               name: "play_by_play_rows",
-              selector: { number: { min: 0, max: 10, mode: "box" } },
+              selector: { number: { min: 0, max: 15, mode: "box" } },
             },
             {
               name: "standings_rows",
@@ -550,6 +561,7 @@ export class EuroLeagueTrackerCard extends LitElement {
   protected updated(changed: PropertyValues): void {
     super.updated?.(changed);
     this._scheduleTick();
+    void this._loadPlays();
     if (
       changed.has("_statsTab") ||
       changed.has("_tab") ||
@@ -712,6 +724,8 @@ export class EuroLeagueTrackerCard extends LitElement {
       .clock=${a.clock ?? null}
       .running=${!!a.clock_running && !a.timeout && !a.period_break}
       .readAt=${a.clock_at ?? null}
+      .game=${`${a.team_abbr ?? ""}|${a.game_code ?? ""}`}
+      .exact=${!!a.timeout}
       .prefix=${prefix}
       .fallback=${fallback}
     ></elt-live-clock>`;
@@ -1052,7 +1066,7 @@ export class EuroLeagueTrackerCard extends LitElement {
   private _renderGameViews(state: string, a: Attrs) {
     const hasStats = !!(a.game_stats?.team && a.game_stats?.opponent);
     const hasBox = !!(a.box_score?.team?.length || a.box_score?.opponent?.length || a.top_players?.team?.length);
-    const hasPlays = (this._config.play_by_play_rows ?? 4) > 0 && !!a.play_by_play?.length;
+    const hasPlays = (this._config.play_by_play_rows ?? 12) > 0 && !!a.plays?.length;
     const views = (
       [
         ["stats", "Team stats", hasStats],
@@ -1068,7 +1082,7 @@ export class EuroLeagueTrackerCard extends LitElement {
         : view === "box"
           ? this._renderPlayers(state, a)
           : view === "plays"
-            ? this._renderPlays(a)
+            ? this._renderPlays(state, a)
             : html`${this._renderFlow(state, a)}
               ${state === "IN" ? this._renderSituation(a) : nothing}
               ${state === "POST" && this._config.show_shot_chart !== false ? this._renderShots(a) : nothing}`;
@@ -1374,29 +1388,211 @@ export class EuroLeagueTrackerCard extends LitElement {
     </div>`;
   }
 
-  private _renderPlays(a: Attrs) {
-    const rows = this._config.play_by_play_rows ?? 4;
-    const plays: Attrs[] = (a.play_by_play ?? []).slice(0, rows);
-    if (!rows || !plays.length) return nothing;
+  /** The two clubs' colours, and which side of the card is home. */
+  private _tones(a: Attrs, side: "team" | "opponent") {
+    const theme = (this._config.theme ?? "auto") as ThemeName;
+    const color = side === "team" ? this._teamColor(a) : a.opponent_colors?.[0];
+    return clubTones(theme, color, side === "team", this.hass?.themes?.darkMode);
+  }
+
+  private _toneStyle(a: Attrs, side: "team" | "opponent"): string {
+    const t = this._tones(a, side);
+    return `--c:${t.text};--c-fill:${t.fill};--c-on:${t.on}`;
+  }
+
+  /** A play in words: what happened, who else was in it, and the player's points so far. */
+  private _playWords(p: Attrs): string {
+    const assist = p.with ? ` · assist ${p.with}` : "";
+    const pts = p.total ? ` · ${p.total} pts` : "";
+    const on = p.with ? ` on ${p.with}` : "";
+    switch (p.kind) {
+      case "fg2":
+        return `2-pointer${pts}${assist}`;
+      case "fg3":
+        return `3-pointer${pts}${assist}`;
+      case "miss2":
+      case "miss3":
+        return `missed ${p.kind === "miss2" ? 2 : 3}-pointer${p.with ? ` · blocked by ${p.with}` : ""}`;
+      case "ft":
+        return p.of === 1
+          ? `${p.made ? "" : "missed "}free throw${p.made ? pts : ""}`
+          : `${p.made} of ${p.of} free throws${p.made ? pts : ""}`;
+      case "oreb":
+        return "offensive rebound";
+      case "dreb":
+        return "defensive rebound";
+      case "turnover":
+        return `turnover${p.with ? ` · stolen by ${p.with}` : ""}`;
+      case "steal":
+        return "steal";
+      case "block":
+        return "block";
+      case "foul":
+        return `foul${on}`;
+      case "offensive_foul":
+        return `offensive foul${on}`;
+      case "unsportsmanlike":
+        return `unsportsmanlike foul${on}`;
+      case "disruptive":
+        return `disruptive foul${on}`;
+      case "disqualifying":
+        return `disqualifying foul${on}`;
+      case "technical":
+        return "technical foul";
+      case "coach_technical":
+        return "coach's technical foul";
+      case "bench_technical":
+        return "bench technical foul";
+      case "challenge":
+        return "coach's challenge";
+      case "timeout":
+        return "timeout";
+      case "tv_timeout":
+        return "TV timeout";
+      default:
+        return "";
+    }
+  }
+
+  /** What the Plays view needs from the integration beyond the sensor's latest plays, if anything. */
+  private _playsWanted(state: string, a: Attrs): { of: string; key: string; quarter: number } | undefined {
+    const latest = a.plays?.[0]?.q as number | undefined;
+    if (!latest) return undefined;
+    const quarter = Math.min(this._playsQuarter ?? latest, latest);
+    if (quarter === latest && !this._playsAll && !this._playsBaskets) return undefined;
+    const of = `${this._entity}|${a.game_code ?? ""}|${quarter}`;
+    // The quarter being played is asked for again whenever a play comes in.
+    const now = quarter === latest ? JSON.stringify(a.plays[0]) : "";
+    return { of, key: `${of}|${state}|${now}`, quarter };
+  }
+
+  /** Ask for a whole quarter once per change; the plays on show stay until the answer. */
+  private async _loadPlays(): Promise<void> {
+    const st = this._state(this._entity);
+    const onPlays =
+      this._gameView === "plays" && ["game", "tabs"].includes(this._config?.view ?? "tabs") && !!st?.attributes;
+    const want = onPlays ? this._playsWanted(st.state, st.attributes) : undefined;
+    if (!want) {
+      this._playsAsked = "";
+      return;
+    }
+    if (want.key === this._playsAsked) return;
+    this._playsAsked = want.key;
+    let plays: Attrs[] | undefined;
+    try {
+      const answer = await this.hass.callWS({
+        type: `${DOMAIN}/plays`,
+        entity_id: this._entity,
+        quarter: want.quarter,
+      });
+      plays = answer?.plays;
+    } catch {
+      plays = undefined;
+    }
+    if (this._playsAsked !== want.key) return; // something else was asked for meanwhile
+    const before = this._playsFull?.of === want.of ? this._playsFull.plays : undefined;
+    this._playsFull = { of: want.of, plays: plays ?? before, failed: !plays && !before };
+  }
+
+  /**
+   * The plays in two columns, home on the left like the score above, the clock
+   * between them. A quarter can be picked, and only its baskets shown.
+   */
+  private _renderPlays(state: string, a: Attrs) {
+    const rows = this._config.play_by_play_rows ?? 12;
+    const latest: number = a.plays?.[0]?.q;
+    if (!rows || !latest) return nothing;
+    const quarter = Math.min(this._playsQuarter ?? latest, latest);
+    const want = this._playsWanted(state, a);
+    const full = want && this._playsFull?.of === want.of ? this._playsFull : undefined;
+    const known: Attrs[] | undefined = full?.plays ?? (quarter === latest ? a.plays : undefined);
+    const filtered = (known ?? []).filter((p) => !this._playsBaskets || p.score);
+    const whole = this._playsAll || this._playsBaskets;
+    const plays = whole ? filtered : filtered.slice(0, rows);
+    const more = !whole && (filtered.length > rows || (!full && a.plays.length > rows));
+    const homeSide = a.team_homeaway === "away" ? "opponent" : "team";
+    const awaySide = homeSide === "team" ? "opponent" : "team";
+    const label = (q: number) => (q <= 4 ? `Q${q}` : q === 5 ? "OT" : `${q - 4}OT`);
+    const short = (n: string) => {
+      const [first, ...rest] = n.split(" ");
+      return rest.length ? `${first[0]}. ${rest.join(" ")}` : n;
+    };
     const run = a.run;
-    const runText = run?.points
-      ? `${clubCode(run.side === "team" ? a.team_abbr : a.opponent_abbr)} on a ${run.points}-0 run`
-      : "";
-    return html`<div>
-      <div class="head" style="margin-bottom:6px">
-        <span class="section-title" style="margin:0">Play-by-play</span>
-        ${runText ? html`<span class="run">${runText}</span>` : nothing}
-      </div>
-      <div class="plays">
-        ${plays.map(
-          (p) =>
-            html`<div class="play ${p.scoring ? "scoring" : ""}">
-              <span class="t">${p.clock ?? ""}</span
-              ><span class="text">${p.text}</span
-              ><span class="sc">${p.scoring && p.score ? p.score : ""}</span>
-            </div>`,
+    const runText =
+      quarter === latest && run?.points
+        ? `${clubCode(run.side === "team" ? a.team_abbr : a.opponent_abbr)} on a ${run.points}-0 run`
+        : "";
+    const row = (p: Attrs) => {
+      const words = this._playWords(p);
+      const score = p.score
+        ? html`<span class="pl-sc"
+            ><b class=${p.home ? "on" : ""}>${p.score[0]}</b><i>–</i><b class=${p.home ? "" : "on"}>${p.score[1]}</b></span
+          >`
+        : nothing;
+      if (p.home === null || p.home === undefined) {
+        return html`<div class="pl-row mid" role="listitem"><span class="pl-both">${words} · ${p.clock}</span></div>`;
+      }
+      const side = p.home ? homeSide : awaySide;
+      const who = p.who ? short(p.who) : (a[`${side}_name`] ?? clubCode(a[`${side}_abbr`]));
+      return html`<div
+        class="pl-row ${p.home ? "home" : "away"} ${p.score ? "basket" : ""}"
+        role="listitem"
+        style=${this._toneStyle(a, side)}
+      >
+        <span class="pl-cell"><b class="pl-who">${who}</b><span class="pl-what">${words}</span></span>
+        <span class="pl-mid">${score}<span class="pl-t">${p.clock}</span></span>
+      </div>`;
+    };
+    return html`<div class="pls">
+      ${
+        latest > 1
+          ? html`<div class="chips" role="tablist" aria-label="Quarter">
+              ${Array.from({ length: latest }, (_, i) => latest - i).map(
+                (q) =>
+                  html`<button
+                    role="tab"
+                    aria-selected=${q === quarter ? "true" : "false"}
+                    @click=${() => {
+                      this._playsQuarter = q === latest ? null : q;
+                      this._playsAll = false;
+                    }}
+                  >
+                    ${label(q)}
+                  </button>`,
+              )}
+            </div>`
+          : nothing
+      }
+      <div class="chips" role="tablist" aria-label="Which plays">
+        ${([false, true] as const).map(
+          (baskets) =>
+            html`<button
+              role="tab"
+              aria-selected=${this._playsBaskets === baskets ? "true" : "false"}
+              @click=${() => (this._playsBaskets = baskets)}
+            >
+              ${baskets ? "Baskets only" : "All plays"}
+            </button>`,
         )}
       </div>
+      ${runText ? html`<span class="run">${runText}</span>` : nothing}
+      <div class="sbox pl-box" role="list" aria-label="Plays">
+        ${plays.map(row)}
+        ${
+          plays.length
+            ? nothing
+            : html`<div class="foot">
+                ${full?.failed ? "These plays couldn't be loaded. Try again in a moment." : known ? "No baskets yet." : "Loading…"}
+              </div>`
+        }
+      </div>
+      ${
+        more || this._playsAll
+          ? html`<button class="wide" @click=${() => (this._playsAll = !this._playsAll)}>
+              ${this._playsAll ? "Show fewer" : "Show the whole quarter"}
+            </button>`
+          : nothing
+      }
     </div>`;
   }
 
@@ -1449,60 +1645,85 @@ export class EuroLeagueTrackerCard extends LitElement {
       this._statsTab = "players";
       this._playersView = "roster";
     };
-    const made = (m: number[]) => `${m[0]}/${m[1]}`;
+    // The best of each column (all of them on a tie), in the club's colour.
+    const best = (key: string) => Math.max(0, ...played.map((p) => p[key] ?? 0));
+    const tops: Record<string, number> = Object.fromEntries(
+      ["points", "rebounds", "assists", "pir"].map((k) => [k, best(k)]),
+    );
+    const cell = (p: Attrs, key: string, bold = false) =>
+      html`<span class="${bold ? "b" : ""} ${p[key] > 0 && p[key] === tops[key] ? "top" : ""}">${p[key]}</span>`;
     const name = (p: Attrs) => {
-      const label = html`<span class="no">#${p.number}</span>${p.name}${
-        p.starter ? html`<span class="s" title="Started">S</span>` : nothing
-      }`;
       // Only where the card has tabs to take you to the player's page.
       const tabs = (this._config.view ?? "tabs") === "tabs";
       return tabs && side === "team" && p.code && roster.has(p.code)
-        ? html`<button class="bs-name link" @click=${() => open(p.code)}>
-            ${label}
-          </button>`
-        : html`<span class="bs-name">${label}</span>`;
+        ? html`<button class="bs-name link" @click=${() => open(p.code)}>${p.name}</button>`
+        : html`<span class="bs-name">${p.name}</span>`;
     };
+    // Shots only if any were taken, and the rest only if there is some.
+    const detail = (p: Attrs) => {
+      const shots = (
+        [
+          ["2P", p.fg2],
+          ["3P", p.fg3],
+          ["FT", p.ft],
+        ] as [string, number[] | undefined][]
+      ).filter(([, v]) => v?.[1]);
+      const rest = (
+        [
+          ["stl", p.steals],
+          ["blk", p.blocks],
+          ["to", p.turnovers],
+          ["pf", p.fouls],
+        ] as [string, number][]
+      ).filter(([, v]) => v);
+      return html`${p.minutes}${shots.map(([l, v]) => html` · ${l} <b>${v![0]}/${v![1]}</b>`)}${rest.map(
+        ([l, v]) => ` · ${v} ${l}`,
+      )}`;
+    };
+    const player = (p: Attrs) =>
+      html`<div class="bs-line">
+        <div class="bs-row">
+          <span class="bs-no ${p.starter ? "started" : ""}">${p.number}</span>${name(p)}${cell(p, "points", true)}${cell(
+            p,
+            "rebounds",
+          )}${cell(p, "assists")}${cell(p, "pir", true)}
+        </div>
+        <div class="bs-more">
+          <div class="bs-bar" aria-hidden="true">
+            <span style=${`width:${tops.points ? Math.round((100 * (p.points ?? 0)) / tops.points) : 0}%`}></span>
+          </div>
+          <div class="bs-sub">${detail(p)}</div>
+        </div>
+      </div>`;
+    const group = (title: string, players: Attrs[]) =>
+      players.length
+        ? html`<div class="bs-row h">
+              <span class="bs-group">${title}</span><span>PTS</span><span>REB</span><span>AST</span><span>PIR</span>
+            </div>
+            ${players.map(player)}`
+        : nothing;
     const sideName = (k: "team" | "opponent") => a[`${k}_name`] ?? a[`${k}_abbr`] ?? k;
-    return html`<div class="sbox" role="group" aria-label="Box score">
-      <div class="sbox-h row">
-        <span class="t">Box score</span><span class="r dim">S = started</span>
-      </div>
-      <div class="seg" role="tablist" aria-label="Team">
+    return html`<div class="sbox bs" role="group" aria-label="Box score" style=${this._toneStyle(a, side)}>
+      <div class="seg clubs" role="tablist" aria-label="Team">
         ${(["team", "opponent"] as const).map(
           (k) =>
             html`<button
               role="tab"
               aria-selected=${side === k ? "true" : "false"}
+              style=${this._toneStyle(a, k)}
               @click=${() => (this._boxSide = k)}
             >
-              ${sideName(k)}
+              ${sideName(k)} <span class="pts">${a[`${k}_score`] ?? ""}</span>
             </button>`,
         )}
       </div>
-      <div class="bs-row h">
-        <span class="bs-name">Player</span><span>PTS</span><span>REB</span><span>AST</span
-        ><span>PIR</span>
-      </div>
-      ${played.map(
-        (p) =>
-          html`<div class="bs-line">
-            <div class="bs-row">
-              ${name(p)}<span class="b">${p.points}</span><span
-                >${p.rebounds}</span
-              ><span>${p.assists}</span><span class="b">${p.pir}</span>
-            </div>
-            <div class="bs-sub">
-              ${p.minutes} · 2P ${made(p.fg2)} · 3P ${made(p.fg3)} · FT
-              ${made(p.ft)} · ${p.steals} stl · ${p.turnovers} to ·
-              ${p.blocks} blk · ${p.fouls} pf
-            </div>
-          </div>`,
-      )}
+      ${group("Starters", played.filter((p) => p.starter))}
+      ${group("Bench", played.filter((p) => !p.starter))}
       ${
         tot
           ? html`<div class="bs-line total">
               <div class="bs-row">
-                <span class="bs-name">Team</span><span>${tot.points ?? "–"}</span
+                <span class="bs-group">Team</span><span>${tot.points ?? "–"}</span
                 ><span>${tot.rebounds ?? "–"}</span
                 ><span>${tot.assists ?? "–"}</span><span>${tot.pir ?? "–"}</span>
               </div>

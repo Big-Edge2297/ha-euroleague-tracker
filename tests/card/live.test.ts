@@ -80,6 +80,53 @@ test("back on the page after a view switch, the clock counts on", async () => {
   assert.equal(pill(el), "LIVE · Q3 04:53");
 });
 
+/** The card after another update with these game attributes. */
+async function update(el: any, attrs: Record<string, unknown>) {
+  const g = gameState("live");
+  Object.assign(g.attributes, attrs);
+  el.hass = makeHass("live", { game: g });
+  await settle(el);
+}
+
+test("a repeated reading doesn't send the clock back up", async () => {
+  const at = (s: number) => new Date(NOW + s * 1000).toISOString();
+  const el = await mount({ clock: "Q3 04:59", clock_running: true, clock_at: at(0) });
+  await seconds(el, 27);
+  assert.equal(pill(el), "LIVE · Q3 04:32");
+  // EuroLeague's clock is still on the last play: hold, don't jump to 4:59.
+  await update(el, { clock: "Q3 04:59", clock_running: false, clock_at: at(0) });
+  assert.equal(pill(el), "LIVE · Q3 04:32");
+  // A basket at 4:40: held until the count gets below what is shown, then on from there.
+  await update(el, { clock: "Q3 04:40", clock_running: true, clock_at: at(27) });
+  assert.equal(pill(el), "LIVE · Q3 04:32");
+  await seconds(el, 10);
+  assert.equal(pill(el), "LIVE · Q3 04:30");
+});
+
+test("updates with nothing new don't stop or restart the count", async () => {
+  const same = { clock: "Q3 07:01", clock_running: true, clock_at: new Date(NOW).toISOString() };
+  const el = await mount(same);
+  for (let i = 0; i < 5; i++) {
+    await seconds(el, 5);
+    await update(el, same);
+  }
+  assert.equal(pill(el), "LIVE · Q3 06:36");
+  await update(el, { ...same, clock: "Q3 06:33", clock_at: new Date(NOW + 25000).toISOString() });
+  assert.equal(pill(el), "LIVE · Q3 06:33");
+});
+
+test("the exact clock shows in a timeout, after a big correction and in a new period", async () => {
+  const at = new Date(NOW).toISOString();
+  const el = await mount({ clock: "Q3 04:59", clock_running: true, clock_at: at });
+  await seconds(el, 20);
+  await update(el, { clock: "Q3 04:59", clock_running: false, clock_at: at, timeout: { side: "team", tv: false, challenge: false } });
+  assert.equal(el.shadowRoot.querySelector("elt-live-clock")?.shown()[0], "Q3 04:59");
+  await update(el, { clock: "Q3 06:10", clock_running: false, clock_at: at });
+  assert.equal(pill(el), "LIVE · Q3 06:10");
+  await update(el, { clock: "Q4 10:00", clock_running: false, clock_at: at });
+  assert.equal(pill(el), "LIVE · Q4 10:00");
+});
+
 test("a new reading restarts the count", async () => {
   const el = await mount({ clock: "Q3 05:00", clock_running: true, clock_at: new Date(NOW).toISOString() });
   await seconds(el, 6);

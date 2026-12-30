@@ -62,6 +62,8 @@ PBP_INTERESTING = {
     "O",
     "CM",
     "CMU",
+    "CMU_DI",
+    "OF",
     "CMT",
     "TOUT",
     "TOUT_TV",
@@ -486,6 +488,145 @@ def parse_play_by_play(pbp: dict[str, Any], team_code: str, limit: int = 8) -> d
     }
 
 
+# The play types the card's Plays view shows, by what they are.
+PLAY_KINDS = {
+    "2FGM": "fg2",
+    "3FGM": "fg3",
+    "2FGA": "miss2",
+    "3FGA": "miss3",
+    "FTM": "ft",
+    "FTA": "ft",
+    "O": "oreb",
+    "D": "dreb",
+    "TO": "turnover",
+    "ST": "steal",
+    "FV": "block",
+    "CM": "foul",
+    "OF": "offensive_foul",
+    "CMU": "unsportsmanlike",
+    "CMU_DI": "disruptive",
+    "CMT": "technical",
+    "CMTI": "technical",
+    "CMT1": "technical",
+    "CMT2": "technical",
+    "CMD": "disqualifying",
+    "C": "coach_technical",
+    "B": "bench_technical",
+    "TOUT": "timeout",
+    "TOUT_TV": "tv_timeout",
+    "CCH": "challenge",
+}
+_FOUL_KINDS = {"foul", "offensive_foul", "unsportsmanlike", "disruptive", "technical", "disqualifying"}
+PLAYS_ON_SENSOR = 15
+# How far apart (rows, seconds) two rows of one play can be: an assist is often logged a few seconds late.
+_JOIN_ROWS, _JOIN_SECONDS = 6, 8
+_TOTAL_POINTS = re.compile(r"([0-9]+)\s*pt\)")
+
+
+def game_plays(pbp: dict[str, Any] | None, quarter: int | None = None) -> list[dict[str, Any]]:
+    """A quarter's plays (the latest one by default), newest first, related rows joined.
+
+    An assist goes with its basket, a drawn foul with the foul, a steal with the
+    turnover, a block with the shot, and a trip's free throws are one play. Each is
+    {"n", "q", "clock", "home", "who", "kind", "with", "made", "of", "total", "score"};
+    home is None for a play of neither team (a TV timeout), score is [home, away].
+    """
+    rows = numbered_periods(pbp_rows(pbp))
+    if not rows:
+        return []
+    wanted = quarter or rows[-1][0]
+    home_code = clean_code((pbp or {}).get("CodeTeamA"))
+    plays: list[dict[str, Any]] = []
+    # (row index, play) of the latest ones, to join the rows that belong to them.
+    recent: list[tuple[int, dict[str, Any]]] = []
+    drawn: list[tuple[int, int, bool, str]] = []  # drawn fouls logged before their foul
+
+    def near(index: int, at: int, kinds: set[str], home: bool | None) -> dict[str, Any] | None:
+        """The latest play of these kinds, close by and still on its own."""
+        close = [p for i, p in recent if index - i <= _JOIN_ROWS and abs(int(p["_at"]) - at) <= _JOIN_SECONDS]
+        fits = [p for p in close if p["kind"] in kinds and p["home"] is home and p["with"] is None]
+        return fits[-1] if fits else None
+
+    index = 0
+    for q, row in rows:
+        ptype = (row.get("PLAYTYPE") or "").strip()
+        if q != wanted or ptype in ("IN", "OUT"):
+            continue
+        index += 1
+        code = clean_code(row.get("CODETEAM"))
+        home = (code == home_code) if code else None
+        who = pretty_name(row.get("PLAYER")) or None
+        at = clock_seconds(row.get("MARKERTIME"))
+        if at is None:
+            continue
+        other = None if home is None else not home
+        if ptype == "AS" and who:
+            if p := near(index, at, {"fg2", "fg3"}, home):
+                p["with"] = who
+            continue
+        if ptype == "ST" and who and (p := near(index, at, {"turnover"}, other)):
+            p["with"] = who
+            continue
+        if ptype == "FV" and who and (p := near(index, at, {"miss2", "miss3"}, other)):
+            p["with"] = who
+            continue
+        if ptype == "RV":
+            if who and (p := near(index, at, _FOUL_KINDS, other)):
+                p["with"] = who
+            elif who and home is not None:
+                drawn.append((index, at, home, who))
+            continue
+        kind = PLAY_KINDS.get(ptype)
+        if kind is None:
+            continue
+        a, b = to_int(row.get("POINTS_A")), to_int(row.get("POINTS_B"))
+        score = [a, b] if a is not None and b is not None else None
+        points = _TOTAL_POINTS.search(row.get("PLAYINFO") or "")
+        total = int(points.group(1)) if points else None
+        if kind == "ft":
+            made = int(ptype == "FTM")
+            last = next((p for i, p in reversed(recent) if index - i <= _JOIN_ROWS), None)
+            if (
+                last
+                and last["kind"] == "ft"
+                and last["who"] == who
+                and last["_at"] == at
+                and last["home"] is home
+            ):
+                last["made"] += made
+                last["of"] += 1
+                last["total"] = total if total is not None else last["total"]
+                last["score"] = score or last["score"]
+                recent.append((index, last))
+                continue
+        play = {
+            "n": to_int(row.get("NUMBEROFPLAY")),
+            "q": q,
+            "clock": f"{at // 60:02d}:{at % 60:02d}",
+            "home": home,
+            "who": who,
+            "kind": kind,
+            "with": None,
+            "total": total if kind in ("fg2", "fg3", "ft") else None,
+            "score": score if kind in ("fg2", "fg3", "ft") else None,
+            "_at": at,
+        }
+        if kind == "ft":
+            play.update(made=made, of=1)
+        if kind in _FOUL_KINDS:
+            for d in reversed(drawn):
+                if index - d[0] <= _JOIN_ROWS and d[2] is other and abs(d[1] - at) <= 2:
+                    play["with"] = d[3]
+                    drawn.remove(d)
+                    break
+        plays.append(play)
+        recent.append((index, play))
+    for p in plays:
+        del p["_at"]
+    plays.reverse()
+    return plays
+
+
 SCORING_POINTS = {"FTM": 1, "2FGM": 2, "3FGM": 3}
 SCORING_KIND = {"FTM": "free_throw", "2FGM": "two_pointer", "3FGM": "three_pointer"}
 
@@ -819,6 +960,7 @@ def build_game_attributes(
             "box_score": None,
             "game_stats": None,
             "play_by_play": None,
+            "plays": None,
             "shots": None,
             "coach": None,
             "previous_game": prev_game,
@@ -867,6 +1009,8 @@ def build_game_attributes(
         parsed_pbp = parse_play_by_play(pbp, us_code)
         attrs["play_by_play"] = parsed_pbp.get("plays")
         attrs["last_play"] = parsed_pbp.get("last_play")
+        # The latest quarter's latest plays, for the card; it asks for the rest when needed.
+        attrs["plays"] = game_plays(pbp)[:PLAYS_ON_SENSOR]
         if state == STATE_IN:
             attrs["quarter"] = parsed_pbp.get("quarter")
 
@@ -1825,7 +1969,7 @@ def titlecase_venue(venue: str | None) -> str | None:
 # Fouls that count towards the team-foul penalty (FIBA): personal, offensive,
 # unsportsmanlike, disqualifying and players' technical fouls. Coach and bench
 # fouls ("C", "B") don't count.
-TEAM_FOUL_TYPES = frozenset({"CM", "OF", "CMU", "CMD", "CMT", "CMT1", "CMT2", "CMTI"})
+TEAM_FOUL_TYPES = frozenset({"CM", "OF", "CMU", "CMU_DI", "CMD", "CMT", "CMT1", "CMT2", "CMTI"})
 TEAM_FOUL_LIMIT = 4  # from the 5th team foul in a quarter, every foul gives free throws
 RUN_THRESHOLDS = (8, 10, 12, 15, 20)
 RUN_SHOWN_FROM = 5  # the card mentions a run from 5-0
@@ -2063,6 +2207,73 @@ def timeout_now(
     code = clean_code(row.get("CODETEAM"))
     side = "team" if code == team_code else "opponent" if code else None
     return {"side": side, "tv": False, "challenge": ptype == "CCH"}
+
+
+# After these plays the clock is stopped until play restarts, which the feed doesn't log.
+# The seconds are how long that usually takes; None: until the next play.
+_CLOCK_STOPPED: dict[str, int | None] = {
+    "CM": 20,
+    "RV": 20,
+    "OF": 12,
+    "TO": 10,
+    "FTM": 8,
+    "FTA": 8,
+    "JB": 10,
+    "BP": 10,
+    "TOUT": None,
+    "TOUT_TV": None,
+    "CCH": None,
+    "EP": None,
+    "EG": None,
+}
+
+
+def latest_play(pbp: dict[str, Any] | None) -> tuple[int, int | None, str] | None:
+    """(period, number, type) of the latest play that isn't a substitution."""
+    rows = numbered_periods(pbp_rows(pbp))
+    i = _last_play_index(rows)
+    if i is None:
+        return None
+    q, row = rows[i]
+    return q, to_int(row.get("NUMBEROFPLAY")), (row.get("PLAYTYPE") or "").strip()
+
+
+def clock_restart(pbp: dict[str, Any] | None, header: dict[str, Any] | None) -> tuple[bool, int | None]:
+    """Whether the game clock runs, as (known, seconds until it does).
+
+    EuroLeague's clock is the time of the latest play, so it stands still between
+    plays while the real one runs on. The latest play tells which it is: after a
+    rebound, a steal, a missed shot or a basket the clock runs (0); after a foul, a
+    turnover or free throws it starts again a little later; after a timeout or the
+    end of a period only with the next play (None). (False, None): no play to go by.
+    """
+    rows = numbered_periods(pbp_rows(pbp))
+    i = _last_play_index(rows)
+    quarter = to_int((header or {}).get("Quarter")) or 0
+    clock = clock_seconds((header or {}).get("RemainingPartialTime"))
+    if i is None or not quarter or clock is None:
+        return False, None
+    if clock == 0:
+        return True, None
+    q, row = rows[i]
+    at = _row_clock(q, row)
+    if at is None:
+        return False, None
+    if q < quarter or (q == quarter and at > clock):
+        return True, 0  # the clock has moved on since that play
+    ptype = (row.get("PLAYTYPE") or "").strip()
+    if ptype == "RV" and i and _row_clock(*rows[i - 1]) == at:
+        # A foul drawn: the foul itself, just before it, says what kind (CMU_DI is a kind of CMU).
+        ptype = (rows[i - 1][1].get("PLAYTYPE") or "").strip()
+    if ptype.startswith(("CMU", "CMT", "CMD")):
+        return True, None  # free throws follow
+    if ptype in ("2FGM", "3FGM") and quarter >= 4 and clock <= 120:
+        return True, 10  # it stops after a basket in the last two minutes
+    if ptype == "TO" and any(
+        (r.get("PLAYTYPE") or "").strip() == "ST" and p == q and _row_clock(p, r) == at for p, r in rows[-6:]
+    ):
+        return True, 0  # stolen: play goes on
+    return True, _CLOCK_STOPPED.get(ptype, 0)
 
 
 def _timeout_allowance(quarter: int) -> tuple[int, tuple[int, ...]]:

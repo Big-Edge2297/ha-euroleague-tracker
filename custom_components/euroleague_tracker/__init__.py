@@ -30,6 +30,7 @@ from .const import (
 from .coordinator import EuroLeagueConfigEntry, EuroLeagueCoordinator
 from .crest import CrestView, HeadshotView
 from .services import async_setup_services
+from .websocket import async_setup_websocket
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -43,6 +44,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     hass.http.register_view(CrestView(hass))
     hass.http.register_view(HeadshotView(hass))
     async_setup_services(hass)
+    async_setup_websocket(hass)
     return True
 
 
@@ -130,7 +132,6 @@ async def async_setup_entry(hass: HomeAssistant, entry: EuroLeagueConfigEntry) -
     coordinator = EuroLeagueCoordinator(hass, entry, api)
     await coordinator.async_config_entry_first_refresh()
     entry.runtime_data = coordinator
-    entry.async_on_unload(coordinator.async_cancel_pending)
     _remove_unfollowed_players(hass, entry, coordinator.followed)
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     entry.async_on_unload(entry.add_update_listener(_async_reload))

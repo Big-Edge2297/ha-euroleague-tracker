@@ -254,29 +254,6 @@ export const styles = css`
     letter-spacing: 0.04em;
     margin-bottom: 6px;
   }
-  .plays {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-    font-size: 14px;
-  }
-  .play {
-    display: grid;
-    grid-template-columns: 52px minmax(0, 1fr) auto;
-    gap: 8px;
-    align-items: baseline;
-  }
-  .play .t {
-    color: var(--elt-fg2);
-    font-variant-numeric: tabular-nums;
-  }
-  .play.scoring .text {
-    font-weight: 500;
-  }
-  .play .sc {
-    color: var(--elt-fg2);
-    font-variant-numeric: tabular-nums;
-  }
   .compare {
     display: grid;
     grid-template-columns: 1fr auto 1fr;
@@ -1718,28 +1695,72 @@ export const styles = css`
   .ms-bar.empty span {
     background: var(--elt-divider);
   }
-  /* The box score: points, rebounds, assists, PIR on a line; the rest under it. */
-  .bs-row {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) 30px 30px 30px 34px;
-    column-gap: 6px;
-    align-items: baseline;
+  /* The box score, in the club's colour (--c text, --c-fill shapes, --c-on on them). */
+  .sbox.bs {
+    border-top: 3px solid var(--c-fill);
+  }
+  .seg.clubs button {
+    min-height: 44px;
     font-size: 14px;
+    color: var(--c);
+  }
+  .seg.clubs button[aria-selected="true"] {
+    background: var(--c-fill);
+    color: var(--c-on);
+    box-shadow: none;
+  }
+  .seg.clubs .pts {
+    font-weight: 500;
+    margin-left: 4px;
     font-variant-numeric: tabular-nums;
   }
-  .bs-row > span:not(.bs-name) {
+  .bs-row {
+    display: grid;
+    grid-template-columns: 30px minmax(0, 1fr) 32px 32px 32px 36px;
+    column-gap: 6px;
+    align-items: center;
+    font-size: 15px;
+    font-variant-numeric: tabular-nums;
+  }
+  .bs-row > span:not(.bs-name, .bs-no, .bs-group) {
     text-align: right;
   }
   .bs-row.h {
-    font-size: 11px;
+    font-size: 12px;
     color: var(--elt-fg2);
-    padding-bottom: 4px;
+    padding: 10px 0 6px;
+  }
+  .bs-group {
+    grid-column: 1 / 3;
+  }
+  .bs-row.h .bs-group {
+    font-weight: 700;
+    color: var(--c);
   }
   .bs-row .b {
     font-weight: 700;
   }
+  .bs-row .top {
+    font-weight: 700;
+    color: var(--c);
+  }
+  .bs-no {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: 28px;
+    border-radius: 8px;
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--c);
+    box-shadow: inset 0 0 0 1.5px var(--c-fill);
+  }
+  .bs-no.started {
+    background: var(--c-fill);
+    color: var(--c-on);
+  }
   .bs-line {
-    padding: 7px 0;
+    padding: 9px 0;
     border-top: 1px solid var(--elt-divider);
   }
   .bs-line.total .bs-row {
@@ -1747,13 +1768,15 @@ export const styles = css`
   }
   .bs-name {
     min-width: 0;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    font-weight: 500;
+    line-height: 1.25;
     text-align: left;
+    overflow-wrap: anywhere;
   }
   .bs-name.link {
     font: inherit;
+    font-weight: 500;
+    line-height: 1.25;
     color: inherit;
     background: none;
     border: 0;
@@ -1763,21 +1786,150 @@ export const styles = css`
   .bs-name.link:focus-visible {
     outline: 2px solid var(--elt-accent);
   }
-  .bs-name .no {
-    font-size: 12px;
-    color: var(--elt-fg2);
-    margin-right: 6px;
+  .bs-more {
+    margin-left: 36px;
   }
-  .bs-name .s {
-    font-size: 10px;
-    color: var(--elt-fg2);
-    margin-left: 4px;
+  .bs-bar {
+    height: 3px;
+    margin: 5px 0;
+    border-radius: 2px;
+    background: var(--elt-divider);
+  }
+  .bs-bar span {
+    display: block;
+    height: 3px;
+    border-radius: 2px;
+    background: var(--c-fill);
   }
   .bs-sub {
-    font-size: 11.5px;
+    font-size: 12px;
+    line-height: 1.5;
     color: var(--elt-fg2);
-    margin-top: 2px;
     font-variant-numeric: tabular-nums;
+  }
+  .bs-sub b {
+    font-weight: 500;
+    color: var(--elt-fg);
+  }
+  /* The plays: home on the left, away on the right, the clock between them. */
+  .pls {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .chips {
+    display: flex;
+    gap: 6px;
+  }
+  .chips button {
+    flex: 1;
+    min-width: 0;
+    min-height: 36px;
+    padding: 0 4px;
+    border: 0;
+    border-radius: 999px;
+    background: var(--elt-surface);
+    color: var(--elt-fg2);
+    font: inherit;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .chips button[aria-selected="true"] {
+    background: var(--elt-fg);
+    color: var(--elt-bg);
+  }
+  .pl-box {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    padding: 8px 5px;
+    margin: 0 -8px;
+  }
+  .pl-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 58px minmax(0, 1fr);
+    gap: 4px;
+    align-items: center;
+  }
+  .pl-row.mid {
+    display: block;
+    text-align: center;
+    padding: 4px 0;
+    font-size: 12px;
+    color: var(--elt-fg2);
+  }
+  .pl-cell {
+    grid-row: 1;
+    padding: 6px 7px;
+    border-radius: 8px;
+    line-height: 1.35;
+    overflow-wrap: anywhere;
+  }
+  .pl-row.home .pl-cell {
+    grid-column: 1;
+    text-align: right;
+    border-right: 3px solid var(--c-fill);
+  }
+  .pl-row.away .pl-cell {
+    grid-column: 3;
+    border-left: 3px solid var(--c-fill);
+  }
+  .pl-row.basket .pl-cell {
+    background: color-mix(in srgb, var(--c-fill) 24%, transparent);
+  }
+  .pl-who {
+    display: block;
+    font-size: 13.5px;
+    font-weight: 500;
+  }
+  .basket .pl-who {
+    font-weight: 700;
+  }
+  .pl-what {
+    display: block;
+    font-size: 12px;
+    color: var(--elt-fg2);
+  }
+  .pl-mid {
+    grid-column: 2;
+    grid-row: 1;
+    text-align: center;
+    line-height: 1.3;
+    font-variant-numeric: tabular-nums;
+  }
+  .pl-sc {
+    display: block;
+    font-size: 14px;
+    white-space: nowrap;
+  }
+  .pl-sc b {
+    font-weight: 400;
+    color: var(--elt-fg2);
+  }
+  .pl-sc b.on {
+    font-weight: 700;
+    color: var(--c);
+  }
+  .pl-sc i {
+    font-style: normal;
+    color: var(--elt-muted);
+    margin: 0 2px;
+  }
+  .pl-t {
+    font-size: 12px;
+    color: var(--elt-fg2);
+  }
+  button.wide {
+    min-height: 44px;
+    border: 0;
+    border-radius: 10px;
+    background: var(--elt-surface);
+    color: var(--elt-fg);
+    font: inherit;
+    font-size: 14px;
+    font-weight: 700;
+    cursor: pointer;
   }
   .sbox-h.row .r.dim {
     font-size: 12px;

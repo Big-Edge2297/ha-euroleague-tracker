@@ -1,5 +1,34 @@
 # Changelog
 
+## v0.15.0 (2026-12-30)
+
+### ✨ Added
+- **Match my TV**: one delay for the whole live game. The card, sensors, events and lights all run as far behind as your TV or stream, and the clock runs smoother because the next play is already known.
+- **Plays** in two columns, home on the left and away on the right, in the clubs' colours. Pick any quarter, open all of it, or show the baskets only.
+- Related plays are joined: an assist with its basket, a steal with the turnover, a block with the shot, a foul with who drew it, and a trip's free throws on one line.
+- Disruptive and offensive fouls in the plays.
+
+### 🔄 Changed
+- **Box score** in the clubs' colours: starters and bench apart, a bar for each player's points, the best figure of each column marked, and nothing listed that is zero.
+- **Delay live events by** is now **Match my TV: delay live games by**, and also delays the card and the sensors. A delay you had set is kept.
+- 12 plays show at first instead of 4 (`play_by_play_rows`, up to 15). A number saved in your card stays as it is.
+
+### 🐛 Fixed
+- The score, clock and plays could be up to a minute old: EuroLeague's live server hands out saved copies. They are now always read fresh.
+- The live clock no longer jumps back up between plays, or stops while play goes on.
+- The clock starts again after a coach's challenge followed by free throws.
+- Disruptive fouls count as team fouls.
+
+### ⚡ Performance
+- The plays are read when the score or clock shows something new, otherwise every 15 seconds.
+- A whole quarter's plays are sent to the card only when you open it, so the sensors stay small.
+
+### 🔧 Internal
+- Tests replay real plays from Bayern v Olympiacos (the clock) and Fenerbahçe v Panathinaikos (the plays).
+
+### 📝 Notes
+- Refresh your browser or the app after updating, so the new card loads.
+
 ## v0.14.1 (2026-12-21)
 
 ### 🐛 Fixed

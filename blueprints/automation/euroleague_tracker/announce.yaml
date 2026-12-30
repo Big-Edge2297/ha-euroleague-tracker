@@ -3,7 +3,7 @@ blueprint:
   description: >-
     Your speaker says what's happening: scoring runs ("Olympiacos on a 10-0
     run"), close games in the last two minutes, overtime, player milestones
-    and the final score. Pick which ones. Set **Delay live events by** in the
+    and the final score. Pick which ones. Set **Match my TV** in the
     integration's options to line the announcements up with your TV.
   domain: automation
   author: Big-Edge2297

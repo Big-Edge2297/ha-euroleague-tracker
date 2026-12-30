@@ -87,9 +87,35 @@ async def test_score_and_clock_every_update_the_rest_less_often(hass: HomeAssist
     await _seconds(hass, freezer, 60)
     assert _count(aioclient_mock, "Header", 140) == 12  # every 5 s
     assert _count(aioclient_mock, "Boxscore", 140) <= 2  # every 30 s
-    assert _count(aioclient_mock, "PlayByPlay", 140) == 12  # every 5 s too: the Header can lag it
+    assert _count(aioclient_mock, "PlayByPlay", 140) == 4  # nothing new in the Header: every 15 s
     assert _count(aioclient_mock, "Points", 140) <= 1  # every 60 s
     assert _count(aioclient_mock, "Evolution", 140) <= 1
+
+
+async def test_the_plays_are_read_as_soon_as_the_header_moves(hass: HomeAssistant, aioclient_mock, freezer):
+    freezer.move_to(LIVE_AT)
+    header = _Header()
+    _with_header(aioclient_mock, header)
+    await _setup(hass, _entry(5))
+    await _seconds(hass, freezer, 5)
+    aioclient_mock.mock_calls.clear()
+    header.value["RemainingPartialTime"] = "04:10"  # a play that isn't a basket
+    await _seconds(hass, freezer, 5)
+    assert _count(aioclient_mock, "PlayByPlay", 140) == 1
+
+
+async def test_the_score_and_plays_skip_the_saved_copies(hass: HomeAssistant, aioclient_mock, freezer):
+    freezer.move_to(LIVE_AT)
+    _with_header(aioclient_mock, _Header())
+    await _setup(hass, _entry(5))
+    aioclient_mock.mock_calls.clear()
+    await _seconds(hass, freezer, 30)
+    for feed in ("Header", "PlayByPlay"):
+        urls = [str(c[1]) for c in aioclient_mock.mock_calls if f"/api/{feed}" in str(c[1])]
+        assert all("&_=" in u for u in urls)
+        assert len(set(urls)) == len(urls) > 1  # never the same address twice
+    others = [str(c[1]) for c in aioclient_mock.mock_calls if "/api/Boxscore" in str(c[1])]
+    assert others and not any("&_=" in u for u in others)
 
 
 async def test_a_rate_limited_feed_waits_without_slowing_the_score(
@@ -110,23 +136,111 @@ async def test_a_rate_limited_feed_waits_without_slowing_the_score(
 # ----------------------------------------------------- running clock and timeouts
 
 
-async def test_the_clock_is_running_when_it_moved_since_the_last_read(
-    hass: HomeAssistant, aioclient_mock, freezer
-):
-    freezer.move_to(LIVE_AT)
-    header = _Header(RemainingPartialTime="04:00")  # after the fixture's last play (04:21)
-    _with_header(aioclient_mock, header)
-    await _setup(hass, _entry(5))
-    attrs = hass.states.get(GAME).attributes
-    assert attrs["clock_running"] is False  # nothing to compare with yet
-    assert attrs["clock_at"]
+def _plays(*plays: tuple[str, str]) -> dict:
+    """A play-by-play whose third quarter is these (type, clock) plays."""
+    return {
+        "Live": True,
+        "CodeTeamA": "OLY",
+        "CodeTeamB": "HTA",
+        "ActualQuarter": 3,
+        "ThirdQuarter": [
+            {"PLAYTYPE": t, "MARKERTIME": c, "NUMBEROFPLAY": i, "CODETEAM": "OLY", "PLAYER": ""}
+            for i, (t, c) in enumerate(plays, 1)
+        ],
+    }
 
+
+async def test_the_clock_keeps_running_between_plays(hass: HomeAssistant, aioclient_mock, freezer):
+    """7:01 stays on EuroLeague's clock until the next play: that isn't a stopped clock."""
+    freezer.move_to(LIVE_AT)
+    header = _Header(RemainingPartialTime="07:01")
+    _with_header(aioclient_mock, header, feeds={"PlayByPlay": _plays(("2FGA", "07:03"), ("D", "07:01"))})
+    await _setup(hass, _entry(5))
+    first = hass.states.get(GAME).attributes
+    assert first["clock_running"] is True  # on the first read too (just restarted)
+    for _ in range(5):
+        await _seconds(hass, freezer, 5)
+        attrs = hass.states.get(GAME).attributes
+        assert attrs["clock_running"] is True
+        assert attrs["clock_at"] == first["clock_at"]  # the card's count goes on, not back to 7:01
+
+
+async def test_after_a_foul_the_clock_waits_then_runs(hass: HomeAssistant, aioclient_mock, freezer):
+    freezer.move_to(LIVE_AT)
+    header = _Header(RemainingPartialTime="06:10")
+    plays = _plays(("D", "06:20"), ("CM", "06:10"), ("RV", "06:10"), ("OUT", "06:10"), ("IN", "06:10"))
+    _with_header(aioclient_mock, header, feeds={"PlayByPlay": plays})
+    await _setup(hass, _entry(5))
+    assert hass.states.get(GAME).attributes["clock_running"] is False
+    await _seconds(hass, freezer, 10)
+    assert hass.states.get(GAME).attributes["clock_running"] is False
+    await _seconds(hass, freezer, 15)
+    assert hass.states.get(GAME).attributes["clock_running"] is True
+
+
+async def test_a_challenge_ends_with_the_free_throws(hass: HomeAssistant, aioclient_mock, freezer):
+    """As in game 184, Q3 2:28: unsportsmanlike foul, coach's challenge, then two free throws."""
+    freezer.move_to(LIVE_AT)
+    header = _Header(RemainingPartialTime="02:28")
+    foul = [("ST", "02:28"), ("CMU_DI", "02:28"), ("RV", "02:28")]
+    plays = _plays(*foul)
+    _with_header(aioclient_mock, header, feeds={"PlayByPlay": plays})
+    await _setup(hass, _entry(5))
+
+    async def then(*more, seconds):
+        plays["ThirdQuarter"] = _plays(*foul, *more)["ThirdQuarter"]
+        aioclient_mock.clear_requests()
+        _with_header(aioclient_mock, header, feeds={"PlayByPlay": plays})
+        await _seconds(hass, freezer, seconds)
+        return hass.states.get(GAME).attributes
+
+    assert (await then(seconds=40))["clock_running"] is False
+    attrs = await then(("CCH", "02:28"), seconds=60)
+    assert attrs["timeout"]["challenge"] is True
+    assert attrs["clock_running"] is False
+    attrs = await then(("CCH", "02:28"), ("FTA", "02:28"), seconds=15)
+    assert attrs["timeout"] is None
+    await then(("CCH", "02:28"), ("FTA", "02:28"), ("FTM", "02:28"), seconds=15)
+    await _seconds(hass, freezer, 10)
+    assert hass.states.get(GAME).attributes["clock_running"] is True
+
+
+def test_what_stops_the_clock():
+    def after(*plays, quarter="3"):
+        pbp = _plays(*plays)
+        if quarter == "4":
+            pbp["ForthQuarter"] = pbp.pop("ThirdQuarter")
+        header = {"Quarter": quarter, "RemainingPartialTime": plays[-1][1] or "00:00"}
+        return parser.clock_restart(pbp, header)
+
+    for running in ("2FGA", "3FGA", "D", "O", "ST", "AS", "FV", "AG", "2FGM", "3FGM"):
+        assert after((running, "05:00")) == (True, 0), running
+    for stopped in ("TOUT", "TOUT_TV", "CCH", "CMU", "CMU_DI", "CMT"):
+        assert after((stopped, "05:00")) == (True, None), stopped
+    assert after(("CMU_DI", "05:00"), ("RV", "05:00")) == (True, None)
+    assert after(("CM", "05:00"), ("RV", "05:00")) == (True, 20)
+    assert after(("EP", "")) == (True, None)
+    assert after(("TO", "05:00")) == (True, 10)
+    assert after(("ST", "05:00"), ("TO", "05:00")) == (True, 0)  # stolen: play goes on
+    # In the last two minutes of the 4th quarter a basket stops the clock.
+    assert after(("2FGM", "01:30"), quarter="4") == (True, 10)
+    assert after(("2FGM", "02:30"), quarter="4") == (True, 0)
+    # The clock has moved on since the last play, or there are no plays.
+    assert parser.clock_restart(
+        _plays(("CM", "05:00")), {"Quarter": "3", "RemainingPartialTime": "04:50"}
+    ) == (True, 0)
+    assert parser.clock_restart({}, {"Quarter": "3", "RemainingPartialTime": "04:50"}) == (False, None)
+
+
+async def test_without_plays_the_clock_runs_when_it_moved(hass: HomeAssistant, aioclient_mock, freezer):
+    freezer.move_to(LIVE_AT)
+    header = _Header(RemainingPartialTime="04:00")
+    _with_header(aioclient_mock, header, feeds={"PlayByPlay": {}})
+    await _setup(hass, _entry(5))
+    assert hass.states.get(GAME).attributes["clock_running"] is False  # nothing to compare with yet
     header.value["RemainingPartialTime"] = "03:55"
     await _seconds(hass, freezer, 5)
     assert hass.states.get(GAME).attributes["clock_running"] is True
-
-    await _seconds(hass, freezer, 5)  # same clock: stopped (a foul, free throws...)
-    assert hass.states.get(GAME).attributes["clock_running"] is False
 
 
 async def test_a_timeout_shows_until_the_clock_moves_again(hass: HomeAssistant, aioclient_mock, freezer):
