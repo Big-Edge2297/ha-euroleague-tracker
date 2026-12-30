@@ -218,9 +218,9 @@ def test_what_stops_the_clock():
     for stopped in ("TOUT", "TOUT_TV", "CCH", "CMU", "CMU_DI", "CMT"):
         assert after((stopped, "05:00")) == (True, None), stopped
     assert after(("CMU_DI", "05:00"), ("RV", "05:00")) == (True, None)
-    assert after(("CM", "05:00"), ("RV", "05:00")) == (True, 20)
+    assert after(("CM", "05:00"), ("RV", "05:00")) == (True, 17)
     assert after(("EP", "")) == (True, None)
-    assert after(("TO", "05:00")) == (True, 10)
+    assert after(("TO", "05:00")) == (True, 20)
     assert after(("ST", "05:00"), ("TO", "05:00")) == (True, 0)  # stolen: play goes on
     # In the last two minutes of the 4th quarter a basket stops the clock.
     assert after(("2FGM", "01:30"), quarter="4") == (True, 10)

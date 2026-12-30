@@ -2210,12 +2210,13 @@ def timeout_now(
 
 
 # After these plays the clock is stopped until play restarts, which the feed doesn't log.
-# The seconds are how long that usually takes; None: until the next play.
+# The seconds are how long that usually takes, measured on a whole recorded game
+# (Bayern v Olympiacos, 184); None: until the next play.
 _CLOCK_STOPPED: dict[str, int | None] = {
-    "CM": 20,
-    "RV": 20,
+    "CM": 17,
+    "RV": 17,
     "OF": 12,
-    "TO": 10,
+    "TO": 20,
     "FTM": 8,
     "FTA": 8,
     "JB": 10,
